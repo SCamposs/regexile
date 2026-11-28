@@ -328,7 +328,8 @@ kbd {
 
 .global-search:focus-within {
   border-color: var(--border-focused);
-  box-shadow: 0 0 0 1px var(--border-focused);
+  outline: 2px solid var(--border-focused);
+  outline-offset: 1px;
   color: var(--accent-bright);
 }
 
