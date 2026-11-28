@@ -33,17 +33,19 @@ function resolveRegexEntries(ids: string[]): RegexEntryType[] {
   return ids.map(getRegexEntry).filter((entry): entry is RegexEntryType => Boolean(entry));
 }
 
-function SearchResults({ query, onClear }: { query: string; onClear: () => void }) {
-  const results = useMemo(() => filterEntries(regexSections, query), [query]);
-  const guides = useMemo(() => filterFarmGuides(farmGuides, query), [query]);
-
+function SearchResults({ results, guides, summary, onClear }: {
+  results: ReturnType<typeof filterEntries>;
+  guides: FarmGuide[];
+  summary: string;
+  onClear: () => void;
+}) {
   return (
     <>
       <section className="section-header" aria-labelledby="page-title">
         <div>
           <p className="breadcrumb">Reference <span>/</span> <strong>Search</strong></p>
           <h1 id="page-title">Search Results</h1>
-          <p role="status">{results.length} regex {results.length === 1 ? "match" : "matches"} · {guides.length} farm {guides.length === 1 ? "guide" : "guides"}</p>
+          <p>{summary}</p>
         </div>
       </section>
       <GuideSearchResults guides={guides} onSelect={onClear} />
@@ -357,11 +359,15 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
 export function FarmWorkspace({ guide }: { guide: FarmGuide }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-
+  const searching = Boolean(query.trim());
+  const results = useMemo(() => searching ? filterEntries(regexSections, query) : [], [searching, query]);
+  const guides = useMemo(() => searching ? filterFarmGuides(farmGuides, query) : [], [searching, query]);
+  const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} farm ${guides.length === 1 ? "guide" : "guides"}`;
 
   return (
     <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={guide.path} query={query} onQueryChange={setQuery} inputRef={inputRef}>
-      {query.trim() ? <SearchResults query={query} onClear={() => {
+      <p className="sr-only" role="status">{searching ? summary : ""}</p>
+      {searching ? <SearchResults results={results} guides={guides} summary={summary} onClear={() => {
         setQuery("");
         inputRef.current?.focus();
       }} /> : <FarmGuideContent guide={guide} />}
