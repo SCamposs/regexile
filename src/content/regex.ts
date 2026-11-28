@@ -606,8 +606,9 @@ export const regexSections: RegexSection[] = [
       verified({
         id: "breach-unstable-rares",
         title: "Unstable Breaches: Additional Rare Monsters",
-        description: "Finds additional Rare Monsters spawned when an Unstable Breach is stabilised.",
-        patterns: [{ value: '"wh"', sourceText: "Unstable Breaches spawn additional Rare Monsters when Stabilised" }],
+        description: "Finds Tablets that add 1–2 Rare Monsters when an Unstable Breach is stabilised.",
+        patterns: [{ value: '"wh"', sourceText: "Unstable Breaches in Map spawn 1–2 additional Rare Monsters when Stabilised" }],
+        sources: [{ name: "PoE2 0.5.5 patch notes", url: "https://poe2db.tw/us/Version_0.5.5", verifiedAt: "2026-11-28" }],
         tags: ["unstable breach", "rare monsters", "effectiveness", "hiveblood"],
         notes: ["Potential synergy with Effectiveness and Hiveblood modifiers."],
         category: "Breach Tablet",
