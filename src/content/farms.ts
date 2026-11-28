@@ -255,7 +255,7 @@ export const farmGuides: FarmGuide[] = [
         requirements: [
           { id: "rerolls-deferral", count: "1×", label: "Rerolls + Deferral", range: "+1–3 rerolls · 20–30% reduced Deferral", recommendation: "Core rare Tablet", purpose: "Builds the reroll pool while contributing to the 100% reduced Deferral Cost target." },
           { id: "omens-deferral", count: "1×", label: "Omen Chance + Deferral", range: "35–70% Omen chance · 20–30% reduced Deferral", recommendation: "High Omen roll", purpose: "Adds another Deferral roll and keeps high-value Omens prominent in the Favour pool." },
-          { id: "reroll-economy", count: "1×", label: "Reroll economy", range: "20–30% reduced reroll cost · +1–3 rerolls", recommendation: "Complete the 100% target", purpose: "If deferring still costs Tribute, look for another reduced Deferral roll. Once deferral is free, prioritize Omen Chance." },
+          { id: "reroll-economy", count: "1×", label: "Reroll economy", range: "20–30% reduced reroll cost · +1–3 rerolls", recommendation: "Check the final Deferral cost", purpose: "Use this pair once the altar shows free deferral. If deferring still costs Tribute, prioritize a Tablet with reduced Deferral Cost over reduced reroll cost." },
           { id: "freedom", count: "1×", label: "Freedom of Faith", range: "Unique Ritual Tablet", recommendation: "Doubles rerolls", purpose: "Multiplies the rerolls added by the rare Tablets and the Rite sequence." },
         ],
         note: "Check the final combined Deferral value after Tablet-effect scaling and only treat deferral as free when it reaches 100%. Divine Orbs reroll numeric values inside an existing modifier range; they do not change the modifier or its tier.",
