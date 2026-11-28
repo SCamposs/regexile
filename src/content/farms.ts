@@ -770,7 +770,7 @@ export const farmGuides: FarmGuide[] = [
       {
         type: "ranked",
         title: "Wildwood Priority",
-        description: "Use Sacred Blooms after cleansing to add Viridian Wildwood, then collect every available spirit in this order.",
+        description: "Use a Sacred Bloom after cleansing to add Viridian Wildwood. In 0.5.5, Sacred Blooms drop as Ritual rewards in Forbidden Rites. Collect available spirits in the order below.",
         asset: gameAssets.sacredBloom,
         items: [
           { rank: 1, label: "Yellow spirits", reason: "Always prioritize yellow first.", asset: gameAssets.yellowWisp },
