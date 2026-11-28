@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@base-ui/react/button";
+
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   ArrowRight,
@@ -12,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { RegexEntry } from "@/src/components/regex-entry";
+import { Disclosure } from "@/src/components/disclosure";
 import { WorkspaceShell } from "@/src/components/workspace-shell";
 import { farmGuides, type FarmGuide, type FarmSection, type GameAsset } from "@/src/content/farms";
 import { getRegexEntry, regexSections, type RegexEntry as RegexEntryType } from "@/src/content/regex";
@@ -54,7 +57,7 @@ function SearchResults({ query, onClear }: { query: string; onClear: () => void 
           <div className="empty-state">
             <h2>No matches</h2>
             <p>Try a farm, modifier or mechanic name.</p>
-            <button type="button" className="clear-search" onClick={onClear}>Clear search</button>
+            <Button type="button" className="clear-search" onClick={onClear}>Clear search</Button>
           </div>
         )}
       </div>
@@ -154,10 +157,8 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
 
   if (section.type === "callout") {
     return (
-      <section className={`farm-callout farm-callout-${section.tone}`} data-has-marker={section.tone === "danger" || undefined} aria-labelledby={sectionId}>
-        {section.tone === "danger" ? <span className="warning-mark" aria-hidden="true">!</span> : null}
+      <section className="farm-section farm-callout" aria-labelledby={sectionId}>
         <div>
-          {section.eyebrow ? <span className="instruction-label">{section.eyebrow}</span> : null}
           <h2 id={sectionId}>{section.title}</h2>
           {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           {section.sequence?.length ? (
@@ -244,7 +245,7 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
         {section.groups.map((group) => (
           <div className="farm-regex-group" key={group.label}>
             <h3>{group.label}</h3>
-            <div className="entry-list">{resolveRegexEntries(group.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} />)}</div>
+            <div className="entry-list">{resolveRegexEntries(group.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} heading="h4" />)}</div>
           </div>
         ))}
       </section>
@@ -307,11 +308,9 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
               <p>{guide.description}</p>
             </div>
           </div>
-          <div className="farm-meta" aria-label="Farm metadata">
+          <div className="farm-meta" role="group" aria-label="Farm metadata">
             <span><strong>Patch</strong> {guide.gameVersion}</span>
             <span><strong>Type</strong> {guide.farmTypes.map((type) => farmTypeLabels[type]).join(" / ")}</span>
-            {guide.difficulty ? <span><strong>Difficulty</strong> {guide.difficulty}</span> : null}
-            {guide.investment ? <span><strong>Investment</strong> {guide.investment}</span> : null}
           </div>
         </div>
         {guide.heroArtwork ? (
@@ -324,11 +323,11 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
       {featuredRegexGroup ? (
         <section className="farm-section farm-regex-section farm-featured-regex" aria-labelledby="featured-regex-title">
           <SectionHeading id="featured-regex-title" title="Waystone regex" description={featuredRegexGroup.label} />
-          <div className="entry-list">{resolveRegexEntries(featuredRegexGroup.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} />)}</div>
+          <div className="entry-list">{resolveRegexEntries(featuredRegexGroup.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} heading="h3" />)}</div>
         </section>
       ) : null}
 
-      <div className="farm-flow" aria-label="Farm flow">
+      <div className="farm-flow" role="group" aria-label="Farm flow">
         {guide.flow.map((step, index) => <div className="farm-flow-step" key={step.id}><span>{step.label}</span>{index < guide.flow.length - 1 ? <ArrowRight size={14} aria-hidden="true" /> : null}</div>)}
       </div>
 
@@ -342,10 +341,9 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
       })}
 
       {guide.sources.length ? (
-        <details className="farm-sources">
-          <summary>References</summary>
-          <div>{guide.sources.map((source) => <a href={source.url} target="_blank" rel="noreferrer" key={source.url}>{source.name}<ArrowUpRight size={12} aria-hidden="true" /></a>)}</div>
-        </details>
+        <Disclosure className="farm-sources" label="References">
+          <div className="farm-source-links">{guide.sources.map((source) => <a href={source.url} target="_blank" rel="noreferrer" key={source.url}>{source.name}<ArrowUpRight size={12} aria-hidden="true" /></a>)}</div>
+        </Disclosure>
       ) : null}
 
       <footer className="legal-note">
@@ -360,26 +358,13 @@ export function FarmWorkspace({ guide }: { guide: FarmGuide }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const isEditable = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if ((event.key === "/" || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k")) && !isEditable) {
-        event.preventDefault();
-        inputRef.current?.focus();
-      }
-      if (event.key === "Escape" && document.activeElement === inputRef.current) {
-        if (query) setQuery("");
-        else inputRef.current?.blur();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [query]);
 
   return (
     <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={guide.path} query={query} onQueryChange={setQuery} inputRef={inputRef}>
-      {query.trim() ? <SearchResults query={query} onClear={() => setQuery("")} /> : <FarmGuideContent guide={guide} />}
+      {query.trim() ? <SearchResults query={query} onClear={() => {
+        setQuery("");
+        inputRef.current?.focus();
+      }} /> : <FarmGuideContent guide={guide} />}
     </WorkspaceShell>
   );
 }

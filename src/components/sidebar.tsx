@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Swords } from "lucide-react";
 
 import { Logo } from "@/src/components/logo";
-import { GAME_LABEL } from "@/src/config/game";
+import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
 import type { FarmGuide } from "@/src/content/farms";
 import { farmNavigationAssets, regexSectionAssets, type GameAsset } from "@/src/content/game-assets";
 import type { RegexSection } from "@/src/content/regex";
@@ -43,7 +43,7 @@ function NavItem({ section, active, onNavigate }: {
     >
       <NavigationArtwork asset={regexSectionAssets[section.slug]} />
       <span>{section.navigationLabel}</span>
-      <span className="sidebar-count" aria-label={`${section.entries.length} entries`}>
+      <span className="sidebar-count" aria-hidden="true">
         {section.entries.length}
       </span>
     </Link>
@@ -96,11 +96,7 @@ export function Sidebar({ sections, farms = [], activePath, mobile = false, onNa
       </nav>
 
       <div className="sidebar-footer">
-        <div className="client-status">
-          <span className="status-dot" aria-hidden="true" />
-          <span>{GAME_LABEL} client</span>
-          <span className="language-chip">EN</span>
-        </div>
+        {GAME_LABEL} · {GAME_CLIENT}
       </div>
     </aside>
   );

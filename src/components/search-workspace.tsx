@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@base-ui/react/button";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SearchX } from "lucide-react";
 import Image from "next/image";
@@ -45,25 +47,6 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, [query]);
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const isEditable = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-
-      if ((event.key === "/" || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k")) && !isEditable) {
-        event.preventDefault();
-        inputRef.current?.focus();
-      }
-
-      if (event.key === "Escape" && document.activeElement === inputRef.current) {
-        if (query) setQuery("");
-        else inputRef.current?.blur();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [query]);
 
   const baseResults = useMemo(
     () => query.trim()
@@ -110,9 +93,9 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                 <p>{description}</p>
               </div>
               {availableFilters.length > 1 ? (
-                <div className="entry-filters" aria-label="Filter entries">
+                <div className="entry-filters" role="group" aria-label="Filter entries">
                   {availableFilters.map((key) => (
-                    <button type="button" key={key} aria-pressed={activeFilter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</button>
+                    <Button type="button" key={key} aria-pressed={activeFilter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</Button>
                   ))}
                 </div>
               ) : null}
@@ -137,7 +120,11 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                   <div className="empty-state-icon"><SearchX size={22} aria-hidden="true" /></div>
                   <h2>No matches</h2>
                   <p>Try a farm, modifier or mechanic name.</p>
-                  <button type="button" className="clear-search" onClick={() => { setQuery(""); setFilter("all"); }}>Clear search</button>
+                  <Button type="button" className="clear-search" onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                    inputRef.current?.focus();
+                  }}>Clear search</Button>
                 </div>
               )}
             </div>

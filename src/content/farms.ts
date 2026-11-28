@@ -59,8 +59,6 @@ export type FarmSection =
     }
   | {
       type: "callout";
-      tone: "gold" | "danger" | "neutral";
-      eyebrow?: string;
       title: string;
       paragraphs: string[];
       sequence?: string[];
@@ -157,6 +155,7 @@ export type FarmGuide = {
 };
 
 const ritualSources: FarmSource[] = [
+  { name: "0.5.5d patch notes: Tablet slots and Ritual deferral", url: "https://poe2db.tw/us/Version_0.5.5d", verifiedAt: "2026-11-28" },
   { name: "Path of Exile 2 Wiki: Ritual", url: "https://www.poe2wiki.net/wiki/Ritual", verifiedAt: "2026-09-24" },
   { name: "Path of Exile 2 Wiki: Freedom of Faith", url: "https://www.poe2wiki.net/wiki/Freedom_of_Faith", verifiedAt: "2026-09-24" },
   { name: "Path of Exile 2 Wiki: Head of the King", url: "https://www.poe2wiki.net/wiki/Head_of_the_King", verifiedAt: "2026-09-24" },
@@ -224,7 +223,7 @@ export const farmGuides: FarmGuide[] = [
             items: [
               { id: "head", label: "Head of the King", detail: "Bring it to Caer Tarth to begin the Rite of the Nameless.", asset: gameAssets.headOfTheKing },
               { id: "freedom", label: "Freedom of Faith", detail: "Use it as the unique fourth Tablet role to double the available Favour rerolls.", asset: gameAssets.freedomOfFaith },
-              { id: "city", label: "City · four-Tablet coverage", detail: "Use City maps so all four Tablet roles affect the route.", asset: gameAssets.tabletMapDevice },
+              { id: "city", label: "City · four-Tablet coverage", detail: "Before opening each map, check that all four Tablets apply. A greyed-out Tablet with a red number is inactive.", asset: gameAssets.tabletMapDevice },
               { id: "tier", label: "Tier 15+ Waystones", detail: "Prepare a Tier 15 or Tier 16 Waystone.", asset: gameAssets.waystoneTier15 },
               { id: "build", label: "Juiced Ritual clear", detail: "The character must comfortably clear dense Ritual encounters." },
             ],
@@ -241,7 +240,6 @@ export const farmGuides: FarmGuide[] = [
       },
       {
         type: "callout",
-        tone: "gold",
         title: "Head of the King starts the Rite; Freedom of Faith doubles rerolls",
         paragraphs: [
           "Bring Head of the King to Caer Tarth to begin the Rite of the Nameless.",
@@ -276,8 +274,6 @@ export const farmGuides: FarmGuide[] = [
       },
       {
         type: "callout",
-        tone: "gold",
-        eyebrow: "Required run rule",
         title: "Boss Ritual first",
         paragraphs: ["Rush the map boss, kill it and complete the boss-room Ritual before any other altar. If a Summoning Circle Ritual is present, do it next. Then complete the remaining Rituals."],
         sequence: ["Boss Ritual", "Summoning Circle if present", "Remaining Rituals"],
@@ -432,16 +428,6 @@ export const farmGuides: FarmGuide[] = [
         ],
       },
       {
-        type: "callout",
-        tone: "danger",
-        eyebrow: "Low-investment rule",
-        title: "Don't overinvest",
-        paragraphs: [
-          "This farm works best as a low-cost way to monetize Tablets you already own or obtain naturally.",
-          "Paying a premium for high Hiveblood or Wombgift rolls can consume most or all of the strategy's margin.",
-        ],
-      },
-      {
         type: "tablets",
         title: "Tablet requirements",
         description: "Every Tablet needs both quantity modifiers, but there is no minimum roll.",
@@ -461,7 +447,7 @@ export const farmGuides: FarmGuide[] = [
           { rank: 1, label: "Use qualifying Tablets already in your stash", reason: "Existing resources keep the setup cost low." },
           { rank: 2, label: "Save qualifying Tablets found while mapping", reason: "Natural drops can fund future travel without a separate purchase." },
           { rank: 3, label: "Keep useful Reforging or Crafting outcomes", reason: "Save outcomes that naturally produce both required modifiers." },
-          { rank: 4, label: "Buy only cheap qualifying Tablets", reason: "Skip premium high-roll listings that undermine the farm's margin." },
+          { rank: 4, label: "Buy only cheap qualifying Tablets", reason: "Any roll of both modifiers works. Paying extra for high Hiveblood or Wombgift rolls can erase the margin." },
         ],
       },
       {
@@ -473,25 +459,9 @@ export const farmGuides: FarmGuide[] = [
         ],
       },
       {
-        type: "callout",
-        tone: "gold",
-        title: "Why there is no minimum roll",
-        paragraphs: [
-          "Higher Hiveblood and Wombgift rolls improve the effect, but high-roll Tablets command a significant market premium.",
-          "This strategy aims to cheaply stack both modifiers across three Tablets and turn normal Atlas progression into additional Catalyst drops—not to maximize each Tablet.",
-        ],
-      },
-      {
-        type: "callout",
-        tone: "gold",
-        eyebrow: "Critical setup dependency",
-        title: "Correct Catalyst tree allocation is required",
-        paragraphs: ["The intended version of this farm depends on the Catalyst path in the Genesis Tree Currency Womb. Do not consume the Lavish Wombgifts with a generic currency allocation active."],
-      },
-      {
         type: "tree",
         title: "Required Genesis Tree setup",
-        description: "Take Complete Refinement to birth Catalysts, then follow the Jewel Catalyst and additional Catalyst branches.",
+        description: "Allocate Complete Refinement in the Currency Womb before using Lavish Wombgifts, then follow the Jewel Catalyst and additional Catalyst branches.",
         treeId: "BrequelTreeCurrency",
         warning: "Complete Refinement is the core conversion node. Enhanced Creation is reached through Jewel Catalyst Chance.",
         asset: gameAssets.lavishWombgift,
@@ -597,7 +567,7 @@ export const farmGuides: FarmGuide[] = [
             title: "Required",
             tone: "required",
             items: [
-              { id: "city", label: "City maps", detail: "Run Cities so all four Tablet slots can affect the map.", asset: gameAssets.tabletMapDevice },
+              { id: "city", label: "City maps", detail: "Check that all four Tablets apply before opening the map. A greyed-out Tablet with a red number is inactive.", asset: gameAssets.tabletMapDevice },
               { id: "tablets", label: "4× Abyss Tablets", detail: "Up to two may be replaced by other Tablet types to reduce the setup cost.", asset: gameAssets.abyssTablet },
               { id: "delirium", label: "Grand Mirror · 200% Delirium", detail: "Use a Grand Mirror to run the maps at 200% Delirium.", asset: mechanicIcons.delirium },
             ],
@@ -729,7 +699,7 @@ export const farmGuides: FarmGuide[] = [
         ],
       },
     ],
-    sources: [],
+    sources: [{ name: "0.5.5d patch notes: Tablet slot indicators", url: "https://poe2db.tw/us/Version_0.5.5d", verifiedAt: "2026-11-28" }],
   },
   {
     id: "farm-fractured-orb",

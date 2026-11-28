@@ -60,9 +60,15 @@ Open **http://localhost:3000**.
 
 ```bash
 npm run lint
+npm run check:content
 npx tsc --noEmit
 npm run build
 ```
+
+The content check catches duplicate regex IDs, patterns longer than 50 characters,
+missing guide references and missing artwork. It also simulates the Ritual and
+Abyss Waystone filters at the recommended thresholds. Confirm changes to game
+wording and search behavior in the English client for the patch you document.
 
 ## Content architecture
 

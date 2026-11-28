@@ -1,6 +1,7 @@
 import { CircleAlert, FlaskConical, Info } from "lucide-react";
 
 import { CopyButton } from "@/src/components/copy-button";
+import { Disclosure } from "@/src/components/disclosure";
 import type { RegexEntry as RegexEntryType } from "@/src/content/regex";
 
 function VerificationLabel({ entry }: { entry: RegexEntryType }) {
@@ -28,8 +29,7 @@ function MultiPattern({ entry, value }: { entry: RegexEntryType; value: string }
   return (
     <>
       <PatternBar value={value} label={entry.combinedCopyLabel ?? "Copy combined"} />
-      <details className="pattern-parts">
-        <summary>Individual filters ({entry.patterns.length})</summary>
+      <Disclosure className="pattern-parts" label={`Individual filters (${entry.patterns.length})`}>
         <div className="requirements-grid">
           {entry.patterns.map((pattern, index) => (
             <div className="requirement" key={pattern.value}>
@@ -41,17 +41,20 @@ function MultiPattern({ entry, value }: { entry: RegexEntryType; value: string }
             </div>
           ))}
         </div>
-      </details>
+      </Disclosure>
     </>
   );
 }
 
-export function RegexEntry({ entry }: { entry: RegexEntryType }) {
+export function RegexEntry({ entry, heading: Heading = "h2" }: {
+  entry: RegexEntryType;
+  heading?: "h2" | "h3" | "h4";
+}) {
   return (
     <article className="regex-entry" data-variant={entry.variant ?? "default"}>
       <div className="entry-topline">
         <div className="entry-title-group">
-          <h2>{entry.title}</h2>
+          <Heading className="entry-title">{entry.title}</Heading>
           {entry.variant === "high-value" ? (
             <span className="entry-badge entry-badge-gold">High value</span>
           ) : entry.variant === "warning" ? (

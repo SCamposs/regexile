@@ -1,12 +1,14 @@
 "use client";
 
+import { Input } from "@base-ui/react/input";
+
 import type { ReactNode, RefObject } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { CodeXml, Menu, Search, X } from "lucide-react";
 
 import { Sidebar } from "@/src/components/sidebar";
-import { GAME_LABEL, REPOSITORY_URL } from "@/src/config/game";
+import { REPOSITORY_URL } from "@/src/config/game";
 import type { FarmGuide } from "@/src/content/farms";
 import type { RegexSection } from "@/src/content/regex";
 
@@ -30,6 +32,33 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    function handleSearchShortcut(event: KeyboardEvent) {
+      const input = inputRef.current;
+      if (!input || mobileOpen || event.defaultPrevented || event.isComposing) return;
+
+      if (event.key === "Escape" && document.activeElement === input) {
+        if (input.value) onQueryChange("");
+        else input.blur();
+        return;
+      }
+
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest("input, textarea, select"))) return;
+
+      const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const commandK = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+      if (slash || commandK) {
+        event.preventDefault();
+        input.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleSearchShortcut);
+    return () => window.removeEventListener("keydown", handleSearchShortcut);
+  }, [inputRef, mobileOpen, onQueryChange]);
   function handleNavigation() {
     onQueryChange("");
     setMobileOpen(false);
@@ -37,6 +66,7 @@ export function WorkspaceShell({
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <Sidebar sections={sections} farms={farms} activePath={activePath} onNavigate={handleNavigation} />
 
       <div className="workspace">
@@ -59,7 +89,7 @@ export function WorkspaceShell({
           <label className="global-search">
             <Search size={17} aria-hidden="true" />
             <span className="sr-only">Search regexes and farm guides</span>
-            <input
+            <Input
               ref={inputRef}
               type="search"
               value={query}
@@ -71,15 +101,14 @@ export function WorkspaceShell({
             <kbd>/</kbd>
           </label>
 
-          <div className="header-actions">
-            <span className="header-version">{GAME_LABEL}</span>
-            {REPOSITORY_URL ? (
+          {REPOSITORY_URL ? (
+            <div className="header-actions">
               <a href={REPOSITORY_URL} target="_blank" rel="noreferrer" className="github-link"><CodeXml size={15} aria-hidden="true" /> GitHub</a>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </header>
 
-        <main className="main-content" id="main-content">
+        <main className="main-content" id="main-content" tabIndex={-1}>
           <div className="content-inner">{children}</div>
         </main>
       </div>

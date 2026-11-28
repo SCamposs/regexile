@@ -25,6 +25,7 @@ export function entrySearchText(entry: RegexEntry, section: RegexSection) {
       entry.category,
       section.title,
       section.navigationLabel,
+      entry.combinedPattern,
       ...entry.patterns.flatMap((pattern) => [pattern.value, pattern.label, pattern.sourceText]),
       ...(entry.tags ?? []),
       ...(entry.notes ?? []),
