@@ -90,7 +90,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                   {artwork && <Image src={artwork.src} alt="" width={48} height={48} />}
                   {title}
                 </h1>
-                <p>{description}</p>
+                <p aria-live="polite" aria-atomic="true">{description}</p>
               </div>
               {availableFilters.length > 1 ? (
                 <div className="entry-filters" role="group" aria-label="Filter entries">
@@ -102,7 +102,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
             </section>
 
             <GuideSearchResults guides={guides} onSelect={() => setQuery("")} />
-            <div className="entry-list" aria-live="polite">
+            <div className="entry-list">
               {results.length ? (
                 results.map(({ entry, section }) => (
                   <div key={entry.id} className="search-result-wrap">

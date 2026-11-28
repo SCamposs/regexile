@@ -43,11 +43,11 @@ function SearchResults({ query, onClear }: { query: string; onClear: () => void 
         <div>
           <p className="breadcrumb">Reference <span>/</span> <strong>Search</strong></p>
           <h1 id="page-title">Search Results</h1>
-          <p>{results.length} regex {results.length === 1 ? "match" : "matches"} · {guides.length} farm {guides.length === 1 ? "guide" : "guides"}</p>
+          <p role="status">{results.length} regex {results.length === 1 ? "match" : "matches"} · {guides.length} farm {guides.length === 1 ? "guide" : "guides"}</p>
         </div>
       </section>
       <GuideSearchResults guides={guides} onSelect={onClear} />
-      <div className="entry-list" aria-live="polite">
+      <div className="entry-list">
         {results.length ? results.map(({ entry, section }) => (
           <div key={entry.id} className="search-result-wrap">
             <span className="search-result-context">{section.navigationLabel}</span>
