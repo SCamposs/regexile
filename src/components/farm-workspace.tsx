@@ -348,7 +348,10 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
         </details>
       ) : null}
 
-      <footer className="legal-note">Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</footer>
+      <footer className="legal-note">
+        <p>Farm strategies created and tested by Ítalo Soares Campos.</p>
+        <p>Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</p>
+      </footer>
     </>
   );
 }
