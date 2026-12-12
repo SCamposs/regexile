@@ -1,7 +1,7 @@
 {
   "name": "Regexile",
   "short_name": "Regexile",
-  "description": "Path of Exile 2 regex reference and farming runbooks.",
+  "description": "Path of Exile 2 regex filters, farm preparation and private build plans.",
   "start_url": "/",
   "icons": [
     {

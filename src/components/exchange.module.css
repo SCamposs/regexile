@@ -1,0 +1,94 @@
+.exchange {
+  min-width: 0;
+  font-size: .75rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--border-default);
+  padding-bottom: .5rem;
+}
+
+.exchange summary {
+  cursor: pointer;
+  color: var(--gold-bright);
+  padding-block: .5rem;
+}
+
+.exchange p {
+  margin: .4rem 0;
+  font-size: .7rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .5rem;
+  align-items: end;
+  min-width: 0;
+  border: 0;
+}
+
+.controls label {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+
+.exchange input, .exchange select, .exchange button {
+  min-width: 0;
+  padding: .3rem .5rem;
+  min-height: 2.2rem;
+  background: var(--canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.controls input, .controls select {
+  width: 100%;
+}
+
+.controls input:read-only {
+  color: var(--text-secondary);
+}
+
+.exchange button {
+  cursor: pointer;
+  background: var(--surface-elevated);
+}
+
+.exchange button:hover, .exchange button:focus-visible {
+  border-color: var(--gold-bright);
+}
+
+.exchange :focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.controls :disabled {
+  cursor: wait;
+}
+
+.feedback strong {
+  color: var(--gold-bright);
+  font-family: var(--font-jetbrains-mono), monospace;
+  user-select: all;
+}
+
+.feedback p {
+  color: var(--text-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+.actions a {
+  text-decoration: underline;
+  padding: .4rem 0;
+  color: var(--gold-bright);
+}

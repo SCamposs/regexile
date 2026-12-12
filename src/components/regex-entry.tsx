@@ -1,11 +1,19 @@
-import { CircleAlert, FlaskConical, Info } from "lucide-react";
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { Inspector } from "./inspector";
+import { toggleFavorite, useFavorites } from "./favorites";
+import { CircleAlert, FlaskConical, Info, Star, ScanSearch } from "lucide-react";
 
 import { CopyButton } from "@/src/components/copy-button";
 import { Disclosure } from "@/src/components/disclosure";
 import type { RegexEntry as RegexEntryType } from "@/src/content/regex";
 
+const RegexWorkbench = dynamic(()=>import("./regex-workbench"),{loading:()=> <p role="status">Loading filters…</p>});
+
 function VerificationLabel({ entry }: { entry: RegexEntryType }) {
-  if (entry.verification === "verified") {
+  if (entry.verification === "dataset" || entry.verification === "needs-verification") {
     return null;
   }
 
@@ -13,7 +21,7 @@ function VerificationLabel({ entry }: { entry: RegexEntryType }) {
     return <span className="verification verification-experimental"><FlaskConical size={13} aria-hidden="true" /> Experimental</span>;
   }
 
-  return <span className="verification verification-pending"><CircleAlert size={13} aria-hidden="true" /> Needs verification</span>;
+  return <span className="verification verification-pending"><CircleAlert size={13} aria-hidden="true" /> Historical · 0.5.5</span>;
 }
 
 function PatternBar({ value, label }: { value: string; label?: string }) {
@@ -50,6 +58,9 @@ export function RegexEntry({ entry, heading: Heading = "h2" }: {
   entry: RegexEntryType;
   heading?: "h2" | "h3" | "h4";
 }) {
+  const favorites=useFavorites();
+  const [storageError,setStorageError]=useState(false);
+  const retired=entry.verification==="historical";
   return (
     <article className="regex-entry" data-variant={entry.variant ?? "default"}>
       <div className="entry-topline">
@@ -62,9 +73,21 @@ export function RegexEntry({ entry, heading: Heading = "h2" }: {
           ) : null}
           <span className="entry-category">{entry.category}</span>
         </div>
-        <VerificationLabel entry={entry} />
+        {retired ? <VerificationLabel entry={entry} /> : <div className="tool-row row-actions">
+          <Inspector title={entry.title} trigger={<><ScanSearch size={15} aria-hidden="true"/> Test &amp; edit</>}>
+            <RegexWorkbench entryId={entry.id}/>
+          </Inspector>
+          <button className="action" aria-pressed={favorites.includes(entry.id)} aria-label={"Favorite " + entry.title} onClick={()=>setStorageError(!toggleFavorite(entry.id))}>
+            <Star size={16} fill={favorites.includes(entry.id)?"currentColor":"none"} aria-hidden="true"/>
+          </button>
+        </div>}
       </div>
 
+      {storageError && <p role="alert">Unable to save favorites. Enable browser storage to try again.</p>}
+      {retired ? <details><summary>Retired in the 1.0 dataset · view original</summary>
+        <p>Current Tablets roll one additional random modifier. The +2 search is kept for reference.</p>
+        <code>{entry.combinedPattern ?? entry.patterns[0].value}</code>
+      </details> : <>
       {entry.description ? <p className="entry-description">{entry.description}</p> : null}
 
       {entry.requireAllPatterns && entry.combinedPattern ? (
@@ -85,6 +108,7 @@ export function RegexEntry({ entry, heading: Heading = "h2" }: {
           ))}
         </ul>
       ) : null}
+      </>}
     </article>
   );
 }

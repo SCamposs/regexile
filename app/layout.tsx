@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
 
 import "./globals.css";
+import "./tools.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -24,7 +25,7 @@ const displayFallback = Cormorant_Garamond({
 
 export const metadata: Metadata = {
   title: {
-    default: "Regexile — Path of Exile 2 Regex Reference",
+    default: "Regexile — PoE2 filters, farms and builds",
     template: "%s | Regexile",
   },
   description:

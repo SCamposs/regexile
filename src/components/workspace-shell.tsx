@@ -36,7 +36,7 @@ export function WorkspaceShell({
   useEffect(() => {
     function handleSearchShortcut(event: KeyboardEvent) {
       const input = inputRef.current;
-      if (!input || mobileOpen || event.defaultPrevented || event.isComposing) return;
+      if (!input || mobileOpen || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
 
       if (event.key === "Escape" && document.activeElement === input) {
         if (input.value) onQueryChange("");
@@ -94,7 +94,7 @@ export function WorkspaceShell({
               type="search"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Search regexes, mods, farms…"
+              placeholder="Search Regexile…"
               autoComplete="off"
               spellCheck={false}
             />
