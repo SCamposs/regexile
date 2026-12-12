@@ -61,11 +61,42 @@ test("catalogue keyboard search, test English text, copy verbatim, return focus 
   await expect(page).toHaveURL(/filter=favorites/);
   await page.reload();
   await expect(row).toBeVisible();
+  const savedURL=page.url();
+  await page.locator('.sidebar-nav a[href="/tablets/ritual"]').first().click();
+  await expect(page).toHaveURL(/tablets\/ritual$/);
+  await page.goBack();
+  await expect(page).toHaveURL(savedURL);
+  await expect(search).toHaveValue("Ritual 25");
+  await expect(row).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await widthCheck(page,320);
   await checkAxe(page);
+});
+
+test("Ritual header collision and portable presets",async({page})=>{
+  await page.goto("/tablets/ritual");
+  await page.locator("#ritual-rare-monsters").getByRole("button",{name:"Test & edit"}).click();
+  const dialog=page.getByRole("dialog");
+  await action(page,"Try header only").click();
+  await expect(dialog.getByText("No match",{exact:true})).toBeVisible();
+  await action(page,"Try example lines").click();
+  await expect(dialog.getByText("Match",{exact:true})).toBeVisible();
+  const waiting=page.waitForEvent("download");
+  await dialog.getByRole("link",{name:"Export preset"}).click();
+  const json=await readFile(await (await waiting).path());
+  expect(json.toString()).not.toContain("Rarity: Rare");
+  await page.keyboard.press("Escape");
+  await action(page,"Build a filter").click();
+  await dialog.getByLabel("Import preset").setInputFiles({name:"test.json",mimeType:"application/json",buffer:json});
+  await expect(dialog.getByText(/Imported. Save/)).toBeVisible();
+  await action(page,"Save preset").click();
+  await expect(dialog.getByLabel("Saved in this browser")).toBeVisible();
+  await dialog.getByLabel("English item text").fill("Rarity: Rare\nRitual Tablet");
+  await expect(dialog.getByText("No match",{exact:true})).toBeVisible();
+  await widthCheck(page,390);
+  await capture(page,"tablet-preset");
 });
 
 test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP workspace",async({page})=>{
@@ -83,6 +114,11 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await expect(source).toHaveValue(/PathOfBuilding2/);
   await action(page,"Preview build").click();
   await expect(page.getByLabel("Item set")).toHaveValue("8");
+  await page.locator('input[type="file"]').first().setInputFiles({name:"large.xml",mimeType:"application/xml",buffer:Buffer.alloc(1048577)});
+  await expect(page.getByText(/File too large/)).toBeVisible();
+  await expect(action(page,"Save snapshot")).toHaveCount(0);
+  await expect(source).toHaveValue(/PathOfBuilding2/);
+  await action(page,"Preview build").click();
   await expect(page.getByRole("combobox",{name:"Passive tree"})).toHaveValue("2");
   await page.getByRole("combobox",{name:"Linked loadout"}).selectOption("A");
   await expect(page.getByLabel("Item set")).toHaveValue("2");
@@ -99,7 +135,10 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   const file=await buildDownload;
   expect(file.suggestedFilename()).toMatch(/\.build$/);
   expect(JSON.parse(await readFile(await file.path(),"utf8")).passives.length).toBeGreaterThan(0);
-  await action(page,"Import").click();
+  await action(page,"Duplicate & change sets").click();
+  await expect(source).toHaveValue(/PathOfBuilding2/);
+  await action(page,"Preview build").click();
+  await expect(page.getByLabel("Item set")).toHaveValue("8");
   await page.locator('input[type="file"]').first().setInputFiles("tests/pob/ice-upgrade.xml");
   await expect(source).toHaveValue(/PathOfBuilding2/);
   await action(page,"Preview build").click();
@@ -107,19 +146,40 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await page.getByLabel("Snapshot name").fill("Reference gear");
   await action(page,"Save snapshot").click();
   await expect(page.getByRole("heading",{name:"Campaign Ice Shot"})).toBeVisible();
+  const currentId=await page.getByLabel("Viewing snapshot").inputValue();
+  await page.getByLabel("Viewing snapshot").selectOption({index:0});
+  await expect(page.getByRole("heading",{name:"Reference gear"})).toBeVisible();
+  await expect(action(page,"Make active")).toBeVisible();
+  await action(page,"Make active").click();
+  await expect(action(page,"Make active")).toHaveCount(0);
+  await page.getByLabel("Viewing snapshot").selectOption(currentId);
+  await action(page,"Make active").click();
+  await expect(action(page,"Make active")).toHaveCount(0);
   await page.getByLabel("Compare with").selectOption({index:1});
   await expect(page.getByRole("region",{name:"Snapshot comparison"})).toBeVisible();
   await widthCheck(page,320);
   await widthCheck(page,1440);
   await action(page,"Passive tree").click();
   const treeSearch=page.getByRole("searchbox",{name:"Search passive nodes"});
+  await treeSearch.fill("#4 shock");
+  await expect(page.getByText("1 matching node",{exact:true})).toBeVisible();
+  await page.getByLabel("Passive node scope").selectOption("active");
+  await expect(page.getByLabel("Passive node scope")).toHaveValue("active");
+  await page.getByLabel("Passive node scope").selectOption("all");
   await treeSearch.fill("Cold");
   await expect(action(page,"Zoom in")).toBeVisible();
   await action(page,"Zoom in").click();
   await page.waitForLoadState("networkidle");
+  const showTree=()=>page.getByRole("region",{name:"Passive skill tree"}).evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-82));
+  await showTree();
   await capture(page,"tree");
   await widthCheck(page,320);
+  await showTree();
   await capture(page,"tree-mobile");
+  await action(page,"Inspect").click();
+  await expect(action(page,"Close details")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(action(page,"Inspect")).toBeFocused();
   await widthCheck(page,1440);
   await action(page,"Items & plans").click();
   const add=async(raw:string)=>{
@@ -152,9 +212,13 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
     await action(page,"Calculate with PoB2").click();
     const heading="Ice Shot · PoB2 0.25.0";
     await expect(page.getByRole("heading",{name:heading})).toBeVisible({timeout:36000});
-    await expect(page.getByRole("row",{name:"Life 669 706",exact:true})).toBeVisible();
+    await expect(page.getByRole("row",{name:"Life 669 706 +37",exact:true})).toBeVisible();
     await focusOn(heading);
     await capture(page,"engine");
+    await widthCheck(page,320);
+    await focusOn(heading);
+    await capture(page,"engine-mobile");
+    await widthCheck(page,1440);
   }
   await page.getByLabel("Plan title").fill("Two-slot upgrade");
   await page.getByLabel("Why this upgrade?").fill("Review lost fire resistance.");
@@ -169,6 +233,20 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await widthCheck(page,320);
   await widthCheck(page,1024);
 
+  await action(page,"Review & edit").click();
+  await action(page,"Compare items").click();
+  await page.getByLabel("Plan title").fill("Web draft");
+  const unsaved=page.getByRole("textbox",{name:"Copied item text"});
+  await unsaved.fill("Unfinished candidate");
+  await page.getByLabel("Viewing snapshot").selectOption({index:0});
+  await expect(page.getByText(/Replace equipped items together on Reference gear/)).toBeVisible();
+  await expect(unsaved).toHaveValue("Unfinished candidate");
+  await expect(page.getByLabel("Equipped slot 1")).toHaveValue("");
+  await page.getByLabel("Viewing snapshot").selectOption(currentId);
+  await expect(page.getByLabel("Equipped slot 2")).toHaveValue("Boots");
+  await expect(action(page,"Calculate with PoB2")).toHaveCount(0);
+  await action(page,"Compare items").click();
+  await expect(page.getByLabel("Plan title")).toHaveValue("Web draft");
   const server=spawn(process.execPath,["--import","tsx","src/mcp/http.ts"],{
     windowsHide:true,env:{...getDefaultEnvironment(),NODE_ENV:"test",REGEXILE_MCP_PORT:"0",
       REGEXILE_DB_URL:process.env.REGEXILE_DB_URL,REGEXILE_USERS:process.env.REGEXILE_USERS},
@@ -197,6 +275,16 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   } finally {server.kill();}
   await action(page,"Refresh").click();
   await expect(page.getByRole("heading",{name:"Reviewed in MCP"})).toBeVisible();
+  await expect(action(page,"Update plan")).toBeDisabled();
+  await expect(page.getByLabel("Plan title")).toHaveValue("Web draft");
+  await action(page,"Keep as new proposal").click();
+  await expect(action(page,"Save plan")).toBeEnabled();
+  await expect(page.getByLabel("Plan status")).toHaveValue("proposed");
+  await action(page,"Overview").click();
+  await action(page,"Chat summary").click();
+  const summary=JSON.parse(await page.getByLabel("Review before sharing").inputValue());
+  expect(summary.plans[0].title).toBe("Reviewed in MCP");
+  expect(summary.plans[0].reason).toBeUndefined();
   await action(page,"Backup").click();
   const backupDownload=page.waitForEvent("download",{timeout:10000});
   await action(page,"Download backup").click();
@@ -204,6 +292,13 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   expect(backup.includes(key)).toBe(false);
   expect(JSON.parse(backup).plans[0].title).toBe("Reviewed in MCP");
   expect(JSON.parse(backup).plans[0].impact.checks[0]).toMatchObject({projected:71,status:"unmet"});
+  await action(page,"Lock").click();
+  await page.getByLabel("Workspace key").fill(process.env.REGEXILE_READ_KEY!);
+  await action(page,"Unlock workspace").click();
+  await expect(page.getByText(/Read only/)).toBeVisible();
+  await page.getByLabel("Viewing snapshot").selectOption({index:0});
+  await expect(page.getByRole("heading",{name:"Reference gear"})).toBeVisible();
+  await expect(action(page,"Make active")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

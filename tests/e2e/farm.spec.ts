@@ -33,9 +33,18 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await field("Tablet 2").fill(single);
   await field("Tablet 3").fill(full);
   await expect(session.getByText("Item requirements unmet", { exact: true })).toBeVisible();
+  await field("Tablet 2").fill(full+"\nWombgifts have 10% chance to drop one Level higher in Map");
+  await expect(session.getByText(/Tablet 2 · Too many suffixes/)).toBeVisible();
   await field("Tablet 2").fill(full);
   await expect(session.getByText("Item requirements met", { exact: true })).toBeVisible();
-  await session.screenshot({path:".local/evidence/after/farm-planner.png"});
+  // Fit the full panel below the sticky header for the element capture.
+  const size=page.viewportSize()!;
+  const panel=await session.boundingBox();
+  await page.setViewportSize({...size,height:Math.ceil(panel!.height)+140});
+  await session.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-90));
+  await expect.poll(async()=>(await session.boundingBox())!.y).toBeGreaterThan(70);
+  await session.screenshot({path:".local/evidence/after/farm-planner.png",animations:"disabled"});
+  await page.setViewportSize(size);
   const prep = session.getByRole("group", { name: /^Preparation/ }).getByRole("checkbox");
   for (const box of await prep.all()) await box.check();
   await save();
@@ -79,7 +88,28 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await expect(field("Tablet 2")).toHaveValue(full);
   await expect(prep.first()).toBeChecked();
   await save();
+  await button("Repeat setup").click();
+  await expect(session.getByText("Maps completed · 0", { exact: true })).toBeVisible();
+  await expect(field("Tablet 2")).toHaveValue(full);
+  await expect(prep.first()).not.toBeChecked();
+  await expect(button("Add private log")).toBeVisible();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(session).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("duplicate Waystones keep the Ritual editor open and the draft intact", async ({page})=>{
+  await page.goto("/farms/ritual");
+  await page.getByRole("button",{name:"Plan a session"}).click();
+  await page.getByLabel("Workspace key").fill(process.env.REGEXILE_TEST_KEY!);
+  await page.getByRole("button",{name:"Unlock workspace"}).click();
+  await page.getByRole("button",{name:"New session"}).click();
+  const stone=page.getByRole("textbox",{name:"Waystone",exact:true});
+  const text="Waystone (Tier 15)\nPack Size: +30%\nMonster Rarity: +40%";
+  await stone.fill(text+"\nWaystone (Tier 15)");
+  await expect(page.getByText(/Check one Waystone at a time/)).toBeVisible();
+  await expect(stone).toHaveValue(text+"\nWaystone (Tier 15)");
+  await stone.fill(text);
+  await expect(page.getByText(/Check one Waystone at a time/)).toHaveCount(0);
+  await expect(stone).toHaveValue(text);
 });

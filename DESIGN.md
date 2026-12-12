@@ -110,3 +110,5 @@ Catalog and guide search share aliases and deep links into matching sections. Pu
 ### Private tools
 
 Keep snapshots, candidate choices and plan changes in compact rows. Label the source context and show known, missing and partial results in text. Keep comparison columns aligned. Stack swap fields on phones and let long names wrap. Large tree files, farm planning and regex composition load on demand. Avoid movement when reduced motion is requested.
+
+Keep the selected build and the active assistant context distinguishable. Show a compact heading and the human-readable skill name beside a custom group label. Use tabular numerals, explicit signs for differences and a named change column. Preserve readable four-column results for short numbers at 320 CSS pixels and allow local table scrolling for longer values. Highlight unmet requirements in text. In the passive map, use a dashed ring for allocations outside the active weapon set and expose the same assignment in the searchable list.

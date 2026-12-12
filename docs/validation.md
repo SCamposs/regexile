@@ -1,5 +1,7 @@
 # Regexile 1.0 validation record
 
+For the second round of changes, updated patch checks, independent review and current measurements see [Phase 2](phase2.md). The original acceptance results below retain the historical baseline.
+
 Local Windows checkout from `a13e09b`, reviewed 12 December 2026. Product text and modifier evidence are English. No game client, personal browser, production database or external account was used. The supplied goal permits local services and commits only. See [setup and walkthrough](../README.md).
 
 ## Requirements and evidence
@@ -21,7 +23,7 @@ Local Windows checkout from `a13e09b`, reviewed 12 December 2026. Product text a
 
 | Data | Verified route and target | Product behavior and limits |
 | --- | --- | --- |
-| PoE2 patch | [Official release](https://pathofexile2.com/community/post/683), [Hotfix](https://pathofexile2.com/community/post/1956), [2](https://pathofexile2.com/community/post/2301), [3](https://pathofexile2.com/community/post/2591) | The [official index](https://pathofexile2.com/community/patch-notes) still ended at Hotfix 3 on the final check. No automatic promotion of earlier strategies |
+| PoE2 patch | [Official release](https://pathofexile2.com/community/post/683), [Hotfix](https://pathofexile2.com/community/post/1956), [2](https://pathofexile2.com/community/post/2301), [3](https://pathofexile2.com/community/post/2591) | The [official index](https://pathofexile2.com/community/patch-notes) ended at Hotfix 3 in phase 1. The second check includes [Hotfix 4](https://pathofexile2.com/community/post/2895) and [Hotfix 5](https://pathofexile2.com/community/post/2941). No automatic promotion of earlier strategies |
 | Account | [GGG registration](https://www.pathofexile.com/developer/docs/index) and [character schema](https://www.pathofexile.com/developer/docs/reference) | GGG reports new application processing unavailable. Character and equipment endpoints support the poe2 realm and account:characters. The inventory field and stash endpoints are marked PoE1 only. No credentials requested. Use PoB2, item text and manual Atlas input |
 | Passive and Atlas data | [GGG data](https://www.pathofexile.com/developer/docs/data), [official PoE2 export](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18) | 5,422 searchable character nodes and 4,986 mapped sprite frames. Master and Atlas references use specific documented effects and relations. No full Atlas graph was redistributed. See [sources](../public/game-assets/SOURCES.md) |
 | Item text and prices | [English RePoE data](https://github.com/repoe-fork/poe2/tree/9f756c1867074254dee86eeb2b1c000653d588ba/data), [official Exchange](https://www.pathofexile.com/developer/docs/reference) | Factual direct changes are limited to recognized lines. Partial text and local multipliers require review. A named league and completed hour are required for an economic reference |

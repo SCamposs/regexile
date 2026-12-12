@@ -12,8 +12,8 @@ Farm recipes connect checklist steps, required and optional rolls and source ref
 
 ## Private workspace
 
-* Save preparation, execution and optional session accounting separately from the public guide. Keep the revision originally used until an explicit update. A private result never becomes a published rate.
-* Preserve each PoB2 source, linked context and selection as a snapshot. Character and reference builds coexist. Duplicating a scenario creates a new proposal. Selecting another snapshot leaves the previous one available.
+* Save preparation, execution and optional session accounting separately from the public guide. Keep the revision originally used until an explicit update. A private result never becomes a published rate. Repeating a session reuses the selected setup and starts new progress and accounting.
+* Preserve each PoB2 source, linked context and selection as a snapshot. Character and reference builds coexist. Duplicating a scenario creates a new proposal. Browsing another snapshot preserves the active MCP context until the user explicitly activates it. A new character import becomes active. Keep comparison drafts per snapshot for this tab while the workspace stays open. Clear computed results on a context switch.
 * Inspect candidates, compare simultaneous replacements and surface trade-offs. Distinguish direct item changes, projections from declared totals and a fresh PoB2 calculation. Make unknown values visible. Keep the cost of owned equipment separate from shopping needs.
 * Web and authorized MCP clients share one owner-scoped workspace with optimistic revisions. Provide selective summaries alongside private backups. An assistant can read context, compare, propose and save within its grant. A player makes every in-game change manually.
 
