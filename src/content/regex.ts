@@ -1,7 +1,9 @@
-import { GAME_VERSION } from "@/src/config/game";
+import { TABLET_DATA } from "@/src/config/game";
+import { targets } from "@/src/content/tablet-evidence";
 
 export type VerificationStatus =
-  | "verified"
+  | "dataset"
+  | "historical"
   | "needs-verification"
   | "experimental";
 
@@ -35,7 +37,9 @@ export type RegexEntry = {
   notes?: string[];
   variant?: EntryVariant;
   verification: VerificationStatus;
-  gameVersion?: string;
+  validatedAgainst: string | null;
+  historicalPatch?: string;
+  clientTested: false;
   category: string;
   sources?: VerificationSource[];
 };
@@ -50,11 +54,34 @@ export type RegexSection = {
   entries: RegexEntry[];
 };
 
-const verified = (entry: Omit<RegexEntry, "verification" | "gameVersion">): RegexEntry => ({
-  ...entry,
-  verification: "verified",
-  gameVersion: GAME_VERSION,
-});
+type Definition = Omit<RegexEntry, "verification" | "validatedAgainst" | "clientTested">;
+
+function catalogue(entry: Definition): RegexEntry {
+  const historical = entry.patterns.some(p => p.value.includes("2 additional random") || p.value === '"2 .*ndo"');
+  const reviewed = entry.patterns.length > 0 && entry.patterns.every(p => targets(p.value).length)
+    && (!entry.combinedPattern || entry.combinedPattern === entry.patterns.map(p => p.value).join(" "));
+  return {
+    ...entry,
+    historicalPatch: entry.historicalPatch ?? "0.5.5",
+    verification: historical ? "historical" : reviewed ? "dataset" : "needs-verification",
+    validatedAgainst: reviewed ? TABLET_DATA.patch : null,
+    clientTested: false,
+  };
+}
+
+function currentTablet(id: string, title: string, category: string, support?: RegexPattern): RegexEntry {
+  const first = { value: support ? '"has 1 add.*random"' : '"has 1 additional random modifier$"', label: "+1 modifier", sourceText: "Map has 1 additional random Modifier" };
+  const patterns = support ? [first, support] : [first];
+  return {
+    ...catalogue({
+      id, title, category, patterns, requireAllPatterns: Boolean(support),
+      combinedPattern: support ? patterns.map(p => p.value).join(" ") : undefined,
+      description: support ? "Find the additional random modifier and a support roll on the same Tablet." : "Find the single additional random modifier in the current Tablet pool.",
+      tags: ["one additional random modifier", "tablet", "+1"],
+    }),
+    historicalPatch: undefined,
+  };
+}
 
 export const regexSections: RegexSection[] = [
   {
@@ -65,76 +92,67 @@ export const regexSections: RegexSection[] = [
     description: "Compact English-client filters for useful Waystone properties.",
     group: "maps",
     entries: [
-      verified({
+      catalogue({
         id: "maps-item-rarity",
         title: "Item Rarity",
         description: "Finds Waystones with increased rarity of items found in the area.",
-        patterns: [{ value: '"m rar"', sourceText: "More Rarity of Items found in Area" }],
+        patterns: [{ value: '"m rar"', sourceText: "Item Rarity: +25%" }],
         tags: ["item rarity", "yield", "waystone"],
         category: "Maps",
       }),
-      verified({
+      catalogue({
         id: "maps-pack-size",
         title: "Pack Size",
         description: "Finds Waystones with pack-size bonuses.",
-        patterns: [{ value: '"k s"', sourceText: "Increased Pack Size" }],
+        patterns: [{ value: '"k s"', sourceText: "Pack Size: +25%" }],
         tags: ["pack size", "density", "waystone"],
         category: "Maps",
       }),
-      verified({
+      catalogue({
         id: "maps-ritual-pack-size-monster-rarity-25",
         title: "Ritual: 25%+ Pack Size + Monster Rarity",
-        description: "Requires both recommended Ritual Waystone stats at 25% or higher on the same Waystone.",
+        description: "Both properties must reach 25% on the same Waystone.",
         patterns: [
-          { value: '"k s.*(2[5-9]|[3-9].|\\d..)%"', label: "Pack Size 25%+", sourceText: "Pack Size: +25% or higher" },
-          { value: '"r rar.*(2[5-9]|[3-9].|\\d..)%"', label: "Monster Rarity 25%+", sourceText: "Monster Rarity: +25% or higher" },
+          { value: '"^Pack Size: \\+?(2[5-9]|[3-9]\\d|\\d\\d\\d+)%"', label: "Pack Size 25%+", sourceText: "Pack Size: +25%" },
+          { value: '"^Monster Rarity: \\+?(2[5-9]|[3-9]\\d|\\d\\d\\d+)%"', label: "Monster Rarity 25%+", sourceText: "Monster Rarity: +25%" },
         ],
         requireAllPatterns: true,
-        combinedPattern: '"k s" "r rar" "!(k s|r rar).*\\+([01]?\\d|2[0-4])%"',
+        combinedPattern: '"^Pack Size: \\+?(2[5-9]|[3-9]\\d|\\d\\d\\d+)%" "^Monster Rarity: \\+?(2[5-9]|[3-9]\\d|\\d\\d\\d+)%"',
         combinedCopyLabel: "Copy Waystone regex",
         tags: ["ritual", "pack size", "monster rarity", "25 percent", "waystone"],
-        notes: [
-          "Use the combined search for a Waystone with both bonuses.",
-        ],
         variant: "high-value",
         category: "Maps",
-        sources: [{ name: "poe2.re Waystone generator", url: "https://github.com/veiset/poe.re/blob/master/poe2/src/pages/waystone/WaystoneResult.ts", verifiedAt: "2026-09-25" }],
       }),
-      verified({
+      catalogue({
         id: "maps-abyss-rares-item-monster-rarity-40",
         title: "Abyss Rares Recommended Waystone",
-        description: "Requires Tier 15+, 40%+ Item Rarity and 40%+ Monster Rarity on the same Waystone. Confirm the recommended six modifiers directly on the item.",
+        description: "Tier 15–16 with at least 40% each of Item Rarity and Monster Rarity.",
         patterns: [
-          { value: '"er 1[56]\\)"', label: "Tier 15+", sourceText: "Waystone (Tier 15) or Waystone (Tier 16)" },
-          { value: '"m rar"', label: "Item Rarity", sourceText: "Item Rarity property is present" },
-          { value: '"r rar"', label: "Monster Rarity", sourceText: "Monster Rarity property is present" },
-          { value: '"!rar.*\\+[0-3]?\\d%"', label: "Both 40%+", sourceText: "Exclude Item or Monster Rarity values below 40%" },
+          { value: '"Tier 1[56]\\)"', label: "Tier 15+", sourceText: "Waystone (Tier 15)" },
+          { value: '"^Item Rarity: \\+?([4-9]\\d|\\d\\d\\d+)%"', label: "Item Rarity 40%+", sourceText: "Item Rarity: +40%" },
+          { value: '"^Monster Rarity: \\+?([4-9]\\d|\\d\\d\\d+)%"', label: "Monster Rarity 40%+", sourceText: "Monster Rarity: +40%" },
         ],
         requireAllPatterns: true,
-        combinedPattern: '"m rar" "r rar" "!rar.*\\+[0-3]?\\d%" "er 1[56]\\)"',
+        combinedPattern: '"Tier 1[56]\\)" "^Item Rarity: \\+?([4-9]\\d|\\d\\d\\d+)%" "^Monster Rarity: \\+?([4-9]\\d|\\d\\d\\d+)%"',
         combinedCopyLabel: "Copy Waystone regex",
         tags: ["abyss rares", "tier 15", "six modifiers", "item rarity", "monster rarity", "40 percent", "waystone"],
-        notes: [
-          "Confirm the six-modifier requirement directly on the Waystone; this regex filters tier and rarity only.",
-          "Both Rarity properties are required, while the negative numeric expression rejects either value from 0–39%; three-digit values remain valid.",
-        ],
+        notes: ["Check the modifier count and revives separately."],
         variant: "high-value",
         category: "Maps",
-        sources: [{ name: "poe2.re Waystone generator", url: "https://github.com/veiset/poe.re/blob/master/poe2/src/pages/waystone/WaystoneResult.ts", verifiedAt: "2026-09-26" }],
       }),
-      verified({
+      catalogue({
         id: "maps-effectiveness",
         title: "Monster Effectiveness",
         description: "Finds Waystones with increased monster effectiveness.",
-        patterns: [{ value: '"r ef"', sourceText: "Monsters have more Effectiveness" }],
+        patterns: [{ value: '"r ef"', sourceText: "Monster Effectiveness: +13%" }],
         tags: ["effectiveness", "monsters", "waystone"],
         category: "Maps",
       }),
-      verified({
+      catalogue({
         id: "maps-monster-rarity",
         title: "Monster Rarity",
         description: "Finds Waystones with increased monster rarity.",
-        patterns: [{ value: '"r rar"', sourceText: "More Monster Rarity" }],
+        patterns: [{ value: '"r rar"', sourceText: "Monster Rarity: +25%" }],
         tags: ["monster rarity", "waystone"],
         category: "Maps",
       }),
@@ -148,17 +166,18 @@ export const regexSections: RegexSection[] = [
     description: "General tablet modifiers with broad value or pairing potential.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "general-random-modifier",
         title: "Additional Random Modifier",
         description: "Targets tablets that add random modifiers to the map.",
-        patterns: [{ value: '"ndo"', sourceText: "Map has additional random Modifiers" }],
+        patterns: [{ value: '"ndo"', sourceText: "Map has 1 additional random Modifier" }],
         tags: ["random modifier", "effectiveness", "general"],
         notes: ["Can become valuable when paired with Effectiveness."],
         variant: "high-value",
         category: "General Tablet",
       }),
-      verified({
+      currentTablet("general-one-random-modifier", "One Additional Random Modifier", "General Tablet"),
+      catalogue({
         id: "general-two-random-modifiers",
         title: "Two Additional Random Modifiers",
         description: "Matches only the top roll that adds two random modifiers to the map.",
@@ -169,17 +188,19 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "fractured-orb-good-support-mods",
         title: "Fractured Orb: Good Support Mods",
         description: "Matches any recommended support modifier for Ritual Tablets used by the Fractured Orb farm.",
         patterns: [{ value: '"ze i|rity$|eness$"', sourceText: "Increased Pack Size in Map OR Map has increased Monster Rarity OR Monsters have increased Effectiveness" }],
         tags: ["fractured orb", "ritual", "pack size", "monster rarity", "monster effectiveness", "support modifiers"],
-        notes: ["This is an OR search for sorting support rolls. It does not require the +2 random-modifier roll."],
+        notes: ["This is an OR search for sorting support rolls. Check the random modifier separately."],
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-27" }],
       }),
-      verified({
+      currentTablet("fractured-orb-strong-ritual-tablet-current", "Fractured Orb: Ritual Tablet + Support", "Ritual Tablet",
+        { value: '"ze i|rity$|eness$"', label: "Support", sourceText: "Pack Size, Monster Rarity or Effectiveness" }),
+      catalogue({
         id: "fractured-orb-strong-ritual-tablet",
         title: "Fractured Orb: Strong Ritual Tablet",
         description: "Requires the +2 random-modifier roll and at least one recommended support modifier on the same Ritual Tablet.",
@@ -196,7 +217,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-27" }],
       }),
-      verified({
+      catalogue({
         id: "general-rare-monsters",
         title: "Increased Rare Monsters",
         description: "Finds Tablets that increase the number of Rare Monsters in the map.",
@@ -206,7 +227,7 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "general-tablet-pack-size",
         title: "Pack Size in Map",
         description: "Finds the general Tablet modifier that increases Pack Size in the map.",
@@ -215,7 +236,7 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "general-tablet-monster-rarity",
         title: "Monster Rarity",
         description: "Finds the general Tablet modifier that increases Monster Rarity.",
@@ -224,7 +245,7 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "general-tablet-item-rarity",
         title: "Item Rarity",
         description: "Finds the general Tablet modifier that increases the rarity of items found in the map.",
@@ -233,7 +254,7 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "general-tablet-effectiveness",
         title: "Monster Effectiveness",
         description: "Finds the general Tablet modifier that increases monster Effectiveness.",
@@ -242,11 +263,11 @@ export const regexSections: RegexSection[] = [
         category: "General Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "general-additional-azmeri",
         title: "Additional Azmeri Spirits",
-        description: "Finds tablets that add one or two Azmeri Spirits to the map.",
-        patterns: [{ value: '"l azmeri spirits"', sourceText: "Map contains (1–2) additional Azmeri Spirits" }],
+        description: "Finds an additional Azmeri Spirit, including the 1–2 roll on Map Boss Tablets.",
+        patterns: [{ value: '"additional azmeri spirit"', sourceText: "Map contains (1–2) additional Azmeri Spirits" }],
         tags: ["azmeri", "strongbox", "general"],
         notes: ["Can become valuable when paired with Strongbox-related modifiers."],
         category: "General Tablet",
@@ -262,7 +283,7 @@ export const regexSections: RegexSection[] = [
     description: "Two-condition searches for high-impact Irradiated Tablet combinations.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "irradiated-effectiveness-rare-quantity",
         title: "Effectiveness + Rare Monster Quantity",
         description: "Requires both general Effectiveness and increased Rare Monster quantity.",
@@ -276,7 +297,7 @@ export const regexSections: RegexSection[] = [
         variant: "high-value",
         category: "Irradiated Tablet",
       }),
-      verified({
+      catalogue({
         id: "irradiated-effectiveness-item-rarity",
         title: "Effectiveness + Item Rarity",
         description: "Requires Effectiveness and increased rarity of items found in the map.",
@@ -290,7 +311,7 @@ export const regexSections: RegexSection[] = [
         variant: "high-value",
         category: "Irradiated Tablet",
       }),
-      verified({
+      catalogue({
         id: "irradiated-effectiveness-monster-rarity",
         title: "Effectiveness + Monster Rarity",
         description: "Requires Effectiveness and increased Monster Rarity.",
@@ -314,7 +335,7 @@ export const regexSections: RegexSection[] = [
     description: "Ready-to-copy searches for valuable Ritual Tablet modifiers.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "ritual-reroll-favours",
         title: "Reroll Favours",
         description: "Finds tablets that allow additional Ritual Favour rerolls.",
@@ -325,7 +346,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-omen-chance",
         title: "Omen Chance",
         description: "Finds increased chance for Ritual Favours to be Omens.",
@@ -335,7 +356,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-reduced-defer-cost",
         title: "Reduced Defer Cost",
         description: "Finds reduced Tribute cost when deferring Ritual Favours.",
@@ -345,7 +366,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-reduced-reroll-cost",
         title: "Reduced Reroll Cost",
         description: "Finds reduced Tribute cost when rerolling Ritual Favours.",
@@ -355,7 +376,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-rerolls-deferral",
         title: "Rerolls + Reduced Deferral Cost",
         description: "Requires additional Favour rerolls and reduced Deferral Cost on the same Ritual Tablet.",
@@ -371,7 +392,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-28" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-omen-deferral",
         title: "Omen Chance + Reduced Deferral Cost",
         description: "Requires Omen Chance and reduced Deferral Cost on the same Ritual Tablet.",
@@ -387,7 +408,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-28" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-reroll-economy",
         title: "Additional Rerolls + Reduced Reroll Cost",
         description: "Requires additional Favour rerolls and reduced reroll cost on the same Ritual Tablet.",
@@ -403,7 +424,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-28" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-increased-tribute",
         title: "Increased Tribute",
         description: "Finds increased Tribute from monsters sacrificed at Ritual Altars.",
@@ -412,7 +433,7 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "ritual-rare-monsters",
         title: "Rare Ritual Monsters",
         description: "Finds increased chance for revived Ritual monsters to be Rare.",
@@ -431,7 +452,7 @@ export const regexSections: RegexSection[] = [
     description: "Find Strongboxes, Remnants and Rare Expedition Monsters.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "expedition-chests",
         title: "Buried Strongboxes",
         description: "Finds Expeditions containing buried Strongboxes.",
@@ -441,7 +462,7 @@ export const regexSections: RegexSection[] = [
         category: "Expedition Tablet",
         sources: [{ name: "PoE2DB Tablet modifiers", url: "https://poe2db.tw/us/Tablet", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "expedition-rare-runic-monsters",
         title: "Rare Runic Monsters",
         description: "Finds Tablets that make the first unearthed Runic Monsters Rare.",
@@ -450,7 +471,7 @@ export const regexSections: RegexSection[] = [
         category: "Expedition Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "expedition-superior-remnants",
         title: "Additional Verisium Remnant",
         description: "Finds Expeditions with a chance to contain an additional Verisium Remnant.",
@@ -460,7 +481,7 @@ export const regexSections: RegexSection[] = [
         category: "Expedition Tablet",
         sources: [{ name: "PoE2DB Tablet modifiers", url: "https://poe2db.tw/us/Tablet", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "expedition-runic-modifier",
         title: "Additional Runic Modifier",
         description: "Matches the current Verisium Remnant modifier that can add a Runic Modifier.",
@@ -480,7 +501,7 @@ export const regexSections: RegexSection[] = [
     description: "Delirium searches for paired modifiers and focused tablet crafting.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "delirium-additional-circle",
         title: "Summoning Circle + Unique Bosses",
         description: "Requires both increased Summoning Circle chance and increased chance for Delirium Unique Bosses.",
@@ -495,7 +516,7 @@ export const regexSections: RegexSection[] = [
         category: "Delirium Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "delirium-effectiveness-rare-monsters",
         title: "Effectiveness + Rare Monsters",
         description: "Requires both increased Effectiveness and increased Rare Monster quantity.",
@@ -509,7 +530,7 @@ export const regexSections: RegexSection[] = [
         variant: "high-value",
         category: "Delirium Tablet",
       }),
-      verified({
+      catalogue({
         id: "delirium-mirrors-stack-size",
         title: "Fracturing Mirrors + Stack Size",
         description: "Requires increased Fracturing Mirrors and increased Simulacrum Splinter stack size.",
@@ -534,28 +555,28 @@ export const regexSections: RegexSection[] = [
     description: "Find Hiveblood and Wombgift rolls on Breach Tablets.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "breach-hiveblood-60",
         title: "Hiveblood 60%+",
         description: "Matches the maximum 60% Hiveblood quantity roll for players who want a strict single-mod search.",
-        patterns: [{ value: '"60%.*eb"', sourceText: "60% increased Quantity of Hiveblood found in Map" }],
+        patterns: [{ value: '"^60%.*eb"', sourceText: "60% increased Quantity of Hiveblood found in Map" }],
         tags: ["hiveblood", "60", "maximum", "breach"],
         notes: ["The current modifier range is 30–60%, so a 60% minimum selects the maximum integer roll."],
         variant: "high-value",
         category: "Breach Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "breach-wombgifts-50",
         title: "Wombgifts 50%+",
         description: "Matches Wombgift quantity rolls from 50% through the current 60% maximum.",
-        patterns: [{ value: '"(5.|60)%.*ts f"', sourceText: "50–60% increased Quantity of Wombgifts found in Map" }],
+        patterns: [{ value: '"^(5\\d|60)%.*ts f"', sourceText: "50–60% increased Quantity of Wombgifts found in Map" }],
         tags: ["wombgifts", "50", "minimum", "breach", "catalyst farm"],
         variant: "high-value",
         category: "Breach Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "breach-hiveblood-wombgifts",
         title: "Hiveblood + Wombgift",
         description: "Matches Tablets containing both quantity modifiers, regardless of their numeric rolls.",
@@ -572,7 +593,7 @@ export const regexSections: RegexSection[] = [
         category: "Breach Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "breach-hiveblood",
         title: "Hiveblood Found",
         description: "Single-mod search suitable for Magic tablet crafting.",
@@ -580,7 +601,7 @@ export const regexSections: RegexSection[] = [
         tags: ["hiveblood", "breach", "magic tablet"],
         category: "Breach Tablet",
       }),
-      verified({
+      catalogue({
         id: "breach-wombgifts",
         title: "Wombgifts Found",
         description: "Single-mod search suitable for Magic tablet crafting.",
@@ -588,22 +609,22 @@ export const regexSections: RegexSection[] = [
         tags: ["wombgifts", "breach", "magic tablet"],
         category: "Breach Tablet",
       }),
-      verified({
+      catalogue({
         id: "breach-hiveblood-higher-wombgifts",
         title: "Hiveblood + Higher-Level Wombgifts",
         description: "Requires Hiveblood quantity and the chance for Wombgifts to drop one level higher.",
         patterns: [
           { value: '"eb"', label: "Hiveblood", sourceText: "Increased Quantity of Hiveblood found in Map" },
-          { value: '"^w"', label: "Wombgift Level", sourceText: "Wombgifts have a chance to drop one Level higher" },
+          { value: '"^wombgifts"', label: "Wombgift Level", sourceText: "Wombgifts have a chance to drop one Level higher" },
         ],
         requireAllPatterns: true,
-        combinedPattern: '"eb" "^w"',
+        combinedPattern: '"eb" "^wombgifts"',
         tags: ["hiveblood", "wombgifts", "item level", "breach"],
         notes: ["High rolls can be costly; compare the tablet against your own strategy before crafting."],
         variant: "high-value",
         category: "Breach Tablet",
       }),
-      verified({
+      catalogue({
         id: "breach-unstable-rares",
         title: "Unstable Breaches: Additional Rare Monsters",
         description: "Finds Tablets that add 1–2 Rare Monsters when an Unstable Breach is stabilised.",
@@ -623,7 +644,7 @@ export const regexSections: RegexSection[] = [
     description: "Verified searches for high-value Abyss Tablet modifiers and premium pairings.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "abyss-closed-pit-effectiveness",
         title: "Effectiveness per Closed Pit",
         description: "Finds the scaling Abyssal Monster Effectiveness modifier used in multi-Abyss setups.",
@@ -633,7 +654,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-four-additional",
         title: "Four Additional Abysses",
         description: "Finds the chance for a map to contain four additional Abysses.",
@@ -643,7 +664,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-abyssal-modifiers",
         title: "Abyssal Monster Modifiers",
         description: "Finds increased chance for Abyssal monsters to have Abyssal Modifiers.",
@@ -653,7 +674,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-increased-monsters",
         title: "Abysses Spawn Increased Monsters",
         description: "Finds increased monster spawns from Abysses in the map.",
@@ -662,18 +683,18 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-rares-key-mods",
         title: "Abyss Rares Key Modifiers",
-        description: "Matches any of the three Abyss-specific modifiers required across the four-Tablet setup.",
+        description: "Matches any of the three Abyss-specific modifiers in the farm recipe.",
         patterns: [{ value: '"t,|four|ap t"', sourceText: "Closed-Pit Effectiveness OR four additional Abysses OR Abyssal Modifiers chance" }],
         tags: ["abyss", "abyss rares", "required", "four additional", "closed pit", "abyssal modifiers"],
-        notes: ["This is an OR search for sorting Tablets. It does not verify that the full four-Tablet setup has every required modifier."],
+        notes: ["This is an OR search for sorting Tablets. It does not verify that the full setup has every required modifier."],
         variant: "high-value",
         category: "Abyss Tablet",
         sources: [{ name: "PoE2DB Tablet modifiers", url: "https://poe2db.tw/Tablet", verifiedAt: "2026-09-26" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-rares-good-optional",
         title: "Abyss Rares Good Optional Modifiers",
         description: "Matches Pack Size, either Rarity modifier, Monster Effectiveness or increased monsters spawned by Abysses.",
@@ -683,7 +704,9 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "PoE2DB Tablet modifiers", url: "https://poe2db.tw/Tablet", verifiedAt: "2026-09-26" }],
       }),
-      verified({
+      currentTablet("abyss-rares-strong-tablet-current", "Abyss Rares: Tablet + Support", "Abyss Tablet",
+        { value: '"f rare m|ze i|rity$|ms f|eness$|n \\d+%"', label: "Support", sourceText: "Rare Monsters, Pack Size, Rarity, Effectiveness or Abyss monster spawns" }),
+      catalogue({
         id: "abyss-rares-strong-tablet",
         title: "Abyss Rares Strong Tablet",
         description: "Requires the +2 random-modifier roll and at least one useful density, rarity or Effectiveness modifier on the same Tablet.",
@@ -699,7 +722,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "PoE2DB Tablet modifiers", url: "https://poe2db.tw/Tablet", verifiedAt: "2026-09-26" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-four-additional-two-random",
         title: "Four Abysses + Two Random Modifiers",
         description: "Premium pairing for Tablets with four additional Abysses and the top +2 random-modifier roll.",
@@ -714,7 +737,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-closed-pit-two-random",
         title: "Closed-Pit Effectiveness + Two Random Modifiers",
         description: "Premium pairing for the closed-Pit Effectiveness modifier and the top +2 random-modifier roll.",
@@ -729,7 +752,7 @@ export const regexSections: RegexSection[] = [
         category: "Abyss Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-24" }],
       }),
-      verified({
+      catalogue({
         id: "abyss-abyssal-modifiers-two-random",
         title: "Abyssal Modifiers + Two Random Modifiers",
         description: "Premium pairing for Abyssal Modifiers and the top +2 random-modifier roll.",
@@ -754,7 +777,7 @@ export const regexSections: RegexSection[] = [
     description: "Focused searches for Temple and Vaal Beacon tablet modifiers.",
     group: "tablets",
     entries: [
-      verified({
+      catalogue({
         id: "temple-additional-crystal",
         title: "Additional Crystal",
         description: "Finds the chance to gain an additional Crystal from Vaal Beacons.",

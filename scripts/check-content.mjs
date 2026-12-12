@@ -19,9 +19,13 @@ function loadContent(id) {
 }
 
 const { regexSections } = loadContent("@/src/content/regex");
+const { SEARCH_LIMIT, TABLET_DATA } = loadContent("@/src/config/game");
+const { targets } = loadContent("@/src/content/tablet-evidence");
 const { farmGuides } = loadContent("@/src/content/farms");
 const { gameAssets, mechanicIcons } = loadContent("@/src/content/game-assets");
 const ids = new Set();
+const retired = new Set();
+const routes = new Set(["/maps","/builds",...farmGuides.map(g=>g.path),...regexSections.map(s=>s.path)]);
 
 function compileSearch(search) {
   const clauses = [...search.matchAll(/"([^"]+)"/g)];
@@ -37,19 +41,41 @@ for (const section of regexSections) {
     assert.ok(!ids.has(entry.id), `Duplicate regex ID: ${entry.id}`);
     ids.add(entry.id);
     const patterns = entry.patterns.map(({ value }) => value);
+    if (entry.verification === "historical") retired.add(entry.id);
+    if (entry.verification === "dataset") {
+      assert.equal(entry.validatedAgainst, TABLET_DATA.patch, entry.id + " must cite its dataset patch");
+      assert.ok(patterns.length && patterns.every(p=>targets(p).length), entry.id + " has no evidence");
+    } else {
+      assert.equal(entry.validatedAgainst, null, entry.id + " has no validated patch");
+    }
+    if (entry.requireAllPatterns) {
+      assert.equal(entry.combinedPattern, patterns.join(" "), entry.id + " omits or changes a required clause");
+    }
     if (entry.combinedPattern) patterns.push(entry.combinedPattern);
     for (const pattern of patterns) {
-      assert.ok(pattern.length <= 50, `${entry.id} exceeds 50 characters: ${pattern}`);
+      assert.ok(pattern.length <= SEARCH_LIMIT, `${entry.id} exceeds ${SEARCH_LIMIT} characters: ${pattern}`);
       assert.doesNotThrow(() => compileSearch(pattern), `${entry.id}: invalid search ${pattern}`);
     }
   }
 }
 
 for (const guide of farmGuides) {
+  assert.equal(guide.path, "/farms/"+guide.slug);
+  assert.ok(guide.sources.length > 0, guide.slug + " needs references");
+  for (const source of guide.sources) assert.equal(new URL(source.url).protocol, "https:");
   for (const section of guide.sections) {
+    if (section.type === "links") {
+      for (const link of section.links) {
+        if (link.external === false) assert.ok(routes.has(link.url), "Unknown internal route " + link.url);
+        else assert.equal(new URL(link.url).protocol, "https:");
+      }
+    }
     if (section.type !== "regex") continue;
     for (const group of section.groups) {
-      for (const id of group.entryIds) assert.ok(ids.has(id), `${guide.slug}: missing regex ${id}`);
+      for (const id of group.entryIds) {
+        assert.ok(ids.has(id), `${guide.slug}: missing regex ${id}`);
+        assert.ok(!retired.has(id), `${guide.slug}: active guide references retired regex ${id}`);
+      }
     }
   }
 }

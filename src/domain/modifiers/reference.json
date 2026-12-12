@@ -1,0 +1,899 @@
+{
+  "Helmet": {
+    "levels": {
+      "Rusted Greathelm": 1,
+      "Soldier Greathelm": 12,
+      "Wrapped Greathelm": 16,
+      "Spired Greathelm": 27,
+      "Elite Greathelm": 33,
+      "Warrior Greathelm": 36,
+      "Commander Greathelm": 45,
+      "Fierce Greathelm": 51,
+      "Sentinel Greathelm": 54,
+      "Goliath Greathelm": 58,
+      "Guardian Greathelm": 61,
+      "Shabby Hood": 1,
+      "Felt Cap": 10,
+      "Lace Hood": 16,
+      "Swathed Cap": 26,
+      "Hunter Hood": 33,
+      "Viper Cap": 38,
+      "Corsair Cap": 45,
+      "Leatherbound Hood": 50,
+      "Velvet Cap": 54,
+      "Covert Hood": 57,
+      "Plumed Cap": 61,
+      "Twig Circlet": 1,
+      "Wicker Tiara": 10,
+      "Beaded Circlet": 16,
+      "Chain Tiara": 26,
+      "Feathered Tiara": 33,
+      "Gold Circlet": 40,
+      "Vermeil Circlet": 45,
+      "Jade Tiara": 50,
+      "Noble Circlet": 54,
+      "Twilight Tiara": 59,
+      "Magus Tiara": 61,
+      "Brimmed Helm": 5,
+      "Guarded Helm": 11,
+      "Visored Helm": 16,
+      "Cowled Helm": 26,
+      "Shielded Helm": 33,
+      "Closed Helm": 45,
+      "Decorated Helm": 54,
+      "Gallant Helm": 61,
+      "Ancient Visor": 65,
+      "Iron Crown": 5,
+      "Horned Crown": 10,
+      "Cultist Crown": 16,
+      "Martyr Crown": 28,
+      "Heavy Crown": 33,
+      "Spiritbone Crown": 45,
+      "Lavish Crown": 54,
+      "Archon Crown": 61,
+      "Tenebrous Crown": 65,
+      "Hewn Mask": 5,
+      "Face Mask": 10,
+      "Hooded Mask": 16,
+      "Veiled Mask": 28,
+      "Tribal Mask": 33,
+      "Solid Mask": 45,
+      "Shaded Mask": 54,
+      "Death Mask": 61,
+      "Grand Visage": 65,
+      "Golden Visage": 1,
+      "Corroded Greathelm": 45,
+      "Mercenary Greathelm": 48,
+      "Homeguard Greathelm": 51,
+      "Elegant Greathelm": 54,
+      "Noble Greathelm": 59,
+      "Rotted Hood": 45,
+      "Wool Cap": 48,
+      "Narrow Hood": 51,
+      "Wrapped Cap": 54,
+      "Deerstalker Hood": 59,
+      "Druidic Circlet": 45,
+      "Avian Tiara": 48,
+      "Desert Circlet": 51,
+      "Sandsworn Tiara": 54,
+      "Jungle Tiara": 59,
+      "Domed Helm": 45,
+      "Engraved Helm": 48,
+      "Soldier Helm": 51,
+      "Cabalist Helm": 54,
+      "Cassis Helm": 59,
+      "Mailed Crown": 45,
+      "Forest Crown": 48,
+      "Zealot Crown": 51,
+      "Hallowed Crown": 54,
+      "Inquisitor Crown": 59,
+      "Oak Mask": 45,
+      "Bandit Mask": 48,
+      "Skulking Mask": 51,
+      "Pariah Mask": 54,
+      "Avian Mask": 59,
+      "Warmonger Greathelm": 65,
+      "Masked Greathelm": 70,
+      "Paragon Greathelm": 75,
+      "Imperial Greathelm": 80,
+      "Woven Cap": 65,
+      "Desert Cap": 70,
+      "Trapper Hood": 75,
+      "Freebooter Cap": 80,
+      "Skycrown Tiara": 65,
+      "Sorcerous Tiara": 70,
+      "Kamasan Tiara": 75,
+      "Ancestral Tiara": 80,
+      "Warded Helm": 65,
+      "Cryptic Helm": 70,
+      "Champion Helm": 75,
+      "Gladiatorial Helm": 80,
+      "Druidic Crown": 65,
+      "Saintly Crown": 70,
+      "Divine Crown": 75,
+      "Cryptic Crown": 80,
+      "Brigand Mask": 65,
+      "Faridun Mask": 70,
+      "Soaring Mask": 75,
+      "Grinning Mask": 80
+    },
+    "rows": [
+      {
+        "id": "IncreasedLife10",
+        "affix": "Fecund",
+        "level": 65,
+        "tier": "T1",
+        "range": "+(160-179) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife9",
+        "affix": "Athlete's",
+        "level": 60,
+        "tier": "T2",
+        "range": "+(140-159) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife8",
+        "affix": "Virile",
+        "level": 54,
+        "tier": "T3",
+        "range": "+(120-139) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife7",
+        "affix": "Rotund",
+        "level": 46,
+        "tier": "T4",
+        "range": "+(100-119) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife6",
+        "affix": "Robust",
+        "level": 38,
+        "tier": "T5",
+        "range": "+(80-99) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife5",
+        "affix": "Stout",
+        "level": 33,
+        "tier": "T6",
+        "range": "+(60-79) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife4",
+        "affix": "Stalwart",
+        "level": 24,
+        "tier": "T7",
+        "range": "+(40-59) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife3",
+        "affix": "Sanguine",
+        "level": 16,
+        "tier": "T8",
+        "range": "+(30-39) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife2",
+        "affix": "Healthy",
+        "level": 6,
+        "tier": "T9",
+        "range": "+(20-29) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife1",
+        "affix": "Hale",
+        "level": 1,
+        "tier": "T10",
+        "range": "+(10-19) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "FireResist8",
+        "affix": "of Tzteosh",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist7",
+        "affix": "of Magma",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist6",
+        "affix": "of the Volcano",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist5",
+        "affix": "of the Furnace",
+        "level": 48,
+        "tier": "T4",
+        "range": "+(26-30)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist4",
+        "affix": "of the Kiln",
+        "level": 36,
+        "tier": "T5",
+        "range": "+(21-25)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist3",
+        "affix": "of the Drake",
+        "level": 24,
+        "tier": "T6",
+        "range": "+(16-20)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist2",
+        "affix": "of the Salamander",
+        "level": 12,
+        "tier": "T7",
+        "range": "+(11-15)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist1",
+        "affix": "of the Whelpling",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist8",
+        "affix": "of Haast",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist7",
+        "affix": "of the Ice",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist6",
+        "affix": "of the Polar Bear",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist5",
+        "affix": "of the Walrus",
+        "level": 50,
+        "tier": "T4",
+        "range": "+(26-30)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist4",
+        "affix": "of the Yeti",
+        "level": 38,
+        "tier": "T5",
+        "range": "+(21-25)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist3",
+        "affix": "of the Narwhal",
+        "level": 26,
+        "tier": "T6",
+        "range": "+(16-20)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist2",
+        "affix": "of the Penguin",
+        "level": 14,
+        "tier": "T7",
+        "range": "+(11-15)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist1",
+        "affix": "of the Seal",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist8",
+        "affix": "of Ephij",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist7",
+        "affix": "of the Lightning",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist6",
+        "affix": "of the Maelstrom",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist5",
+        "affix": "of the Tempest",
+        "level": 49,
+        "tier": "T4",
+        "range": "+(26-30)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist4",
+        "affix": "of the Thunderhead",
+        "level": 37,
+        "tier": "T5",
+        "range": "+(21-25)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist3",
+        "affix": "of the Storm",
+        "level": 25,
+        "tier": "T6",
+        "range": "+(16-20)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist2",
+        "affix": "of the Squall",
+        "level": 13,
+        "tier": "T7",
+        "range": "+(11-15)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist1",
+        "affix": "of the Cloud",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist6",
+        "affix": "of Bameth",
+        "level": 81,
+        "tier": "T1",
+        "range": "+(24-27)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist5",
+        "affix": "of Exile",
+        "level": 68,
+        "tier": "T2",
+        "range": "+(20-23)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist4",
+        "affix": "of Expulsion",
+        "level": 56,
+        "tier": "T3",
+        "range": "+(16-19)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist3",
+        "affix": "of Eviction",
+        "level": 44,
+        "tier": "T4",
+        "range": "+(12-15)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist2",
+        "affix": "of Banishment",
+        "level": 30,
+        "tier": "T5",
+        "range": "+(8-11)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist1",
+        "affix": "of the Lost",
+        "level": 16,
+        "tier": "T6",
+        "range": "+(4-7)% to Chaos Resistance",
+        "method": "Natural suffix"
+      }
+    ]
+  },
+  "Boots": {
+    "levels": {
+      "Rough Greaves": 1,
+      "Iron Greaves": 11,
+      "Bronze Greaves": 16,
+      "Trimmed Greaves": 27,
+      "Stone Greaves": 33,
+      "Reefsteel Greaves": 45,
+      "Monument Greaves": 54,
+      "Totemic Greaves": 61,
+      "Rawhide Boots": 1,
+      "Laced Boots": 11,
+      "Embossed Boots": 16,
+      "Studded Boots": 28,
+      "Lizardscale Boots": 33,
+      "Flared Boots": 45,
+      "Leatherplate Boots": 54,
+      "Embroidered Boots": 61,
+      "Featherweight Boots": 1,
+      "Straw Sandals": 1,
+      "Wrapped Sandals": 11,
+      "Lattice Sandals": 16,
+      "Silk Slippers": 27,
+      "Feathered Sandals": 33,
+      "Flax Sandals": 45,
+      "Studded Sandals": 54,
+      "Elaborate Sandals": 61,
+      "Mail Sabatons": 6,
+      "Braced Sabatons": 16,
+      "Stacked Sabatons": 33,
+      "Covered Sabatons": 45,
+      "Flexile Sabatons": 54,
+      "Bold Sabatons": 61,
+      "Padded Leggings": 5,
+      "Secured Leggings": 16,
+      "Pelt Leggings": 33,
+      "Weaver Leggings": 45,
+      "Gilt Leggings": 54,
+      "Pious Leggings": 61,
+      "Ancient Leggings": 65,
+      "Frayed Shoes": 5,
+      "Threaded Shoes": 16,
+      "Hunting Shoes": 33,
+      "Steelpoint Shoes": 45,
+      "Velour Shoes": 54,
+      "Bladed Shoes": 61,
+      "Grand Cuisses": 65,
+      "Golden Greaves": 1,
+      "Plated Greaves": 45,
+      "Lionheart Greaves": 51,
+      "Elegant Greaves": 54,
+      "Carved Greaves": 59,
+      "Bound Boots": 45,
+      "Sleek Boots": 51,
+      "Serpentscale Boots": 59,
+      "Laced Sandals": 45,
+      "Bangled Sandals": 51,
+      "Elegant Slippers": 54,
+      "Dunerunner Sandals": 59,
+      "Soldiering Sabatons": 45,
+      "Goldwork Sabatons": 51,
+      "Bastion Sabatons": 59,
+      "Adherent Leggings": 45,
+      "Bound Leggings": 51,
+      "Shamanistic Leggings": 59,
+      "Wayfarer Shoes": 45,
+      "Silverbuckled Shoes": 51,
+      "Treerunner Shoes": 59,
+      "Bulwark Greaves": 65,
+      "Ornate Greaves": 70,
+      "Vaal Greaves": 75,
+      "Tasalian Greaves": 80,
+      "Cinched Boots": 65,
+      "Cavalry Boots": 70,
+      "Dragonscale Boots": 75,
+      "Drakeskin Boots": 80,
+      "Bound Sandals": 65,
+      "Luxurious Slippers": 70,
+      "Sandsworn Sandals": 75,
+      "Sekhema Sandals": 80,
+      "Veteran Sabatons": 65,
+      "Noble Sabatons": 70,
+      "Fortress Sabatons": 75,
+      "Blacksteel Sabatons": 80,
+      "Faithful Leggings": 65,
+      "Apostle Leggings": 70,
+      "Warlock Leggings": 75,
+      "Cryptic Leggings": 80,
+      "Wanderer Shoes": 65,
+      "Charmed Shoes": 70,
+      "Quickslip Shoes": 75,
+      "Daggerfoot Shoes": 80
+    },
+    "rows": [
+      {
+        "id": "IncreasedLife9",
+        "affix": "Athlete's",
+        "level": 60,
+        "tier": "T1",
+        "range": "+(140-159) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife8",
+        "affix": "Virile",
+        "level": 54,
+        "tier": "T2",
+        "range": "+(120-139) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife7",
+        "affix": "Rotund",
+        "level": 46,
+        "tier": "T3",
+        "range": "+(100-119) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife6",
+        "affix": "Robust",
+        "level": 38,
+        "tier": "T4",
+        "range": "+(80-99) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife5",
+        "affix": "Stout",
+        "level": 33,
+        "tier": "T5",
+        "range": "+(60-79) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife4",
+        "affix": "Stalwart",
+        "level": 24,
+        "tier": "T6",
+        "range": "+(40-59) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife3",
+        "affix": "Sanguine",
+        "level": 16,
+        "tier": "T7",
+        "range": "+(30-39) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife2",
+        "affix": "Healthy",
+        "level": 6,
+        "tier": "T8",
+        "range": "+(20-29) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "IncreasedLife1",
+        "affix": "Hale",
+        "level": 1,
+        "tier": "T9",
+        "range": "+(10-19) to maximum Life",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity6",
+        "affix": "Hellion's",
+        "level": 82,
+        "tier": "T1",
+        "range": "35% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity5",
+        "affix": "Cheetah's",
+        "level": 65,
+        "tier": "T2",
+        "range": "30% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity4",
+        "affix": "Gazelle's",
+        "level": 46,
+        "tier": "T3",
+        "range": "25% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity3",
+        "affix": "Stallion's",
+        "level": 33,
+        "tier": "T4",
+        "range": "20% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity2",
+        "affix": "Sprinter's",
+        "level": 16,
+        "tier": "T5",
+        "range": "15% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "MovementVelocity1",
+        "affix": "Runner's",
+        "level": 1,
+        "tier": "T6",
+        "range": "10% increased Movement Speed",
+        "method": "Natural prefix"
+      },
+      {
+        "id": "FireResist8",
+        "affix": "of Tzteosh",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist7",
+        "affix": "of Magma",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist6",
+        "affix": "of the Volcano",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist5",
+        "affix": "of the Furnace",
+        "level": 48,
+        "tier": "T4",
+        "range": "+(26-30)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist4",
+        "affix": "of the Kiln",
+        "level": 36,
+        "tier": "T5",
+        "range": "+(21-25)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist3",
+        "affix": "of the Drake",
+        "level": 24,
+        "tier": "T6",
+        "range": "+(16-20)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist2",
+        "affix": "of the Salamander",
+        "level": 12,
+        "tier": "T7",
+        "range": "+(11-15)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "FireResist1",
+        "affix": "of the Whelpling",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Fire Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist8",
+        "affix": "of Haast",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist7",
+        "affix": "of the Ice",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist6",
+        "affix": "of the Polar Bear",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist5",
+        "affix": "of the Walrus",
+        "level": 50,
+        "tier": "T4",
+        "range": "+(26-30)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist4",
+        "affix": "of the Yeti",
+        "level": 38,
+        "tier": "T5",
+        "range": "+(21-25)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist3",
+        "affix": "of the Narwhal",
+        "level": 26,
+        "tier": "T6",
+        "range": "+(16-20)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist2",
+        "affix": "of the Penguin",
+        "level": 14,
+        "tier": "T7",
+        "range": "+(11-15)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ColdResist1",
+        "affix": "of the Seal",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Cold Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist8",
+        "affix": "of Ephij",
+        "level": 82,
+        "tier": "T1",
+        "range": "+(41-45)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist7",
+        "affix": "of the Lightning",
+        "level": 71,
+        "tier": "T2",
+        "range": "+(36-40)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist6",
+        "affix": "of the Maelstrom",
+        "level": 60,
+        "tier": "T3",
+        "range": "+(31-35)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist5",
+        "affix": "of the Tempest",
+        "level": 49,
+        "tier": "T4",
+        "range": "+(26-30)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist4",
+        "affix": "of the Thunderhead",
+        "level": 37,
+        "tier": "T5",
+        "range": "+(21-25)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist3",
+        "affix": "of the Storm",
+        "level": 25,
+        "tier": "T6",
+        "range": "+(16-20)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist2",
+        "affix": "of the Squall",
+        "level": 13,
+        "tier": "T7",
+        "range": "+(11-15)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "LightningResist1",
+        "affix": "of the Cloud",
+        "level": 1,
+        "tier": "T8",
+        "range": "+(6-10)% to Lightning Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist6",
+        "affix": "of Bameth",
+        "level": 81,
+        "tier": "T1",
+        "range": "+(24-27)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist5",
+        "affix": "of Exile",
+        "level": 68,
+        "tier": "T2",
+        "range": "+(20-23)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist4",
+        "affix": "of Expulsion",
+        "level": 56,
+        "tier": "T3",
+        "range": "+(16-19)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist3",
+        "affix": "of Eviction",
+        "level": 44,
+        "tier": "T4",
+        "range": "+(12-15)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist2",
+        "affix": "of Banishment",
+        "level": 30,
+        "tier": "T5",
+        "range": "+(8-11)% to Chaos Resistance",
+        "method": "Natural suffix"
+      },
+      {
+        "id": "ChaosResist1",
+        "affix": "of the Lost",
+        "level": 16,
+        "tier": "T6",
+        "range": "+(4-7)% to Chaos Resistance",
+        "method": "Natural suffix"
+      }
+    ]
+  }
+}
