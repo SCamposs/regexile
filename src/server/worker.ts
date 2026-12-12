@@ -41,7 +41,9 @@ function evaluate(xml: string, signal?: AbortSignal) {
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const limit = Number(process.env.REGEXILE_ENGINE_TIMEOUT_MS);
-  const timeout = Number.isInteger(limit) && limit > 0 && limit < 15000 ? limit : 15000;
+  // Keep the default web deadline. A local desktop calculation on a busy
+  // machine may explicitly allow more time to load the cold PoB2 runtime.
+  const timeout = Number.isInteger(limit) && limit > 0 && limit <= 60_000 ? limit : 15_000;
   return new Promise<Result>((accept, reject) => {
     const worker = execFile(host, [script], {
       cwd, timeout, maxBuffer: 128 * 1024, encoding: "utf8", windowsHide: true, signal,

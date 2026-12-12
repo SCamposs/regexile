@@ -13,6 +13,9 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:e2e": "playwright test",
     "test:engine": "node --import tsx --test tests/engine/smoke.ts",
+    "companion:build": "node scripts/build-companion.mjs",
+    "companion:mcp": "node --import tsx src/companion/stdio.ts",
+    "companion:check": "node scripts/check-companion.mjs",
     "audit:tablets": "node --import tsx scripts/audit-tablets.ts",
     "mcp:stdio": "node --env-file-if-exists=.env.local --import tsx src/mcp/stdio.ts",
     "mcp:http": "node --env-file-if-exists=.env.local --import tsx src/mcp/http.ts"
@@ -38,6 +41,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
     "tailwindcss": "^4",

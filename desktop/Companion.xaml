@@ -1,0 +1,256 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Regexile Companion" Width="542" Height="760" MinWidth="425" MinHeight="480"
+ Background="#101116" Foreground="#E7E2D8" FontFamily="Segoe UI" FontSize="14"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Language="pt-BR">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Accent" Color="#DBBD7B"/>
+  <SolidColorBrush x:Key="Muted" Color="#B8B7B4"/>
+  <SolidColorBrush x:Key="Edge" Color="#3A3E47"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Muted}"/>
+   <Setter Property="Margin" Value="0,3,0,9"/>
+  </Style>
+  <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Margin" Value="0,12,0,4"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#191B21"/><Setter Property="BorderBrush" Value="#454853"/>
+   <Setter Property="Foreground" Value="#E7E2D8"/><Setter Property="Padding" Value="12,6"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="34"/>
+   <Setter Property="Margin" Value="0,3,7,3"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+      BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#EAD196"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="White"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.72"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.54"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#C9A85E"/><Setter Property="Foreground" Value="#13100B"/>
+   <Setter Property="BorderBrush" Value="#C9A85E"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#090A0D"/><Setter Property="Foreground" Value="#EBE7DF"/>
+   <Setter Property="BorderBrush" Value="#454853"/><Setter Property="CaretBrush" Value="White"/>
+   <Setter Property="SelectionBrush" Value="#AB8645"/><Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="Padding" Value="9,7"/><Setter Property="AcceptsReturn" Value="True"/>
+   <Setter Property="VerticalScrollBarVisibility" Value="Auto"/><Setter Property="Margin" Value="0,4,0,6"/>
+   <Setter Property="SpellCheck.IsEnabled" Value="False"/><Setter Property="IsUndoEnabled" Value="False"/>
+  </Style>
+  <Style TargetType="TabItem">
+   <Setter Property="Foreground" Value="#BCBAC0"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+    <Border x:Name="Bar" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="11,9">
+     <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="#22252B"/></Trigger>
+     <Trigger Property="IsSelected" Value="True">
+      <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+      <Setter TargetName="Bar" Property="BorderBrush" Value="{StaticResource Accent}"/>
+     </Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bar" Property="Background" Value="#33343A"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="#E7E2D8"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="3,6,8,5"/>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="7,4"/>
+   <Setter Property="Margin" Value="0,4,7,4"/><Setter Property="MinWidth" Value="160"/>
+   <Setter Property="Foreground" Value="#E7E2D8"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+    <Grid>
+     <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+       <Border x:Name="Outline" CornerRadius="3" Background="#191B21" BorderBrush="#454853" BorderThickness="1">
+        <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10" Stroke="#DBBD7B" StrokeThickness="1.5" Data="M0 0 L4 4 L8 0"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#DBBD7B"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#DBBD7B"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></ToggleButton.Template>
+     </ToggleButton>
+     <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+      IsHitTestVisible="False" Margin="10,4,30,4" VerticalAlignment="Center"/>
+     <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+      <Border MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Background="#191B21" BorderBrush="#5A5D64" BorderThickness="1">
+       <ScrollViewer MaxHeight="220"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+      </Border>
+     </Popup>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#F5D595"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Foreground" Value="#E7E2D8"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+    <Border Name="Option" Padding="10,7" Background="Transparent"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#DBBD7B"/></Trigger>
+     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#383B43"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <DockPanel LastChildFill="True">
+  <Border DockPanel.Dock="Top" Background="#14161B" Padding="17,12,9,12" BorderBrush="#282B33" BorderThickness="0,0,0,1">
+   <DockPanel>
+    <Image Name="Mark" Width="36" Height="36" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <Button Name="Open" DockPanel.Dock="Right" Content="Abrir build" ToolTip="Abrir XML ou código salvo em .txt"/>
+    <CheckBox Name="Pin" DockPanel.Dock="Right" Content="Fixar" ToolTip="Manter acima das outras janelas"/>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock FontWeight="SemiBold" FontSize="18" Text="Regexile"/>
+     <TextBlock Name="HotLabel" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Accent}" Text="Atalho desligado"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" BorderBrush="#33353C" BorderThickness="0,1,0,0" Background="#14161B" Padding="18,10">
+   <DockPanel>
+    <Button Name="Cancel" DockPanel.Dock="Right" Content="Cancelar" Visibility="Collapsed"/>
+    <TextBlock Name="Status" AutomationProperties.LiveSetting="Polite" FontSize="13" Foreground="{StaticResource Muted}"
+     Text="Local · Nada é enviado automaticamente."/>
+   </DockPanel>
+  </Border>
+  <Grid Name="Body" Margin="17,0">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <StackPanel Margin="0,13,0,4">
+    <TextBlock Name="Character" FontWeight="SemiBold" FontSize="21" Text="Traga sua build do PoB2"/>
+    <TextBlock Name="Setup" Style="{StaticResource Hint}" Text="Use o XML salvo ou o código de exportação. A ficha fica na memória até você fechar o app."/>
+   </StackPanel>
+   <TabControl Name="Tabs" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0" Foreground="#E7E2D8">
+    <TabControl.Template>
+     <ControlTemplate TargetType="TabControl">
+      <DockPanel>
+       <Border DockPanel.Dock="Top" BorderBrush="#343740" BorderThickness="0,0,0,1">
+        <TabPanel IsItemsHost="True"/>
+       </Border>
+       <ContentPresenter Margin="0,4,0,10" ContentSource="SelectedContent"/>
+      </DockPanel>
+     </ControlTemplate>
+    </TabControl.Template>
+    <TabItem Header="Comparar">
+     <ScrollViewer Name="CompareScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,6,0">
+       <StackPanel Name="Start">
+        <TextBlock Style="{StaticResource Heading}" Text="1. Importe seu personagem"/>
+        <TextBlock Style="{StaticResource Hint}" Text="Em Import/Export no PoB2, importe Passive Tree and Jewels e Items and Skills. Confira o conjunto ativo e salve a build separada do seu guia."/>
+        <WrapPanel><Button Name="Choose" Style="{StaticResource Primary}" Content="Escolher arquivo"/><Button Name="ShowCode" Content="Colar código"/></WrapPanel>
+        <StackPanel Name="CodePanel" Visibility="Collapsed">
+         <TextBox Name="Code" Height="78" MaxLength="1048577" AutomationProperties.Name="Código de exportação do PoB2"/>
+         <WrapPanel><Button Name="ImportCode" Content="Importar código"/></WrapPanel>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Heading}" Text="2. Compare um item"/>
+        <TextBlock Style="{StaticResource Hint}" Text="No jogo, passe o mouse sobre uma peça e pressione Ctrl+C. Cole aqui ou habilite um atalho em Ajustes. Use o cliente em inglês."/>
+        <TextBlock Style="{StaticResource Heading}" Text="3. Revise a ficha"/>
+        <TextBlock Style="{StaticResource Hint}" Text="Copie para uma conversa, compartilhe pelo MCP local ou faça uma pergunta no painel. Você escolhe o que enviar."/>
+       </StackPanel>
+       <StackPanel Name="Ready" Visibility="Collapsed">
+        <TextBlock Name="Fresh" Style="{StaticResource Hint}"/>
+        <TextBlock Style="{StaticResource Heading}" Text="Comparar equipamento"/>
+        <TextBox Name="Paste" AutomationProperties.Name="Item copiado em inglês" MaxLength="8193" Height="58"
+         FontFamily="Consolas" FontSize="13" ToolTip="Cole um equipamento em inglês com Ctrl+V"/>
+        <WrapPanel>
+         <ComboBox Name="Slot" Visibility="Collapsed" AutomationProperties.Name="Posição do item"/>
+         <Button Name="Add" Style="{StaticResource Primary}" Content="Comparar item"/>
+         <Button Name="Simulate" Content="Calcular no PoB2"/>
+        </WrapPanel>
+        <TextBlock Name="Note" Style="{StaticResource Hint}" Margin="0,5,0,3"/>
+        <StackPanel Name="Changes"/>
+        <WrapPanel Name="Decide" Visibility="Collapsed">
+         <Button Name="Confirm" Content="Já equipei no jogo"/>
+         <Button Name="Preview" Content="Revisar ficha"/>
+        </WrapPanel>
+        <StackPanel Name="Numbers"/>
+        <TextBlock Style="{StaticResource Heading}" Text="Equipamento da referência"/>
+        <StackPanel Name="Equipped"/>
+        <TextBlock Name="Warnings" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
+        <WrapPanel Margin="0,9,0,0"><Button Name="Reset" Content="Voltar à importação"/><Button Name="Clear" Content="Limpar sessão"/></WrapPanel>
+       </StackPanel>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Ficha">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <DockPanel Margin="0,0,6,0" MinHeight="430" Height="{Binding ViewportHeight,RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+      <TextBlock DockPanel.Dock="Top" Name="ShareLabel" Style="{StaticResource Hint}" Text="Importe uma build para revisar. A ficha compartilhada permanece disponível até ser retirada ou substituída."/>
+      <StackPanel DockPanel.Dock="Bottom">
+       <WrapPanel><Button Name="Copy" Style="{StaticResource Primary}" Content="Copiar ficha"/><Button Name="Save" Content="Salvar .md"/><Button Name="Ask" Content="Perguntar"/></WrapPanel>
+       <TextBlock Style="{StaticResource Heading}" Text="Pasta local e MCP"/>
+       <TextBlock Name="Shared" Style="{StaticResource Hint}" Text="A última ficha compartilhada fica disponível mesmo depois de fechar o app."/>
+       <WrapPanel><Button Name="Publish" Content="Compartilhar ficha"/><Button Name="Revoke" Content="Retirar acesso"/></WrapPanel>
+      </StackPanel>
+      <TextBox Name="Sheet" IsReadOnly="True" AutomationProperties.Name="Ficha para revisão" FontFamily="Consolas" FontSize="13"/>
+     </DockPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Perguntar">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,6,0">
+       <TextBlock Style="{StaticResource Heading}" Text="Pergunta sobre a ficha"/>
+       <TextBlock Style="{StaticResource Hint}" Text="Cada envio inclui só a ficha revisada e esta pergunta. O histórico do ChatGPT fica separado."/>
+       <ComboBox Name="Provider" AutomationProperties.Name="Provedor" SelectedIndex="0">
+        <ComboBoxItem Content="Plano do ChatGPT"/><ComboBoxItem Content="API da OpenAI · cobrança separada"/>
+       </ComboBox>
+       <TextBlock Name="AccountLabel" Style="{StaticResource Hint}"/>
+       <TextBox Name="Question" AutomationProperties.Name="Pergunta" MaxLength="2001" Height="82"/>
+       <WrapPanel><Button Name="Send" Style="{StaticResource Primary}" Content="Enviar à OpenAI"/><Button Name="Review" Content="Revisar ficha"/><Button Name="Account" Content="Conta"/></WrapPanel>
+       <TextBlock Name="AnswerTitle" Style="{StaticResource Heading}" Text="Resposta"/>
+       <TextBox Name="Answer" IsReadOnly="True" AutomationProperties.Name="Resposta" MinHeight="154" MaxHeight="420"/>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Ajustes">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,6,0">
+       <TextBlock Style="{StaticResource Heading}" Text="Atalho nesta sessão"/>
+       <TextBlock Style="{StaticResource Hint}" Text="Após Ctrl+C, o atalho global abre o painel e lê a área de transferência uma vez. A cópia fica local. Esc minimiza a janela."/>
+       <ComboBox Name="Shortcut" SelectedIndex="0" AutomationProperties.Name="Atalho global">
+        <ComboBoxItem Content="Desligado"/><ComboBoxItem Content="Alt + Shift + C"/>
+        <ComboBoxItem Content="Alt + Shift + I"/><ComboBoxItem Content="Ctrl + Shift + J"/>
+       </ComboBox>
+       <TextBlock Style="{StaticResource Heading}" Text="Contexto opcional da sessão"/>
+       <TextBlock Style="{StaticResource Hint}" Text="Os eventos reconhecidos nos últimos 30 minutos entram na ficha sem nomes ou mensagens. O arquivo é lido só ao selecionar e pode conter eventos de outro personagem."/>
+       <WrapPanel><Button Name="Log" Content="Selecionar Client.txt"/><Button Name="NoLog" Content="Remover eventos"/></WrapPanel>
+       <TextBlock Name="Session" Style="{StaticResource Hint}"/>
+       <TextBlock Style="{StaticResource Heading}" Text="Conta do ChatGPT"/>
+       <TextBlock Name="Identity" Style="{StaticResource Hint}" Text="O login abre o navegador. O uso do plano depende de permissão e saldo."/>
+       <WrapPanel>
+        <ComboBox Name="Accounts" DisplayMemberPath="label" SelectedValuePath="id" AutomationProperties.Name="Perfis salvos"/>
+        <Button Name="Switch" Content="Trocar perfil"/>
+       </WrapPanel>
+       <WrapPanel>
+        <Button Name="Login" Style="{StaticResource Primary}" Content="Continue with ChatGPT"/>
+        <Button Name="New" Content="Nova conta"/>
+        <Button Name="Logout" Content="Sair"/>
+        <Button Name="Forget" Content="Esquecer"/>
+        <Button Name="Usage" Content="Gerenciar uso"/>
+       </WrapPanel>
+       <TextBlock Style="{StaticResource Hint}" Text="A API opcional usa OPENAI_API_KEY do ambiente. A cobrança é separada. Nenhum envio é feito só por conectar a conta."/>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+   </TabControl>
+  </Grid>
+ </DockPanel>
+</Window>

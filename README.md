@@ -2,6 +2,12 @@
 
 A Path of Exile 2 companion for English item searches, farming sessions and PoB2 upgrades. The current target is 1.0. Read the [current regression review](docs/phase2.md) and [capability matrix](docs/validation.md) before treating a match or projection as a game result.
 
+## Windows Companion
+
+Open the [Companion guide](docs/companion.md) for the Windows overlay, on-demand item comparison, reviewable Markdown sheet, optional [ChatGPT integration](docs/companion-openai.md) and the separate [read-only MCP tool](docs/companion-sources.md). Build with `npm run companion:build` on Windows x64. Run `npm run companion:check` for an off-screen check with a synthetic build. The app uses the local Node installation. It does not require starting Next.js.
+
+The web workspace also offers **GPT sheet · PT-BR** in the snapshot and saved plan exports. Review and copy or download it directly. The web app has no access to the desktop session, global shortcut or ChatGPT login.
+
 ## Local setup
 
 Use Node.js 22.24 and npm. Run these commands from the checkout in PowerShell. Next.js 16.3.6 uses the Node runtime for the workspace service. The first production build needs access to the Google font files.
