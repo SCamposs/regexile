@@ -1,12 +1,21 @@
 import { deflateSync } from "node:zlib";
 import { selectContext } from "./context";
+import { equippedItems } from "./equipment";
 import type { PobBuild, PobContext, PobSwap } from "./types";
 import { checkSecrets, child, elements, POB_INPUT_BYTES, POB_XML_BYTES, readPob, serialize, type Xml } from "./xml";
 
-function replaceItems(inventory: Xml, activeSet: Xml, swaps: readonly PobSwap[]) {
+function replaceItems(root: Xml, inventory: Xml, activeSet: Xml, build: PobBuild, swaps: readonly PobSwap[]) {
   const itemNodes = elements(inventory, "Item");
   let nextId = 1;
   const used = new Set(itemNodes.map(node => node.attrs.id));
+  // An unresolved ID in another set or jewel socket must stay unresolved.
+  // Reserving references in the XML also covers extensions that we preserve verbatim.
+  function reserveReferences(node: Xml) {
+    if (node.attrs.itemId) used.add(node.attrs.itemId);
+    for (const nested of elements(node)) reserveReferences(nested);
+  }
+  reserveReferences(root);
+  const equipped = new Set(equippedItems(build).map(item => item.slot));
   const slots = new Map(elements(activeSet, "Slot").map(slot => [slot.attrs.name, slot]));
   const changed = new Set<string>();
   if (swaps.length > 32 || itemNodes.length + swaps.length > 4096) {
@@ -14,7 +23,8 @@ function replaceItems(inventory: Xml, activeSet: Xml, swaps: readonly PobSwap[])
   }
   for (const { slot, raw } of swaps) {
     const target = slots.get(slot);
-    if (changed.has(slot) || !target) throw new Error("Each replacement needs a distinct existing slot in the selected item set.");
+    if (changed.has(slot) || !target || !equipped.has(slot))
+      throw new Error("Each replacement needs a distinct equipped slot in the active item and weapon sets.");
     if (typeof raw !== "string" || raw.length > 32768 || !/^(?:Item Class: [^\n]+\n)?Rarity: [A-Za-z]+\r?\n\S/.test(raw.trim())
       || /[\p{Cc}]/u.test(raw.replace(/[\r\n\t]/g, ""))) {
       throw new Error("Use complete English item text, including the Rarity line.");
@@ -29,6 +39,14 @@ function replaceItems(inventory: Xml, activeSet: Xml, swaps: readonly PobSwap[])
     delete target.attrs.itemPbURL;
     delete target.attrs.note;
   }
+}
+
+function omitAnnotations(node: Xml) {
+  delete node.attrs.itemPbURL;
+  delete node.attrs.note;
+  node.content = node.content.filter(child => typeof child === "string" ||
+    !["SocketIdURL", "Notes", "URL"].includes(child.name));
+  for (const nested of elements(node)) omitAnnotations(nested);
 }
 
 function setAttr(el: Xml | undefined, name: string, value: string | number | null) {
@@ -49,7 +67,7 @@ function project(build: PobBuild, swaps: readonly PobSwap[], worker: boolean) {
     ?? (elements(inventory, "ItemSet").length === 0 && active.itemSetId === "1" ? inventory : undefined);
   if (swaps.length) {
     if (!inventory || !selectedSet) throw new Error("Select an item set before exporting replacements.");
-    replaceItems(inventory, selectedSet, swaps);
+    replaceItems(root, inventory, selectedSet, build, swaps);
   }
   if ((build.itemSets.length && !active.itemSetId) || (build.skillSets.length && !active.skillSetId)
       || (build.configSets.length && !active.configSetId) || (build.trees.length && !active.treeId)) {
@@ -78,17 +96,11 @@ function project(build: PobBuild, swaps: readonly PobSwap[], worker: boolean) {
     const sections = new Set(["Build", "Items", "Skills", "Tree", "Calcs", "Config", "Party"]);
     root.content = elements(root).filter(node => sections.has(node.name));
     metadata.attrs.viewMode = "TREE";
-    for (const set of [inventory, ...elements(inventory, "ItemSet")]) {
-      for (const slot of elements(set, "Slot")) {
-        delete slot.attrs.itemPbURL;
-        delete slot.attrs.note;
-      }
-    }
+    omitAnnotations(root);
     for (const spec of elements(child(root, "Tree"), "Spec")) {
       if (!/^(?:0_[1-5]|1_0)$/.test(spec.attrs.treeVersion) || !Object.hasOwn(spec.attrs, "nodes")) {
         throw new Error("This worker needs supported tree versions and explicit passive node lists. Re-export the build in PoB2.");
       }
-      spec.content = elements(spec).filter(node => node.name !== "URL");
     }
   }
   const output = '<?xml version="1.0" encoding="UTF-8"?>\n' + serialize(root);

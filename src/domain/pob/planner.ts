@@ -97,6 +97,19 @@ function addSkill(plan: Plan, group: PobSkillGroup, omit: OmitReason) {
   plan.skills.push({ ...gemHint(active[0]), support_skills: supports.map(gemHint) });
 }
 
+function equipmentHint(raw: string) {
+  // Both PoB2 and English clipboard items start with a rarity and one or
+  // two name lines. Never copy a URL, annotation, separator or stat line.
+  const lines = raw.split(/\r?\n/, 4).map(line => line.trim());
+  if (lines[0]?.startsWith("Item Class: ")) lines.shift();
+  const rarity = /^Rarity: (Normal|Magic|Rare|Unique|Relic)$/i.exec(lines.shift() ?? "")?.[1];
+  if (!rarity) return null;
+  const count = /^(Rare|Unique|Relic)$/i.test(rarity) ? 2 : 1;
+  const names = lines.slice(0, count);
+  if (names.length !== count || names.some(line => !/^\p{L}[\p{L}\p{M}\d '’(),-]{0,126}$/u.test(line))) return null;
+  return names.join("\n");
+}
+
 function addSlots(plan: Plan, build: PobBuild, omit: OmitReason) {
   const itemSet = build.itemSets.find(set => set.id === build.active.itemSetId);
   if (!itemSet) return omit("No selected item set.");
@@ -108,10 +121,7 @@ function addSlots(plan: Plan, build: PobBuild, omit: OmitReason) {
       omit("Missing item or slot without a confirmed inventory ID.");
       continue;
     }
-    // Only a short equipment hint, never URLs, non-game annotations or raw item payloads.
-    const header = raw.split(/\r?\n/, 5).filter(line => !/^(?:Item Class|Rarity):/i.test(line));
-    const count = /^Rarity: (?:RARE|UNIQUE|RELIC)$/im.test(raw) ? 2 : 1;
-    const hint = header.slice(0, count).join("\n").replace(/[<>{}]/g, "").trim().slice(0, 256);
+    const hint = equipmentHint(raw);
     if (!hint) { omit("Item without a usable hint."); continue; }
     plan.inventory_slots.push({ ...inventorySlots[slot.name], additional_text: hint });
   }

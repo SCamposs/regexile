@@ -57,3 +57,22 @@ export function nodeDelta(active: Map<number, number>, previous: Map<number, num
   if (!active.has(id)) return "Removed";
   return "Reassigned";
 }
+
+export function effectiveAllocation(allocation: number | undefined, weapon: number | null) {
+  return allocation === 0 || allocation === weapon;
+}
+
+export function searchPassives(graph: PassiveIndex, current: Map<number, number>, previous: Map<number, number> | null,
+  weapon: number | null, scope: string, query: string) {
+  const tokens = query.trim().toLowerCase().split(/\s+/);
+  const exact = tokens.find(token => /^#\d+$/.test(token));
+  const candidate = exact && graph.byId.get(Number(exact.slice(1)));
+  const entries = exact ? (candidate ? [candidate] : []) : graph.nodes;
+  return entries.filter(node => {
+    if (scope === "allocated" && !current.has(node.id)) return false;
+    if (scope === "active" && !effectiveAllocation(current.get(node.id), weapon)) return false;
+    if (scope === "changes" && !nodeDelta(current, previous, node.id)) return false;
+    const search = graph.searchable.get(node.id)!;
+    return tokens.every(token => token === exact || search.includes(token));
+  });
+}

@@ -72,6 +72,7 @@ function facts(build: PobBuild) {
   }
   const config = build.configSets.find(set => set.id === active.configSetId);
   configuration.set("Character level", build.level);
+  configuration.set("Automatic character level", build.attributes.characterLevelAutoMode === "true");
   configuration.set("Class", build.className);
   configuration.set("Ascendancy", build.ascendancy);
   if (config) {

@@ -3,8 +3,9 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { PobBuild, PobSkillGroup, PobSwap } from "@/src/domain/pob";
+import type { PobBuild, PobSkillGroup, PobSwap, PobTree } from "@/src/domain/pob";
 import { engineProjection } from "@/src/domain/pob/export-pob";
+import { allocations } from "@/src/domain/pob/passive-data";
 
 const revision = "9a094f80853e72e5ca4a71530363dd5ea478dcb0";
 const host = resolve(".local/engine/host.exe");
@@ -16,7 +17,13 @@ const output = z.strictObject({
   skill: z.string(), itemSetId: z.string(), skillSetId: z.string(), treeId: z.string(), configSetId: z.string(),
   mainSkillId: z.string(), weaponSet: z.int(), selectedWeaponSet: z.int(), metrics: z.record(z.string(), z.number()),
   sourceIndex: z.int(), mainActiveSkill: z.int(), effectId: z.string(), gemId: z.string(), variantId: z.string(),
-  gear: z.array(z.strictObject({ slot: z.string(), itemId: z.string(), partial: z.boolean() })),
+  level: z.int(), classInternalId: z.string(), ascendancyInternalId: z.string(),
+  passives: z.array(z.strictObject({ id: z.int(), weapon: z.int() })),
+  gems: z.array(z.strictObject({
+    gemId: z.string(), variantId: z.string(), effectId: z.string(),
+    level: z.int(), quality: z.int(), enabled: z.boolean(), support: z.boolean(), applied: z.boolean(),
+  })),
+  gear: z.array(z.strictObject({ slot: z.string(), itemId: z.string(), partial: z.boolean(), nodeId: z.int().optional() })),
 });
 type Result = z.infer<typeof output>;
 type Projection = ReturnType<typeof engineProjection>;
@@ -54,11 +61,54 @@ function evaluate(xml: string, signal?: AbortSignal) {
   });
 }
 
-function validate(result: Result, projection: Projection, build: PobBuild, group: PobSkillGroup, required: Set<string>) {
+function validateTree(result: Result, tree: PobTree) {
+  const { classInternalId, ascendancyInternalId } = tree.attributes;
+  if ((classInternalId !== undefined && result.classInternalId !== classInternalId) ||
+      (ascendancyInternalId !== undefined && result.ascendancyInternalId !== ascendancyInternalId)) {
+    throw new Error("PoB2 selected a different class or ascendancy. Check the active tree.");
+  }
+  const expected = allocations(tree);
+  if (expected.size !== result.passives.length || result.passives.some(node => expected.get(node.id) !== node.weapon)) {
+    throw new Error("PoB2 changed passive nodes or their weapon assignments. Check the active tree in PoB2.");
+  }
+  const jewels = new Map(result.gear.filter(slot => slot.nodeId !== undefined).map(slot => [slot.nodeId, slot]));
+  for (const { nodeId, itemId } of tree.jewels) {
+    const weapon = expected.get(nodeId);
+    if (weapon !== undefined && weapon !== 0 && weapon !== result.weaponSet) continue;
+    const actual = jewels.get(nodeId);
+    if (!actual || actual.itemId !== itemId || actual.partial) {
+      throw new Error("PoB2 could not confirm every jewel in the selected tree. Check socket IDs and modifiers.");
+    }
+  }
+}
+
+function validateGems(result: Result, group: PobSkillGroup) {
+  for (const [index, gem] of group.gems.entries()) {
+    if (!gem.enabled) continue;
+    const actual = result.gems[index];
+    if (!actual?.enabled || !actual.effectId ||
+        (gem.gemId && actual.gemId !== gem.gemId) ||
+        (gem.attributes.variantId && actual.variantId !== gem.attributes.variantId) ||
+        (gem.attributes.skillId && actual.effectId !== gem.attributes.skillId) ||
+        (gem.level !== null && actual.level !== gem.level) ||
+        (gem.quality !== null && actual.quality !== gem.quality)) {
+      throw new Error("PoB2 could not confirm every enabled gem in the main group. Check IDs, levels and quality.");
+    }
+    if (actual.support && !actual.applied) {
+      throw new Error("PoB2 did not apply every enabled support to the main skill. Check compatibility and duplicate supports.");
+    }
+  }
+}
+
+function validate(result: Result, projection: Projection, build: PobBuild, tree: PobTree, group: PobSkillGroup, required: Set<string>) {
   const fields = ["itemSetId", "skillSetId", "treeId", "configSetId", "weaponSet", "mainSkillId"] as const;
   if (result.selectedWeaponSet !== build.active.weaponSet || fields.some(key => result[key] !== build.active[key])) {
     throw new Error("PoB2 selected a different context. Resolve the loadout and skill weapon set first.");
   }
+  if (result.level !== build.level) {
+    throw new Error("PoB2 recalculated a different character level. Re-export the build with a fixed level.");
+  }
+  validateTree(result, tree);
   // The engine can substitute an unarmed attack without changing mainSocketGroup.
   // The worker only returns a positive sourceIndex for a gem belonging to that group.
   const gem = group.gems[result.sourceIndex - 1];
@@ -69,6 +119,7 @@ function validate(result: Result, projection: Projection, build: PobBuild, group
       || (effect && result.mainActiveSkill === 1 && effect !== result.effectId)) {
     throw new Error("PoB2 could not confirm the intended main skill. Check the selected group, gem and weapon.");
   }
+  validateGems(result, group);
   const gear = new Map(result.gear.map(item => [item.slot, item]));
   for (const name of required) {
     const actual = gear.get(name);
@@ -98,7 +149,8 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
   const group = build.skillSets.find(s => s.id === active.skillSetId)?.groups.find(g => g.id === active.mainSkillId);
   if (tree?.version !== "1_0" || !set || !group?.enabled || !active.weaponSet || !active.configSetId)
     return unavailable("Select a 1.0 tree, item set, enabled main skill group, weapon set and combat configuration first.");
-  if (group.weaponSets.length && !group.weaponSets.includes(active.weaponSet))
+  if (build.level === null) return unavailable("Select a valid character level from 1 to 100 in PoB2.");
+  if (!group.weaponSets.includes(active.weaponSet))
     return unavailable("The selected main skill does not use this weapon set.");
   const equipped = set.slots.filter(s => s.itemId && (!s.weaponSet || s.weaponSet === active.weaponSet));
   if (changes.some(c => !equipped.some(slot => slot.name === c.slot)))
@@ -115,9 +167,9 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
     const original = engineProjection(build);
     const updated = engineProjection(build, changes);
     const baseline = await evaluate(original.xml, signal);
-    validate(baseline, original, build, group, required);
+    validate(baseline, original, build, tree, group, required);
     const candidate = await evaluate(updated.xml, signal);
-    validate(candidate, updated, build, group, required);
+    validate(candidate, updated, build, tree, group, required);
     if (baseline.effectId !== candidate.effectId || baseline.sourceIndex !== candidate.sourceIndex ||
         baseline.skill !== candidate.skill || baseline.gemId !== candidate.gemId || baseline.variantId !== candidate.variantId)
       return unavailable("PoB2 changed the calculated skill. Check granted skills before comparing.");

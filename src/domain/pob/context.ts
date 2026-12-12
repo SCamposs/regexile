@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PobBuild, PobContext, PobLoadout } from "./types";
+import type { PobAttributes, PobBuild, PobContext, PobLoadout, PobTree } from "./types";
 import { elements, type Xml } from "./xml";
 import ids from "./planner-ids.json";
 
@@ -73,19 +73,20 @@ export function linkedLoadouts(data: Sets, container: Xml | undefined, warnings:
     }
     return (token: string) => sets.length === 1 ? sets[0].id : index.get(token) ?? null;
   };
+  const spec = linkedId(data.trees);
   const item = linkedId(data.itemSets);
   const skill = linkedId(data.skillSets);
   const config = linkedId(data.configSets);
   let warned = false;
   for (const tree of data.trees) {
-    for (const token of links(tree.title)) {
+    for (const token of new Set(links(tree.title))) {
       const context = {
         treeId: tree.id,
         itemSetId: item(token),
         skillSetId: skill(token),
         configSetId: config(token),
       };
-      if (!context.itemSetId || !context.skillSetId || (data.configSets.length && !context.configSetId)) {
+      if (spec(token) !== tree.id || !context.itemSetId || !context.skillSetId || (data.configSets.length && !context.configSetId)) {
         if (!warned) warnings.push("Incomplete or ambiguous loadout links were skipped. Select each set manually.");
         warned = true;
         continue;
@@ -132,6 +133,12 @@ export function contextWarnings(data: Sets, active: PobContext, hadCache: boolea
       warnings.push(list.length ? `Choose a valid ${titles[key]} before using this context.` : `Missing ${titles[key]} in this export.`);
     }
   }
+  const tree=data.trees.find(t=>t.id===active.treeId);
+  if(tree) {
+    const allocated=new Set(tree.nodes);
+    if(Object.values(tree.weapons).some(list=>list.some(id=>!allocated.has(id))))
+      warnings.push("Some weapon assignments are outside the allocated node list. Inspect granted or missing nodes in PoB2.");
+  }
   if (!active.mainSkillId) warnings.push("Choose a main skill group before simulating damage.");
   if (!active.weaponSet && data.itemSets.some(set => set.slots.some(s => s.weaponSet))) {
     warnings.push("Choose a weapon set before comparing weapons.");
@@ -144,6 +151,18 @@ export function contextWarnings(data: Sets, active: PobContext, hadCache: boolea
 
 const classes: Record<string, string> = ids.classes;
 const ascendancies: Record<string, { className: string; name: string }> = ids.ascendancies;
+
+// PoB2 loads the active spec's internal IDs. Build labels can describe an older selection.
+export function treeCharacter(tree: PobTree | undefined, fallback?: PobAttributes) {
+  const attrs = tree?.version === "1_0" ? tree.attributes : {};
+  const className = attrs.classInternalId === undefined ? fallback?.className || null :
+    Object.hasOwn(classes, attrs.classInternalId) ? classes[attrs.classInternalId] : null;
+  const asc = Object.hasOwn(ascendancies, attrs.ascendancyInternalId) ? ascendancies[attrs.ascendancyInternalId] : null;
+  const ascendancy = attrs.ascendancyInternalId === undefined && fallback?.className === className
+    ? fallback.ascendClassName && fallback.ascendClassName !== "None" ? fallback.ascendClassName : null
+    : asc && asc.className === className ? asc.name : null;
+  return { className, ascendancy };
+}
 
 export function selectContext(build: PobBuild, selection: Partial<PobContext>): PobBuild {
   const parsed = contextSchema.partial().safeParse(selection);
@@ -179,17 +198,10 @@ export function selectContext(build: PobBuild, selection: Partial<PobContext>): 
   if (!build.loadouts.some(l => l.id === active.loadoutId && matches(l, active))) active.loadoutId = null;
   const changed = Object.keys(active).some(key =>
     active[key as keyof PobContext] !== build.importedContext[key as keyof PobContext]);
-  let className = build.attributes.className || null;
-  let ascendancy = build.attributes.ascendClassName || null;
-  if (active.treeId !== build.importedContext.treeId) {
-    const tree = build.trees.find(tree => tree.id === active.treeId);
-    const attrs = tree?.version === "1_0" ? tree.attributes : {};
-    className = Object.hasOwn(classes, attrs.classInternalId) ? classes[attrs.classInternalId] : null;
-    const asc = Object.hasOwn(ascendancies, attrs.ascendancyInternalId) ? ascendancies[attrs.ascendancyInternalId] : null;
-    ascendancy = asc && asc.className === className ? asc.name : null;
-  }
+  const tree = build.trees.find(tree => tree.id === active.treeId);
+  const character = treeCharacter(tree, active.treeId === build.importedContext.treeId ? build.attributes : undefined);
   return {
-    ...build, active, className, ascendancy,
+    ...build, active, ...character,
     warnings: [...build.importWarnings, ...contextWarnings(build, active, !!build.importedStats.length, changed)],
     importedStats: changed ? [] : build.importedStats,
   };

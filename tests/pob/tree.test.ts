@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePob, selectContext } from "../../src/domain/pob";
-import { allocations, indexPassives, nodeDelta } from "../../src/domain/pob/passive-data";
+import { allocations, indexPassives, nodeDelta, searchPassives } from "../../src/domain/pob/passive-data";
 import ids from "../../src/domain/pob/planner-ids.json";
 
 const graphFile = new URL("../../public/game-assets/poe2-tree-1-0.json", import.meta.url);
@@ -39,4 +39,19 @@ test("comparison distinguishes removed, new and reassigned nodes across active t
   assert.equal(nodeDelta(existing, next, 38143), "Removed");
   assert.equal(next.get(38143), 3);
   assert.equal(allocations({ ...build.trees[1], version: "0_5" }).size, 0);
+});
+
+test("tree search resolves exact visible IDs and keeps shared allocations in the active set", () => {
+  const graph = indexPassives(JSON.parse(readFileSync(graphFile, "utf8")));
+  const build = parsePob(readFileSync(new URL("./multiple-sets.xml", import.meta.url), "utf8"));
+  const current = allocations(build.trees[1]);
+  const previous = allocations(build.trees[0]);
+  const ids = (scope: string, query = "") =>
+    searchPassives(graph, current, previous, 3, scope, query).map(n => n.id).sort((a, b) => a - b);
+  assert.deepEqual(ids("all", "#4 shock"), [4]);
+  assert.deepEqual(ids("allocated", "#4"), []);
+  assert.deepEqual(ids("all", "#999999"), []);
+  assert.deepEqual(ids("active"), [1140, 38143, 46990, 50459]);
+  assert.deepEqual(ids("active", "#13828"), []);
+  assert.deepEqual(ids("changes", "#13828"), [13828]);
 });

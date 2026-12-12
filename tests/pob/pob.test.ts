@@ -79,6 +79,49 @@ test("ambiguous active IDs, labels alone and explicit loadout extensions", () =>
   assert.throws(() => parsePob(xml.replace('<ItemSet id="2"', '<ItemSet id="8"')), /Duplicate/);
 });
 
+test("ambiguous tree links leave independent loadouts and manual set selection intact", () => {
+  const build = parsePob(multiple.replace("Campaign {A}", "Campaign {A,B}"));
+  assert.deepEqual(build.loadouts.map(set => set.id), ["A"]);
+  assert.deepEqual(build.active, { ...context, loadoutId: null });
+  assert.ok(build.warnings.some(message => message.includes("ambiguous loadout")));
+  assert.equal(selectContext(build, { loadoutId: "A" }).active.treeId, "1");
+  assert.throws(() => parsePob(multiple.replace("</PathOfBuilding2>",
+    '<Loadouts><Loadout id="x"/><Loadout id="x"/></Loadouts></PathOfBuilding2>')), /duplicate loadout/);
+});
+
+test("active tree IDs override stale class labels and empty sockets are not jewels", () => {
+  const xml = multiple.replace('className="Ranger" ascendClassName="Deadeye"', 'className="Witch" ascendClassName="Lich"')
+    .replace("<WeaponSet1", '<Sockets><Socket nodeId="344" itemId="0"/></Sockets><WeaponSet1');
+  const build = parsePob(xml);
+  assert.equal(build.className, "Ranger");
+  assert.equal(build.ascendancy, "Deadeye");
+  assert.equal(build.trees[1].jewels.length, 0);
+  assert.ok(build.warnings.some(message => message.includes("character labels")));
+  assert.equal(exportPob(build), xml.trim());
+  const before = selectContext(build, { loadoutId: "A" });
+  assert.equal(before.ascendancy, null);
+  const after = selectContext(before, { loadoutId: "B" });
+  assert.equal(after.ascendancy, "Deadeye");
+  assert.equal(after.className, "Ranger");
+  const changed = parsePob(exportPob(selectContext(after, { weaponSet: 2 })));
+  assert.equal(changed.attributes.className, "Ranger");
+  assert.equal(changed.attributes.ascendClassName, "Deadeye");
+  assert.equal(parsePob(fixture("headless-v0.25.0")).ascendancy, null);
+});
+
+test("weapon flags follow the legacy PoB2 defaults and automatic level is part of a comparison", () => {
+  function weaponSets(flags: string) {
+    const xml = multiple.replace('set1="false" set2="false" set3="true"', flags);
+    return parsePob(xml).skillSets[1].groups[0].weaponSets;
+  }
+  assert.deepEqual(weaponSets(""), [1, 2, 3]);
+  assert.deepEqual(weaponSets('set1="false"'), [2]);
+  assert.deepEqual(weaponSets('set1="true" set2="true"'), [1, 2, 3]);
+  assert.deepEqual(weaponSets('set1="false" set2="false" set3="false"'), []);
+  const automatic = parsePob(multiple.replace('characterLevelAutoMode="false"', 'characterLevelAutoMode="true"'));
+  assert.deepEqual(diffBuilds(parsePob(multiple), automatic), { ...empty, configuration: ["Changed · Automatic character level"] });
+});
+
 test("opaque fields, variants, jewels, custom config and escaped text survive XML and share code", () => {
   const xml = multiple
     .replace('<Item id="2">', '<Item id="2" variant="3" variantAlt="1">')
@@ -117,6 +160,22 @@ test("selected slots get fresh IDs, only the active set changes, and cached stat
   assert.throws(() => exportPob(selectContext(build, { loadoutId: "A" })), /main skill/);
   const changed = selectContext(build, { loadoutId: "A", mainSkillId: "1" });
   assert.deepEqual(parsePob(exportPob(changed)).active, changed.active);
+});
+
+test("fresh item IDs never bind dangling references in other sets, trees or extensions", () => {
+  const build = parsePob(multiple.replace('name="Helmet" itemId="6"', 'name="Helmet" itemId="7"')
+    .replace("<WeaponSet1", '<Sockets><Socket nodeId="344" itemId="8"/></Sockets><WeaponSet1')
+    .replace("<Notes>", '<Extension itemId="9"/><Notes>'));
+  const raw = "Rarity: Normal\nShabby Hood";
+  const updated = parsePob(exportPobCode(build, [{ slot: "Helmet", raw }, { slot: "Boots", raw: "Rarity: Normal\nRawhide Boots" }]));
+  assert.deepEqual(equippedItems(updated).map(item => item.itemId), ["10", "11", "5"]);
+  assert.deepEqual(equippedItems(selectContext(updated, { loadoutId: "A" })).map(item => item.itemId), ["1"]);
+  assert.deepEqual(updated.trees[1].jewels, [{ nodeId: 344, itemId: "8" }]);
+  assert.deepEqual(updated.importWarnings, build.importWarnings);
+  assert.match(exportPob(updated), /Extension itemId="9"/);
+  for (const slot of ["Weapon 1", "Weapon 1 Swap", "Ring 2"]) {
+    assert.throws(() => exportPob(build, [{ slot, raw }]), /equipped slot/);
+  }
 });
 
 test("diff ignores order, UI labels, cached totals and global item IDs", () => {
@@ -164,6 +223,16 @@ test("official .build v1 contains only supported IDs from the selected context",
   assert.ok(projected.omitted.some(s => s.includes("Meta")));
 });
 
+test("equipment hints require a recognizable name header and never include URLs, metadata or notes", () => {
+  for (const text of ["https://example.invalid/private", "--------", "Item Level: 99", "note@example.invalid", "{Private}"]) {
+    const build = parsePob(multiple.replace("Quiet Hood", text));
+    const plan = exportBuild(build, "Limited");
+    assert.ok(plan.omitted.some(message => message.includes("usable hint")));
+    assert.equal(plan.content.includes(text), false);
+    assert.equal(JSON.parse(plan.content).inventory_slots.length, 4);
+  }
+});
+
 test("malformed imports are bounded, do not fetch URLs or include input in errors", () => {
   const inputs = [
     "", "https://example.invalid/secretRequest", "badCode", "<PathOfBuilding><Build/></PathOfBuilding>",
@@ -171,6 +240,8 @@ test("malformed imports are bounded, do not fetch URLs or include input in error
     '<!DOCTYPE foo [<!ENTITY x SYSTEM "file:///secretRequest">]><PathOfBuilding2><Build/></PathOfBuilding2>',
     '<PathOfBuilding2><Build __proto__="secretRequest"/></PathOfBuilding2>',
     '<PathOfBuilding2><Build/><Notes>POESESSID=secretRequest</Notes></PathOfBuilding2>',
+    deflateSync('<PathOfBuilding2><Build/><Notes>REGEXILE_DB_URL=secretRequest</Notes></PathOfBuilding2>').toString("base64url"),
+    deflateSync('<PathOfBuilding2><Build/><Notes>Bearer secretRequest123456789012345678</Notes></PathOfBuilding2>').toString("base64url"),
     "<PathOfBuilding2><Build/>" + "<a>".repeat(33) + "</a>".repeat(33) + "</PathOfBuilding2>",
     "<PathOfBuilding2><Build/>" + "<a/>".repeat(20_000) + "</PathOfBuilding2>",
     "x".repeat(POB_INPUT_BYTES + 1), deflateSync("z".repeat(POB_XML_BYTES + 1)).toString("base64url"),

@@ -46,6 +46,9 @@ local skill = env.player.mainSkill
 local effect = skill.activeEffect
 local group = build.skillsTab.socketGroupList[env.mainSocketGroup]
 local source = effect.srcInstance
+local spec = env.spec
+local character = spec.tree.classes[spec.curClassId]
+local ascendancy = character.classes[spec.curAscendClassId]
 local gemIndex = 0
 if group and group == skill.socketGroup and group.enabled then
   for index, gem in ipairs(group.gemList) do
@@ -66,9 +69,39 @@ local result = {
   mainSkillId = tostring(env.mainSocketGroup),
   weaponSet = env.weaponSet,
   selectedWeaponSet = build.itemsTab.activeItemSet.weaponSet,
+  level = build.characterLevel,
+  classInternalId = tostring(character.integerId),
+  ascendancyInternalId = ascendancy and ascendancy.internalId or "",
+  passives = {},
+  gems = {},
   gear = {},
   metrics = {},
 }
+
+-- Mirror PassiveSpec:Save. The requested XML can contain IDs that Load silently drops.
+for id, node in pairs(spec.allocNodes) do
+  if not (node.isGrantedPassive and node.isFreeAllocate) then
+    table.insert(result.passives, { id = id, weapon = spec.nodes[id].allocMode or 0 })
+  end
+end
+
+-- Compare the original sockets before temporary buffs, gem bonuses and corruption.
+-- A support can load successfully and still be absent from the calculated effect list.
+for index, gem in ipairs(group and group.gemList or {}) do
+  local granted = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
+  local applied = false
+  for _, entry in ipairs(skill.effectList or {}) do
+    if entry.srcInstance == gem then applied = true end
+  end
+  table.insert(result.gems, {
+    gemId = gem.gemData and gem.gemData.gameId or "",
+    variantId = gem.gemData and gem.gemData.variantId or "",
+    effectId = granted and granted.id or "",
+    level = gem.level or 0, quality = gem.quality or 0,
+    enabled = gem.enabled == true, support = granted and granted.support == true or false,
+    applied = applied,
+  })
+end
 
 -- Checking the selected slot alone misses dropped items and inactive weapons.
 -- Record only entries the engine resolved and actually included in this calculation.
@@ -85,7 +118,7 @@ for name, slot in pairs(build.itemsTab.slots) do
           if line.extra and item:CheckModLineVariant(line) then partial = true end
         end
       end
-      table.insert(result.gear, { slot = name, itemId = tostring(item.id), partial = partial })
+      table.insert(result.gear, { slot = name, itemId = tostring(item.id), partial = partial, nodeId = slot.nodeId })
     end
   end
 end

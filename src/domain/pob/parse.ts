@@ -1,5 +1,5 @@
 import { child, elements, readPob, textOf, type Xml } from "./xml";
-import { contextFromImport, contextWarnings, linkedLoadouts } from "./context";
+import { contextFromImport, contextWarnings, linkedLoadouts, treeCharacter } from "./context";
 import type {
   PobAttributes, PobBuild, PobItemSet, PobSkillGroup, PobTree, WeaponSet,
 } from "./types";
@@ -77,11 +77,17 @@ function parseGroup(node: Xml, index: number): PobSkillGroup {
     gemId: gem.attrs.gemId || null,
     level: numberOrNull(gem.attrs.level),
     quality: numberOrNull(gem.attrs.quality),
-    enabled: gem.attrs.enabled !== "false",
+    enabled: gem.attrs.enabled === undefined || gem.attrs.enabled === "true",
     attributes: gem.attrs,
     statSets: attributes(gem, "StatSetIndex"),
   }));
-  const weaponSets = ([1, 2, 3] as const).filter(set => attrs["set" + set] === "true");
+  // SkillsTab:LoadSkill treats absent flags as enabled. In older exports that
+  // predate the third set, disabling either existing set also disabled set 3.
+  const weaponSets = ([1, 2, 3] as const).filter(set => {
+    const value = attrs["set" + set];
+    if (value !== undefined) return value === "true";
+    return set !== 3 || (attrs.set1 !== "false" && attrs.set2 !== "false");
+  });
   return {
     // mainSocketGroup is a 1-based ordinal within the retained groups of one skill set.
     id: String(index + 1), label: attrs.label || gems.find(g => g.enabled)?.name || "Unnamed group",
@@ -109,7 +115,7 @@ function parseTree(node: Xml, index: number): PobTree {
     3: nodeIds(child(node, "WeaponSet3")?.attrs.nodes),
   };
   bounded(Object.values(weapons).flat(), 6000, "weapon allocations for a passive", String);
-  const jewels = attributes(child(node, "Sockets"), "Socket").map(attrs => ({
+  const jewels = attributes(child(node, "Sockets"), "Socket").filter(attrs => attrs.itemId !== "0").map(attrs => ({
     nodeId: Number(requireId(attrs.nodeId)),
     itemId: requireId(attrs.itemId),
   }));
@@ -179,6 +185,17 @@ export function parsePob(input: string): PobBuild {
   const importedStats = elements(build).filter(node => ["PlayerStat", "MinionStat", "FullDPSSkill"].includes(node.name))
     .map(node => ({ ...node.attrs, type: node.name }));
   const level = numberOrNull(build.attrs.level);
+  const selected = trees.find(spec => spec.id === active.treeId);
+  const character = treeCharacter(selected, build.attrs);
+  if ((build.attrs.className && build.attrs.className !== character.className) ||
+      (build.attrs.ascendClassName && build.attrs.ascendClassName !== (character.ascendancy ?? "None"))) {
+    warnings.push("Saved character labels disagree with the imported tree. Review class and ascendancy before comparing.");
+  }
+  if (trees.some(spec => spec.version === "1_0" &&
+      ((spec.attributes.classInternalId && !treeCharacter(spec).className) ||
+       (spec.attributes.ascendancyInternalId && !treeCharacter(spec).ascendancy)))) {
+    warnings.push("A tree contains an unrecognized class or ascendancy ID. Check it in PoB2.");
+  }
   if (level === null || level < 1 || level > 100) warnings.push("Character level is missing or unsupported.");
   if (missing.size) warnings.push(`${missing.size} item references are missing. Check slots and jewels.`);
   if (trees.some(spec => !spec.attributes.nodes)) warnings.push("At least one passive tree has no explicit node list.");
@@ -186,7 +203,7 @@ export function parsePob(input: string): PobBuild {
   if (items.some(item => !item.raw)) warnings.push("At least one item is missing its original text.");
   return {
     game: "poe2", source, original: input, targetVersion: build.attrs.targetVersion || null,
-    className: build.attrs.className || null, ascendancy: build.attrs.ascendClassName || null,
+    ...character,
     level: level && level <= 100 ? level : null, attributes: build.attrs, importAttributes: child(root, "Import")?.attrs ?? {},
     importWarnings: warnings,
     warnings: [...warnings, ...contextWarnings(data, active, !!importedStats.length, false)],

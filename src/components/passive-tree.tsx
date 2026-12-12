@@ -5,13 +5,15 @@ import { Minus, Plus, Scan, Search, LocateFixed } from "lucide-react";
 import type { PobBuild, PobTree } from "@/src/domain/pob/types";
 import { Inspector } from "./inspector";
 import {
-  allocationLabel, allocations, indexPassives, nodeDelta, type Passive, type PassiveIndex,
+  allocationLabel, allocations, effectiveAllocation, indexPassives, nodeDelta, searchPassives,
+  type Passive, type PassiveIndex,
 } from "@/src/domain/pob/passive-data";
 import styles from "./passive-tree.module.css";
 
 const sprite = "/game-assets/poe2-passives-1-0.webp";
 const source = "https://github.com/grindinggear/poe2-skilltree-export/tree/1.0.0";
-type Props = { build: PobBuild; compare?: PobBuild };
+type TreeBuild = Pick<PobBuild, "active" | "trees">;
+type Props = { build: TreeBuild; compare?: TreeBuild };
 type Projection = {
   graph: PassiveIndex;
   current: Map<number, number>;
@@ -25,7 +27,7 @@ const major = (node: Passive) => ["Class start", "Keystone", "Ascendancy", "Nota
 
 function draw(canvas: HTMLCanvasElement, atlas: HTMLImageElement | null, view: View, projection: Projection, selected: number) {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return false;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -39,7 +41,7 @@ function draw(canvas: HTMLCanvasElement, atlas: HTMLImageElement | null, view: V
   const { graph, current, previous, weapon } = projection;
   const x = (node: Passive) => (node.x - view.x) * view.scale + w / 2;
   const y = (node: Passive) => (node.y - view.y) * view.scale + h / 2;
-  const effective = (id: number) => current.get(id) === 0 || current.get(id) === weapon;
+  const effective = (id: number) => effectiveAllocation(current.get(id), weapon);
   const visible = (node: Passive) => x(node) > -40 && x(node) < w + 40 && y(node) > -40 && y(node) < h + 40;
   for (const allocated of [false, true]) {
     ctx.strokeStyle = allocated ? "#d5b16c" : "#454854";
@@ -113,6 +115,7 @@ function PassiveMap({ data, selected, view, move, select }: {
   const drag = useRef<{ x: number; y: number; start: View; pointer: number } | null>(null);
   const instructions = useId();
   const [atlas, setAtlas] = useState<HTMLImageElement | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
 
   useEffect(() => {
     const image = new Image();
@@ -121,17 +124,22 @@ function PassiveMap({ data, selected, view, move, select }: {
     return () => { image.onload = null; };
   }, []);
   useEffect(() => {
+    if (mapFailed) return;
     const surface = canvas.current!;
     let frame = 0;
     const redraw = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => draw(surface, atlas, view, data, selected.id));
+      frame = requestAnimationFrame(() => {
+        try {
+          if (draw(surface, atlas, view, data, selected.id) === false) setMapFailed(true);
+        } catch { setMapFailed(true); }
+      });
     };
     const observer = new ResizeObserver(redraw);
     observer.observe(surface);
     redraw();
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [atlas, view, data, selected.id]);
+  }, [atlas, view, data, selected.id, mapFailed]);
 
   function pan(start: View, dx: number, dy: number) {
     move({ x: clamp(start.x + dx / start.scale, -23000, 23000), y: clamp(start.y + dy / start.scale, -21000, 21000), scale: start.scale });
@@ -174,6 +182,7 @@ function PassiveMap({ data, selected, view, move, select }: {
     if (nearest) select(nearest);
   }
 
+  if (mapFailed) return <p role="status">The map could not render. Search and select nodes in the list to inspect them.</p>;
   return <div className={styles.map}>
     <canvas ref={canvas} tabIndex={0} role="group" aria-label="Passive tree map" aria-describedby={instructions}
       onKeyDown={key}
@@ -195,7 +204,7 @@ function PassiveMap({ data, selected, view, move, select }: {
       <button type="button" aria-label="Fit entire tree" title="Fit entire tree" onClick={fit}><Scan size={16} /></button>
       <button type="button" aria-label="Center selected node" title="Center selected node" onClick={() => move(center(selected))}><LocateFixed size={16} /></button>
     </div>
-    <p id={instructions}>Drag or use arrow keys to pan. Use + and − to zoom. Select a node here or in the list.</p>
+    <p id={instructions}>Drag or use arrow keys to pan. Use + and − to zoom. Press Home to center the selection.</p>
   </div>;
 }
 
@@ -212,18 +221,12 @@ function Explorer({ graph, spec, other, weapon }: {
   const [view, move] = useState(() => center(first));
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<string>();
-  const filter = scope ?? (allocated.length && !query ? "allocated" : "all");
+  const filter = scope === "active" && !weapon ? "allocated" : scope ?? (allocated.length && !query.trim() ? "allocated" : "all");
   const [limit, setLimit] = useState(30);
-  const matches = useMemo(() => {
-    const tokens = query.trim().toLowerCase().split(/\s+/);
-    return graph.nodes.filter(node => {
-      if (filter === "allocated" && !current.has(node.id)) return false;
-      if (filter === "changes" && !nodeDelta(current, previous, node.id)) return false;
-      const search = graph.searchable.get(node.id)!;
-      return tokens.every(token => search.includes(token));
-    });
-  }, [query, filter, current, previous, graph]);
+  const matches = useMemo(() => searchPassives(graph, current, previous, weapon, filter, query),
+    [query, filter, current, previous, graph, weapon]);
   const missing = spec.nodes.filter(id => !graph.byId.has(id));
+  const missingPrevious = other?.nodes.filter(id => !graph.byId.has(id)) ?? [];
   const neighbors = useMemo(() => graph.edges.flatMap(([a, b]) =>
     a.id === selected.id ? [b] : b.id === selected.id ? [a] : []), [graph, selected.id]);
   const jewel = spec.jewels.find(s => s.nodeId === selected.id);
@@ -245,6 +248,7 @@ function Explorer({ graph, spec, other, weapon }: {
     {other && <p>Compared with {other.title}. The Changes list shows added, removed and reassigned nodes.</p>}
     {[...current.values()].some(slot => slot && slot !== weapon) && <p>A dashed ring marks an allocation outside the active weapon set.</p>}
     {missing.length > 0 && <details><summary>{missing.length} allocated IDs missing from the 1.0.0 map</summary>{missing.join(", ")}</details>}
+    {missingPrevious.length > 0 && <details><summary>{missingPrevious.length} previous IDs missing from the map</summary>{missingPrevious.join(", ")}</details>}
     <div className={styles.grid}>
       <div>
         <PassiveMap data={data} view={view} selected={selected} move={move} select={select} />
@@ -274,7 +278,7 @@ function Explorer({ graph, spec, other, weapon }: {
         <div className={styles.search}>
           <label>
             <Search size={15} aria-hidden="true" />
-            <input type="search" aria-label="Search passive nodes" placeholder="Name, effect or ID" maxLength={100} value={query}
+            <input type="search" aria-label="Search passive nodes" placeholder="Name, effect or #ID" maxLength={100} value={query}
               onChange={event => {
                 setQuery(event.target.value);
                 setLimit(30);
@@ -283,6 +287,7 @@ function Explorer({ graph, spec, other, weapon }: {
           <select aria-label="Passive node scope" value={filter} onChange={event => { setScope(event.target.value); setLimit(30); }}>
             <option value="all">All nodes</option>
             <option value="allocated">Allocated</option>
+            {weapon && <option value="active">Set {weapon} + shared</option>}
             {previous && <option value="changes">Changes</option>}
           </select>
         </div>

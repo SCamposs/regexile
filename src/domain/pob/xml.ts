@@ -49,7 +49,7 @@ function decode(input: string) {
 }
 
 export function checkSecrets(value: string) {
-  if (/poesessid|\b(?:regexile_(?:mcp_token|db_auth_token|users)|access_token|refresh_token|client_secret|api[_-]?key)[\\"']*\s*[=:]|\bauthorization[\\"']*\s*:\s*[\\"']*bearer\s/i.test(value)) {
+  if (/poesessid|\bregexile-session\s*=|\bBearer +[A-Za-z0-9_.~-]{24,}|\b(?:regexile_(?:mcp_token|db_auth_token|db_url|users)|access_token|refresh_token|client_secret|api[_-]?key)[\\"']*\s*[=:]|\bauthorization[\\"']*\s*:\s*[\\"']*bearer\s/i.test(value)) {
     throw new Error("Remove credentials or session data before importing this file.");
   }
 }
