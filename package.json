@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "workspace:init": "node scripts/init-workspace.mjs",
     "build": "npm run check:content && next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:e2e": "playwright test",
+    "test:engine": "node --import tsx --test tests/engine/smoke.ts",
+    "audit:tablets": "node --import tsx scripts/audit-tablets.ts",
     "mcp:stdio": "node --env-file-if-exists=.env.local --import tsx src/mcp/stdio.ts",
     "mcp:http": "node --env-file-if-exists=.env.local --import tsx src/mcp/http.ts"
   },
