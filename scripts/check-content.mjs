@@ -5,7 +5,7 @@ import ts from "typescript";
 const modules = new Map();
 
 function loadContent(id) {
-  assert.match(id, /^@\/src\/(content|config)\/[a-z-]+$/);
+  assert.match(id, /^@\/src\/(?:(?:content|config)\/[a-z-]+|domain\/regex\/waystone)$/);
   if (modules.has(id)) return modules.get(id);
 
   const source = readFileSync(new URL(`../${id.slice(2)}.ts`, import.meta.url), "utf8");
@@ -47,6 +47,13 @@ for (const section of regexSections) {
       assert.ok(patterns.length && patterns.every(p=>targets(p).length), entry.id + " has no evidence");
     } else {
       assert.equal(entry.validatedAgainst, null, entry.id + " has no validated patch");
+    }
+    if (entry.verification !== "historical") {
+      for (const {value,sourceText} of entry.patterns) {
+        assert.ok(sourceText, entry.id + " needs a visible English example");
+        assert.ok(compileSearch(value).every(({excluded,expression})=>expression.test(sourceText)!==excluded),
+          entry.id + " rejects its own example");
+      }
     }
     if (entry.requireAllPatterns) {
       assert.equal(entry.combinedPattern, patterns.join(" "), entry.id + " omits or changes a required clause");

@@ -16,9 +16,9 @@ export function useFavorites() {
   return value.split(",").filter(Boolean);
 }
 export function toggleFavorite(id:string) {
-  const set = new Set(current().split(",").filter(Boolean));
-  if(set.has(id)) set.delete(id); else set.add(id);
   try {
+    const set = new Set((localStorage.getItem(key) ?? "").split(",").filter(Boolean));
+    if(set.has(id)) set.delete(id); else set.add(id);
     localStorage.setItem(key,[...set].join(","));
     window.dispatchEvent(new Event("favorites"));
     return true;

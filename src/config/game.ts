@@ -6,6 +6,7 @@ export const TABLET_DATA = {
   sha256: "d24f35a83cf0fdfddec2defc4155e8a51e3696acac8c4752b9e237ceb5e3338f",
   url: "https://repoe-fork.github.io/poe2/mods.min.json",
 } as const;
+export const TABLET_REVISION_URL = "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json";
 export const SEARCH_LIMIT = 250;
 export const GENERATOR_URL = "https://github.com/veiset/poe.re/blob/64659cf75cb3edfcd643e531e7cfe26da9c736bc/poe2/src/pages/waystone/WaystoneResult.ts";
 export const LIMIT_URL = "https://github.com/veiset/poe.re/blob/64659cf75cb3edfcd643e531e7cfe26da9c736bc/shared/components/RegexResultBox/RegexResultBox.tsx#L63";

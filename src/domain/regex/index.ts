@@ -1,11 +1,8 @@
 import { SEARCH_LIMIT, TARGET_PATCH } from "@/src/config/game";
 import { getRegexEntry, type RegexEntry } from "@/src/content/regex";
 
-export const properties = {
-  packSize: "Pack Size", itemRarity: "Item Rarity", monsterRarity: "Monster Rarity",
-  tier: "Tier", revives: "Revives Available",
-} as const;
-export type Property = keyof typeof properties;
+import { numeric, properties, type Property } from "./waystone";
+export { properties, type Property };
 export type Preset = {
   entryIds: string[];
   minimums?: Partial<Record<Property, number>>;
@@ -33,34 +30,6 @@ export function matchSearch(pattern: string, text: string) {
   });
 }
 
-function digitRange(from: number, to = 9) {
-  return from === to ? String(from) : "[" + from + "-" + to + "]";
-}
-
-// Require either the exact lower bound prefix or a greater digit followed by a fixed suffix.
-function atLeast(n: number) {
-  const digits = String(n);
-  const alternatives: string[] = [];
-  for (let i = digits.length - 1; i >= 0; i--) {
-    const min = Number(digits[i]) + Number(i !== digits.length - 1);
-    if (min <= 9) alternatives.push(digits.slice(0, i) + digitRange(min) + "\\d".repeat(digits.length - i - 1));
-  }
-  alternatives.push("\\d".repeat(digits.length + 1) + "+");
-  return "(" + alternatives.join("|") + ")";
-}
-
-function numeric(property: Property, value: number) {
-  const limit = property === "tier" ? 16 : property === "revives" ? 6 : 999;
-  if (!Object.hasOwn(properties, property) || !Number.isInteger(value) || value < Number(property === "tier") || value > limit)
-    throw new Error("Check the range for " + property + ".");
-  if (property === "tier") {
-    const range = value < 10 ? digitRange(value) + "|1[0-6]" : "1" + digitRange(value - 10, 6);
-    return '"Tier (' + range + ')\\)"';
-  }
-  if (property === "revives") return '"^Revives Available: ' + digitRange(value, 6) + '$"';
-  return '"^' + properties[property] + ': \\+?' + atLeast(value) + '%"';
-}
-
 function splitAnd(parts: string[]) {
   const batches: string[] = [];
   for (const part of parts) {
@@ -74,25 +43,52 @@ function splitAnd(parts: string[]) {
 
 export function compose(input: Preset, text?: string) {
   if (input.entryIds.length > 20) throw new Error("Choose at most 20 catalogue entries.");
+  if (input.mode !== undefined && input.mode !== "or" && input.mode !== "and") throw new Error("Select All or Any requirements.");
   const entries = [...new Set(input.entryIds)].map(id => {
     const entry = getRegexEntry(id);
     if (!entry || !canonical(entry)) throw new Error("Choose an existing filter with a pattern.");
     if (entry.verification === "historical") throw new Error("This filter uses a retired Tablet modifier.");
     return entry;
   });
-  const numericParts = Object.entries(input.minimums ?? {}).map(([key,n]) => numeric(key as Property, n));
+  if (text !== undefined) {
+    if (text.length > 16384) throw new Error("Paste up to 16,384 characters per item.");
+    const duplicate = [
+      /^[ \t]*Item Class:/gim, /^[ \t]*Rarity:/gim, /\bWaystone \(Tier \d+\)/gi, /^[ \t]*Waystone Tier:/gim,
+      /\b(?:Abyss|Breach|Delirium|Expedition|Irradiated|Overseer|Ritual|Temple|Precursor) Tablet\b/gi,
+    ];
+    if (duplicate.some(re => (text.match(re)?.length ?? 0) > 1))
+      throw new Error("Paste one item at a time. Requirements must be met on the same item.");
+  }
+  const numericParts = Object.entries(input.minimums ?? {}).map(([key, n]) => {
+    const property = key as Property;
+    const value = numeric(property, n);
+    return { value, label: properties[property]+" ≥ "+n+(key==="tier"||key==="revives"?"":"%") };
+  });
   const isMap = (e: RegexEntry) => e.id.startsWith("maps-");
   if (entries.some(e => !isMap(e)) && (entries.some(isMap) || numericParts.length))
     throw new Error("Check Tablets and Waystones separately.");
-  const parts = [...new Set([...entries.map(canonical), ...numericParts])];
+  const requirements = new Map<string, {value:string;label:string}[]>();
+  for (const entry of entries) {
+    const pattern = canonical(entry);
+    if (!requirements.has(pattern)) {
+      requirements.set(pattern, entry.patterns.map(p => ({value:p.value,label:p.label ?? entry.title})));
+    }
+  }
+  for (const part of numericParts) if (!requirements.has(part.value)) requirements.set(part.value, [part]);
+  const parts = [...requirements.keys()];
   if (!parts.length) throw new Error("Choose a filter or set a minimum first.");
   const any = input.mode === "or" && parts.length > 1;
   const terms = parts.map(clauses);
   const canCombine = !any || terms.every(group => group.length === 1 && !group[0].startsWith("!"));
-  const combined = any ? '"' + terms.map(group => group[0]).join("|") + '"' : parts.join(" ");
+  const combined = any ? '"' + terms.map(group => group[0]).join("|") + '"' : [...new Set(terms.flat())].map(term => '"' + term + '"').join(" ");
   const fits = canCombine && combined.length <= SEARCH_LIMIT;
-  const searches = fits ? [combined] : any ? parts : splitAnd(terms.flat().map(term => '"' + term + '"'));
-  const checks = parts.map(pattern => ({ pattern, matches: text === undefined ? null : matchSearch(pattern, text) }));
+  const searches = fits ? [combined] : any ? parts : splitAnd([...new Set(terms.flat())].map(term => '"' + term + '"'));
+  const checks = parts.map(pattern => {
+    const clauses = requirements.get(pattern)!.map(({value,label}) => ({
+      label, pattern:value, matches:text === undefined ? null : matchSearch(value,text),
+    }));
+    return {pattern, matches:text === undefined ? null : clauses.every(c=>c.matches), clauses};
+  });
   const matches = text === undefined ? null : any ? checks.some(c => c.matches) : checks.every(c => c.matches);
   return {
     patch: TARGET_PATCH, clientTested: false, limit: SEARCH_LIMIT, mode: any ? "or" : "and",

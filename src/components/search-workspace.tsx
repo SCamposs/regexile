@@ -2,7 +2,7 @@
 
 import { Button } from "@base-ui/react/button";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { SearchX, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -31,10 +31,28 @@ const filterLabels: Record<Filter, string> = {
 };
 
 function matchesFilter(entry: RegexEntryType, filter: Filter) {
+  if (filter === "historical") return entry.verification === "historical";
+  if (entry.verification === "historical") return false;
   if (filter === "high-value") return entry.variant === "high-value";
   if (filter === "multi-pattern") return Boolean(entry.requireAllPatterns);
-  if (filter === "historical") return entry.verification === "historical";
   return true;
+}
+
+function watchQuery(notify:()=>void) {
+  window.addEventListener("popstate",notify);
+  window.addEventListener("regexile-query",notify);
+  return ()=>{
+    window.removeEventListener("popstate",notify);
+    window.removeEventListener("regexile-query",notify);
+  };
+}
+function setQuery(value:string) {
+  const url=new URL(window.location.href);
+  if(value) url.searchParams.set("q",value);
+  else url.searchParams.delete("q");
+  if(url.href===window.location.href) return;
+  window.history.replaceState(null,"",url);
+  window.dispatchEvent(new Event("regexile-query"));
 }
 
 export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
@@ -42,28 +60,18 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
   selectedSection: RegexSection;
   initialQuery: string;
 }) {
-  const [query, setQuery] = useState(initialQuery);
+  const query = useSyncExternalStore(watchQuery,()=>new URL(window.location.href).searchParams.get("q")??"",()=>initialQuery);
   const params=useSearchParams();
   const favorites=useFavorites();
-  const filter=(params.get("filter") || "all") as Filter;
+  const requested=params.get("filter");
+  const filter:Filter=requested && Object.hasOwn(filterLabels,requested) ? requested as Filter : "all";
   function setFilter(value:Filter) {
     const url=new URL(window.location.href);
     if(value==="all") url.searchParams.delete("filter");
     else url.searchParams.set("filter",value);
-    window.history.pushState(null,"",url);
+    if(url.href!==window.location.href) window.history.pushState(null,"",url);
   }
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const restore=()=>setQuery(new URL(window.location.href).searchParams.get("q") ?? "");
-    window.addEventListener("popstate",restore);
-    const url = new URL(window.location.href);
-    if (query) url.searchParams.set("q", query);
-    else url.searchParams.delete("q");
-    if(url.href!==window.location.href) window.history.replaceState(null,"",url);
-    return ()=>window.removeEventListener("popstate",restore);
-  }, [query]);
-
 
   const baseResults = useMemo(
     () => query.trim() || filter==="favorites"
@@ -74,22 +82,21 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
 
   const availableFilters = useMemo(() => {
     const entries = baseResults.map(({ entry }) => entry);
-    return (Object.keys(filterLabels) as Filter[]).filter((key) => key === "all" || key==="favorites" || entries.some((entry) => matchesFilter(entry, key)));
-  }, [baseResults]);
+    return (Object.keys(filterLabels) as Filter[]).filter((key) => key === "all" || key==="favorites" || key===filter || entries.some((entry) => matchesFilter(entry, key)));
+  }, [baseResults,filter]);
 
-  const activeFilter = availableFilters.includes(filter) ? filter : "all";
-  const results = baseResults.filter(({entry})=>activeFilter==="favorites"
-    ? favorites.includes(entry.id)
-    : activeFilter==="historical" ? entry.verification==="historical"
-    : entry.verification!=="historical" && matchesFilter(entry,activeFilter));
+  const results = baseResults.filter(({entry})=>matchesFilter(entry,filter) &&
+    (filter!=="favorites" || favorites.includes(entry.id)));
 
   const searching = Boolean(query.trim());
   const guides = searching ? filterFarmGuides(farmGuides, query) : [];
-  const artwork = searching || activeFilter==="favorites" ? undefined : regexSectionAssets[selectedSection.slug];
-  const title = activeFilter==="favorites" ? "Favorites" : searching ? "Search Results" : selectedSection.title;
+  const artwork = searching || filter==="favorites" ? undefined : regexSectionAssets[selectedSection.slug];
+  const title = filter==="favorites" ? "Favorites" : searching ? "Search Results" : selectedSection.title;
   const description = searching
     ? `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} farm ${guides.length === 1 ? "guide" : "guides"}`
-    : activeFilter==="favorites" ? "Saved filters from this browser." : selectedSection.description;
+    : filter==="favorites" ? "Saved filters from this browser." :
+      filter==="historical" ? "Retired filters are available here for reference." : selectedSection.description;
+  const retiredOnly=searching && !results.length && filter==="all" && availableFilters.includes("historical");
 
   return (
     <WorkspaceShell
@@ -112,7 +119,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
               {availableFilters.length > 1 ? (
                 <div className="entry-filters" role="group" aria-label="Filter entries">
                   {availableFilters.map((key) => (
-                    <Button type="button" key={key} aria-pressed={activeFilter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</Button>
+                    <Button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</Button>
                   ))}
                 </div>
               ) : null}
@@ -122,10 +129,10 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
               <Inspector title="Regex workbench" trigger={<><SlidersHorizontal size={15} aria-hidden="true"/> Build a filter</>}>
                 <Workbench/>
               </Inspector>
-              <span>{activeFilter==="historical" ? "Retired patterns · reference only" : "English · In-game checks pending"}</span>
+              <span>{filter==="historical" ? "Retired patterns · reference only" : "English · In-game checks pending"}</span>
             </div>
             <GuideSearchResults guides={guides} query={query} />
-            {searching && !results.length && activeFilter==="all" && availableFilters.includes("historical") &&
+            {retiredOnly &&
               <button className="action" onClick={()=>setFilter("historical")}>View retired matches in History</button>}
             <div className="entry-list">
               {results.length ? (
@@ -135,16 +142,17 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                     <RegexEntry entry={entry} />
                   </div>
                 ))
-              ) : guides.length ? null : !searching ? (
+              ) : guides.length || retiredOnly ? null : !searching ? (
                 <div className="empty-state">
                   <div className="empty-state-icon"><SearchX size={22} aria-hidden="true" /></div>
-                  <h2>{activeFilter==="favorites"?"Star a filter to find it here.":"No filters available here yet"}</h2>
+                  <h2>{filter==="favorites"?"Star a filter to find it here.":"No entries for this filter"}</h2>
                 </div>
               ) : (
                 <div className="empty-state">
                   <div className="empty-state-icon"><SearchX size={22} aria-hidden="true" /></div>
-                  <h2>No matches</h2>
-                  <p>Try a farm, modifier or mechanic name.</p>
+                  <h2>{filter==="all"?"No matches":"No matches in "+filterLabels[filter]}</h2>
+                  {filter==="all" ? <p>Try a farm, modifier or mechanic name.</p>
+                    : <Button type="button" className="clear-search" onClick={()=>setFilter("all")}>Search all filters</Button>}
                   <Button type="button" className="clear-search" onClick={() => {
                     setQuery("");
                     setFilter("all");

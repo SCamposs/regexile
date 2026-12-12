@@ -21,6 +21,10 @@ const examples = Object.entries(mods)
   .filter(([, m]) => m.domain === "tablet" && m.generation_type !== "unique" && m.text)
   .flatMap(([id, mod]) => expand(mod.text.replace(/\[(?:[^\]|]+\|)?([^\]]+)\]/g, "$1"))
     .map(text => ({ id: id.replace(/^Tower/, ""), text })));
+// An affix-only test missed "Rarity: Rare" satisfying the Ritual monster roll.
+const headers = ["Normal","Magic","Rare","Unique"].flatMap(rarity =>
+  ["Ritual","Breach","Irradiated","Abyss","Expedition","Overseer","Temple","Delirium"].map(base =>
+    ["Item Class: Tablets","Rarity: "+rarity,base+" Tablet","--------","Item Level: 81","Corrupted"].join("\r\n")));
 let checked = 0, combined = 0, retired = 0;
 for (const entry of tabletSections.flatMap(s => s.entries)) {
   if (entry.verification === "historical") {
@@ -29,23 +33,26 @@ for (const entry of tabletSections.flatMap(s => s.entries)) {
     continue;
   }
   assert.equal(entry.verification, "dataset", entry.id);
-  const positive = entry.patterns.map(({ value }) => {
+  const positive = entry.patterns.map(({ value, sourceText }) => {
     const ids = targets(value);
+    assert.ok(ids.length, entry.id);
+    for (const header of headers) assert.equal(matchSearch(value,header),false,entry.id+" matched the header");
     const accepted = examples.filter(({text,id}) => {
       const n = Number(text.split("%")[0]);
-      const expected = ids.includes(id) && (!value.includes("^60") || n === 60)
-        && (!value.includes("^(5") || n >= 50);
+      const expected = ids.includes(id) && (entry.id !== "breach-hiveblood-60" || n === 60)
+        && (entry.id !== "breach-wombgifts-50" || n >= 50);
       assert.equal(matchSearch(value, text), expected, entry.id + ": " + text);
       return expected;
     });
     for (const id of ids) assert.ok(accepted.some(a => a.id === id), id);
+    assert.ok(accepted.some(ex=>ex.text===sourceText),entry.id+" needs a real English roll example");
     checked++;
-    return accepted[0].text;
+    return sourceText!;
   });
   if (entry.combinedPattern) {
-    assert.equal(matchSearch(canonical(entry), positive.join("\r\n")), true, entry.id);
+    assert.equal(matchSearch(canonical(entry), headers[16]+"\r\n"+positive.join("\r\n")), true, entry.id);
     assert.equal(examples.some(ex => matchSearch(canonical(entry), ex.text)), false, entry.id);
     combined++;
   }
 }
-console.log({revision: TABLET_DATA.revision, variants: examples.length, checked, combined, retired});
+console.log({revision: TABLET_DATA.revision, variants: examples.length, checked, headers:headers.length, combined, retired});

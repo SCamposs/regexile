@@ -60,7 +60,8 @@ export function WorkspaceShell({
     return () => window.removeEventListener("keydown", handleSearchShortcut);
   }, [inputRef, mobileOpen, onQueryChange]);
   function handleNavigation() {
-    onQueryChange("");
+    // The outgoing public route owns its query. Preserve it in browser history.
+    if(activePath==="/builds") onQueryChange("");
     setMobileOpen(false);
   }
 
