@@ -1,34 +1,26 @@
-# Product
+# Regexile product
 
-## Register
+## Users and priorities
 
-product
+Players use Regexile on a second monitor or phone to prepare for Path of Exile 2. A player may know endgame mechanics well and still need campaign gear guidance. Keep fast English search, readable source lines and exact copy at the center. The interface stays English with a small, explicit Portuguese search vocabulary.
 
-## Users
+## Public reference
 
-Path of Exile 2 players who keep Regexile open beside the game, usually on a second monitor. They need to scan a mechanic or modifier combination, copy a reliable English-client regex, and return to the game with minimal interruption.
+A visitor can search or copy filters, compose requirements, test pasted text and read the four operational guides without an account. The catalog exposes patch evidence, retired expressions and known gaps. Only an English dataset check earns a dataset label. Game behavior, strategy decisions and measured returns each need separate evidence. Saved favorites and presets are browser-local. Public queries are reflected in URLs. Keep private item text out of public queries.
 
-## Product Purpose
+Farm recipes connect checklist steps, required and optional rolls and source references to the same filter IDs. A guide describes preparation and decisions. The player's Atlas context, enabled slots and actual choices remain manual. Explain the consequences of missing evidence before recommending a purchase or costly roll.
 
-Regexile is a lightweight, source-controlled reference for useful Path of Exile 2 map and tablet regexes plus operational farming runbooks. Version 0.1 succeeds when players can find, understand, and copy a relevant pattern in seconds, or follow a farm while playing, while uncertain game strings are clearly separated from verified content.
+## Private workspace
 
-## Brand Personality
+* Save preparation, execution and optional session accounting separately from the public guide. Keep the revision originally used until an explicit update. A private result never becomes a published rate.
+* Preserve each PoB2 source, linked context and selection as a snapshot. Character and reference builds coexist. Duplicating a scenario creates a new proposal. Selecting another snapshot leaves the previous one available.
+* Inspect candidates, compare simultaneous replacements and surface trade-offs. Distinguish direct item changes, projections from declared totals and a fresh PoB2 calculation. Make unknown values visible. Keep the cost of owned equipment separate from shopping needs.
+* Web and authorized MCP clients share one owner-scoped workspace with optimistic revisions. Provide selective summaries alongside private backups. An assistant can read context, compare, propose and save within its grant. A player makes every in-game change manually.
 
-Precise, restrained, trustworthy. The interface should feel like focused developer tooling with a subtle Path of Exile companion identity: compact, calm in low-light play sessions, and confident without ornamental fantasy styling.
+## Boundaries
 
-## Anti-references
+No background clipboard, game process access, game credentials, automated purchases, public character feed or embedded paid chatbot. No PoE1 defaults. Use only specifically verified sources. Keep private search terms, original imports and service credentials out of public metadata. Use a supported export format for each destination and disclose omissions.
 
-Do not resemble a generic SaaS dashboard, trading terminal, neon HUD, crypto interface, ornate medieval UI, glassmorphic product, live economy tracker, wiki replacement, or social platform. Avoid fake telemetry, fabricated prices, verification claims without supporting data, oversized pills, decorative glow, and marketing-page spacing.
+## Identity and accessibility
 
-## Design Principles
-
-- Put the regex first: title, context, and status support the copy action rather than competing with it.
-- Earn trust with explicit provenance: verified strings are distinct from concepts awaiting confirmation.
-- Optimize for peripheral scanning: dense rows, predictable alignment, and restrained semantic accents.
-- Keep every interaction immediate: keyboard search, direct copy feedback, and durable URLs.
-- Preserve an expandable information architecture without building future tools prematurely.
-- Keep farms data-driven and operational: preparation, setup, order, decisions, and referenced regex tools, without turning the product into a blog.
-
-## Accessibility & Inclusion
-
-Target WCAG 2.2 AA or better for text and controls. Support keyboard navigation, visible focus, semantic landmarks and headings, accessible names, 44px touch targets where needed, reduced motion, 200% zoom, and color-independent status communication. Regexile v0.1 is English-client and dark-mode only.
+Use the existing charcoal palette, restrained antique gold, original artwork and dense typography. Favor aligned comparisons, a short path to copy and contextual details. Avoid fabricated metrics, ornamental noise and generic dashboard layouts. Target WCAG 2.2 AA with keyboard navigation, visible focus, landmarks, accessible names, reduced motion, reflow, clear status text and comfortable touch actions. See [DESIGN](DESIGN.md) and [validation](docs/validation.md).
