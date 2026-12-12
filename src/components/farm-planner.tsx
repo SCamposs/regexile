@@ -519,7 +519,7 @@ export default function FarmPlanner({ guide }: { guide: FarmGuide }) {
   const recipe = getFarmRecipe(guide.slug);
   if (!recipe) return <p role="status">No recipe is available for this guide.</p>;
   return (
-    <PrivateAccess>
+    <PrivateAccess farm={recipe.slug}>
       {(workspace, run) => <Editor key={guide.slug} workspace={workspace} recipe={recipe}
         save={input => run("saveSession", input)} />}
     </PrivateAccess>

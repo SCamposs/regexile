@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LockKeyhole, RefreshCw } from "lucide-react";
-import type { State } from "@/src/server/storage";
+import type { WorkspaceView } from "@/src/server/projections";
 
-export type Workspace = State & { canWrite:boolean; sessionId:string };
+export type Workspace = WorkspaceView & { canWrite:boolean; sessionId:string };
 let currentSession="";
 let generation=0;
 const tabId = typeof window==="undefined" ? "" : crypto.randomUUID();
@@ -50,22 +50,22 @@ export function download(name:string, content:string, type="application/json") {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function PrivateAccess({children}:{children:(workspace:Workspace,run:Run)=>ReactNode}) {
+export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:Workspace,run:Run)=>ReactNode}) {
   const [workspace,setWorkspace] = useState<Workspace>();
   const [locked,setLocked] = useState(false);
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
   const reload = useCallback(async () => {
     try {
-      const next = await request<Workspace>("workspace");
-      setWorkspace(next);
+      const next = await request<Workspace>("workspace",{farm});
+      setWorkspace(prev=>prev?.sessionId===next.sessionId && prev.revision>next.revision?prev:next);
       setLocked(false);
       setError("");
     } catch(e) {
       if (e instanceof RequestError && e.status===401) {setWorkspace(undefined);setLocked(true);}
       else setError(errorText(e));
     }
-  },[]);
+  },[farm]);
   useEffect(()=>{
     const lock=()=>{setWorkspace(undefined);setLocked(true);setError("");};
     const channel="BroadcastChannel" in window ? new BroadcastChannel("regexile-session") : null;

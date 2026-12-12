@@ -54,7 +54,7 @@ export const inputs = {
   recipe: z.strictObject({ slug: name }),
   checkFarm: z.strictObject({ slug: name, input: farmInput }),
   list: z.strictObject({ kind: z.enum(["snapshots","items","plans","sessions"]).optional(), ...page }),
-  context: z.strictObject({ snapshotId: id.optional(), field: z.enum(["summary","equipment","skills","tree","configuration","plans","candidates","sessions"]).optional(), ...page }),
+  context: z.strictObject({ snapshotId: id.optional(), field: z.enum(["summary","equipment","skills","tree","passives","configuration","plans","candidates","sessions"]).optional(), ...page }),
   previewBuild: z.strictObject(build),
   saveSnapshot: z.strictObject({ ...build, revision, name, notes: notes.optional(), kind: z.enum(["character","reference"]) }),
   saveItem: z.strictObject({ revision, raw: pastedItem.min(1), price: price.optional(), name: name.optional() }),

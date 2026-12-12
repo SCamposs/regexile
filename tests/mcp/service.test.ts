@@ -93,6 +93,13 @@ test("real PoB2 import, item, plan, export and conflict isolation across STDIO a
   assert.equal(context.snapshotId, snapshotId);
   assert.deepEqual(context.active, preview.active);
   assert.equal((context.data as unknown[]).length, 1);
+  assert.equal(context.nextOffset,1);
+  const assigned=await call(alice,"get_context",{field:"passives"});
+  assert.ok((assigned.data as {id:number;weaponSets:number[]}[]).some(row=>row.id===38143&&row.weaponSets.includes(3)));
+  assert.equal(assigned.nextOffset,null);
+  const config=await call(stdio,"get_context",{field:"configuration"});
+  assert.ok((config.data as {name:string;boolean:string}[]).some(row=>row.name==="conditionEnemyFrozen"&&row.boolean==="true"));
+  await assert.rejects(call(bob,"get_context",{field:"passives",snapshotId}),/NOT_FOUND/);
   await assert.rejects(call(bob, "get_context", { snapshotId }), /NOT_FOUND/);
   await assert.rejects(call(bob, "export_context", { snapshotId, format: "summary" }), /NOT_FOUND/);
 
@@ -113,7 +120,7 @@ test("real PoB2 import, item, plan, export and conflict isolation across STDIO a
   await assert.rejects(call(stdio, "save_plan", update), /CONFLICT/);
   const report = await call(reader, "export_context", { format: "plan", planId: plan.id });
   await assert.rejects(call(alice,"export_context",{format:"build",planId:plan.id}),/snapshotId/);
-  assert.equal(JSON.parse(String(report.content)).plans[0].impact.version,1);
+  assert.equal(JSON.parse(String(report.content)).plans[0].impact.version,2);
   assert.equal(JSON.parse(String(report.content)).plans[0].status, "accepted");
   assert.ok(!String(report.content).includes(users[0].token));
   await assert.rejects(call(bob, "export_context", { format: "plan", planId: plan.id }), /NOT_FOUND/);
@@ -121,8 +128,12 @@ test("real PoB2 import, item, plan, export and conflict isolation across STDIO a
   assert.equal((await call(stdio, "list_workspace")).revision, 4);
   assert.ok(Array.isArray((await call(alice, "export_context", { format: "build", snapshotId })).omitted));
   const second = await call(stdio, "save_snapshot", {
-    source, kind: "reference", name: "Synthetic copy", revision: 4,
+    source:source.replace('WeaponSet3 nodes="38143"','WeaponSet3 nodes="38143,999999"'), kind: "reference", name: "Synthetic copy", revision: 4,
   });
+  const extra=await call(alice,"get_context",{field:"passives",snapshotId:second.id});
+  const rows=extra.data as {id:number;kind:string}[];
+  assert.equal(rows.filter(r=>r.kind==="node").length,6);
+  assert.equal(rows.find(r=>r.id===999999)?.kind,"unresolvedAssignment");
   const diff = await call(alice, "diff_snapshots", { beforeId: snapshotId, afterId: second.id });
   assert.deepEqual(diff.equipment, []);
   assert.equal((await call(alice, "list_workspace")).activeId, snapshotId);

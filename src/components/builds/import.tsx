@@ -16,10 +16,10 @@ const slots = [
 ] as const;
 
 export function ImportBuild({workspace,run,done,copy}:{
-  workspace:Workspace;run:Run;done:()=>void;copy?:Snapshot;
+  workspace:Workspace;run:Run;done:(id:string|null)=>void;copy?:Snapshot;
 }) {
   const [source,setSource]=useState(copy?.source ?? "");
-  const [name,setName]=useState(copy ? copy.name+" · copy" : "");
+  const [name,setName]=useState(copy ? copy.name.slice(0,93)+" · copy" : "");
   const [notes,setNotes]=useState(copy?.notes ?? "");
   const [kind,setKind]=useState<Snapshot["kind"]>(copy?.kind??"character");
   const [preview,setPreview]=useState<Preview>();
@@ -31,17 +31,17 @@ export function ImportBuild({workspace,run,done,copy}:{
     setPending(true);setError("");
     try {
       const result=await request<Preview>("previewBuild",{source,selection,providerDigest:selection?preview?.providerDigest:undefined});
-      if (!selection) setOriginal(result.active);
+      if (!selection || !preview) setOriginal(result.active);
       setPreview(result);
-    } catch(e) {setError(errorText(e));}
+    } catch(e) {setPreview(undefined);setOriginal(undefined);setError(errorText(e));}
     finally {setPending(false);}
   }
   async function save(){
     if (!preview || pending) return;
     setPending(true);
     try {
-      await run("saveSnapshot",{source,selection:a,revision:workspace.revision,name,notes,kind,providerDigest:preview.providerDigest});
-      done();
+      const {id}=await run("saveSnapshot",{source,selection:a,revision:workspace.revision,name,notes,kind,providerDigest:preview.providerDigest});
+      done(kind==="character" || !workspace.activeId?id:workspace.activeId);
     } catch(e){setError(errorText(e));}
     finally {setPending(false);}
   }
@@ -51,11 +51,12 @@ export function ImportBuild({workspace,run,done,copy}:{
   const unresolved=preview && slots.some(([key,,values])=>key!=="loadoutId" && preview[values].length>0 && !preview.active[key]);
   const group=preview?.skillSets.find(s=>s.id===a?.skillSetId)?.groups;
   return <section className="tool-form">
-    <h2>{copy?"New snapshot from "+copy.name:"Import from Path of Building 2"}</h2>
+    <h2>{copy && copy.source===source?"New snapshot from "+copy.name:"Import from Path of Building 2"}</h2>
     <p>Upload XML or paste a share code or public https://pobb.in/ link. Your server checks the code before saving. Only saving creates a snapshot.</p>
     <label>PoB2 file · up to 1 MiB<input type="file" disabled={pending} accept=".xml,.txt" onChange={async e=>{
       const file=e.target.files?.[0]; if (!file) return;
-      if(file.size>1048576){setError("File too large. Export a smaller build or use a share code.");return;}
+      e.target.value="";setPreview(undefined);setOriginal(undefined);
+      if(file.size>1048576){setError("File too large. Previous text kept. Export a smaller build or use a share code.");return;}
       setPending(true);
       try {replace(await file.text());}
       catch {setError("Unable to read this file. Paste its contents instead.");}
@@ -95,10 +96,10 @@ export function ImportBuild({workspace,run,done,copy}:{
       {unresolved && <p role="status">Choose each available set and tree before saving.</p>}
       {original && <button className="action" disabled={pending} onClick={()=>inspect()}>Restore imported selection</button>}
       <div className="tool-grid">
-        <label>Snapshot name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder="Campaign · Act 3"/></label>
-        <label>Build role<select value={kind} onChange={e=>setKind(e.target.value as Snapshot["kind"])}><option value="character">My character</option><option value="reference">Reference build</option></select></label>
+        <label>Snapshot name<input disabled={pending} value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder="Campaign · Act 3"/></label>
+        <label>Build role<select disabled={pending} value={kind} onChange={e=>setKind(e.target.value as Snapshot["kind"])}><option value="character">My character</option><option value="reference">Reference build</option></select></label>
       </div>
-      <label>Notes<textarea value={notes} maxLength={2000} rows={2} onChange={e=>setNotes(e.target.value)}/></label>
+      <label>Notes<textarea disabled={pending} value={notes} maxLength={2000} rows={2} onChange={e=>setNotes(e.target.value)}/></label>
       <div className="tool-row">
         <button className="action primary" disabled={pending||!name.trim()||!workspace.canWrite||unresolved} onClick={save}>Save snapshot</button>
         <span>Immutable · {kind==="character"?"becomes active":"saved separately"}</span>

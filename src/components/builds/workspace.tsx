@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { WorkspaceShell } from "../workspace-shell";
 import { PrivateAccess, download, errorText, request, type Run, type Workspace } from "../private-client";
-import type { PobBuild, PobDiff } from "@/src/domain/pob";
+import type { BuildView } from "@/src/server/projections";
+import type { PobDiff } from "@/src/domain/pob";
 import type { Snapshot } from "@/src/server/storage";
 import { regexSections } from "@/src/content/regex";
 import { farmGuides } from "@/src/content/farms";
@@ -13,7 +14,7 @@ import { GuideSearchResults } from "../guide-search-results";
 import { RegexEntry } from "../regex-entry";
 import { BuildDetails, Exports, ItemDetail, equipped } from "./details";
 import { ImportBuild } from "./import";
-import { Collection, Compare } from "./compare";
+import { blankDraft, Collection, Compare, type Draft } from "./compare";
 
 const PassiveTree=dynamic(()=>import("../passive-tree"),{loading:()=> <p role="status">Loading tree…</p>});
 type Restore = {added:number;conflicts:string[];activeId:string|null;revision?:number};
@@ -64,11 +65,11 @@ const tabs = {overview:"Overview",import:"Import",compare:"Items & plans",tree:"
 type Tab=keyof typeof tabs;
 
 function useBuild(id?:string){
-  const [result,setResult]=useState<{id:string;data?:PobBuild;error?:string}>();
+  const [result,setResult]=useState<{id:string;data?:BuildView;error?:string}>();
   useEffect(()=>{
     if(!id)return;
     const ac=new AbortController();
-    request<PobBuild>("build",{snapshotId:id},ac.signal).then(data=>setResult({id,data})).catch(e=>{
+    request<BuildView>("build",{snapshotId:id},ac.signal).then(data=>setResult({id,data})).catch(e=>{
       if (!ac.signal.aborted) setResult({id,error:errorText(e)});
     });
     return ()=>ac.abort();
@@ -76,11 +77,11 @@ function useBuild(id?:string){
   return result?.id===id?result:undefined;
 }
 
-function SideBySide({left,right}:{left:PobBuild;right:PobBuild}) {
+function SideBySide({left,right}:{left:BuildView;right:BuildView}) {
   const gear=[equipped(left),equipped(right)];
   const slots=[...new Set(gear.flatMap(items=>items.map(i=>i.slot)))].sort();
   return <div className="table-scroll" role="region" aria-label="Snapshot comparison" tabIndex={0}>
-    <table><thead><tr><th>Selected context</th><th>Compared snapshot</th><th>Active snapshot</th></tr></thead>
+    <table><thead><tr><th>Selected context</th><th>Compared snapshot</th><th>Viewing</th></tr></thead>
       <tbody>
         <tr><th>Progression</th>{[left,right].map((b,i)=><td key={i}>{b.className??"Unknown"} · {b.ascendancy??"—"} · Level {b.level??"?"}</td>)}</tr>
         <tr><th>Assumptions</th>{[left,right].map((b,i)=><td key={i}>Weapon {b.active.weaponSet??"?"} · Group {b.active.mainSkillId??"?"} · Config {b.active.configSetId??"?"}</td>)}</tr>
@@ -95,11 +96,31 @@ function SideBySide({left,right}:{left:PobBuild;right:PobBuild}) {
 
 function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}){
   const [tab,setTab]=useState<Tab>(w.snapshots.length?"overview":"import");
+  // Drafts live until the workspace locks or the page is closed. A context
+  // switch discards the calculation, while keeping the source inputs intact.
+  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
+  const [opened,setOpened]=useState(false);
   const [importKey,setImportKey]=useState(0);
   const [copy,setCopy]=useState<Snapshot>();
   const [other,setOther]=useState("");
   const [diffResult,setDiff]=useState<(PobDiff & {beforeId:string;afterId:string})>();
-  const active=w.snapshots.find(s=>s.id===w.activeId);
+  const [selected,setSelected]=useState(w.activeId);
+  const active=w.snapshots.find(s=>s.id===(selected??w.activeId));
+  function snapshotLabel(s:Workspace["snapshots"][number]){
+    const duplicate=w.snapshots.some(row=>row.id!==s.id && row.name===s.name && row.kind===s.kind);
+    return [s.name,s.kind,s.updatedAt.slice(0,10),duplicate?s.id.slice(0,6):""].filter(Boolean).join(" · ");
+  }
+  const [notice,setNotice]=useState("");
+  const [loadingCopy,setLoadingCopy]=useState(false);
+  const [diffError,setDiffError]=useState("");
+  async function duplicate(snapshotId:string){
+    setLoadingCopy(true);setNotice("");
+    try {
+      const original=await request<Snapshot>("snapshotSource",{snapshotId});
+      setCopy(original);setTab("import");
+    } catch(e){setNotice(errorText(e));}
+    finally {setLoadingCopy(false);}
+  }
   const loaded=useBuild(active?.id);
   const comparison=useBuild(other);
   const build=loaded?.data;
@@ -109,12 +130,11 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
     const ac=new AbortController();
     request<PobDiff & {beforeId:string;afterId:string}>("diff",{beforeId:other,afterId:active.id},ac.signal)
       .then(data=>{if(!ac.signal.aborted)setDiff(data);})
-      .catch(()=>{if(!ac.signal.aborted)setDiff(undefined);});
+      .catch(e=>{if(!ac.signal.aborted)setDiffError(errorText(e));});
     return ()=>ac.abort();
   },[active?.id,other]);
-  function activate(snapshotId:string){
-    setOther("");setDiff(undefined);setCopy(undefined);
-    void run("activate",{snapshotId,revision:w.revision}).catch(()=>{});
+  function select(snapshotId:string|null){
+    setSelected(snapshotId);setOther("");setDiff(undefined);setDiffError("");setNotice("");
   }
   const terms=query.toLowerCase().trim().split(/\s+/);
   const matches=(value:string)=>terms.every(word=>value.toLowerCase().includes(word));
@@ -130,40 +150,52 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
     </section>}
     <div className="desk" hidden={!!query.trim()}>
     <div className="tool-row desk-tabs" role="group" aria-label="Workspace views">
-      {(Object.keys(tabs) as Tab[]).map(k=><button key={k} className="action" aria-pressed={tab===k} disabled={!active&&k==="tree"}
-        onClick={()=>setTab(k)}>{tabs[k]}</button>)}
+      {(Object.keys(tabs) as Tab[]).map(k=><button key={k} className="action" aria-pressed={tab===k} disabled={loadingCopy||(!active&&k==="tree")}
+        onClick={()=>{if(k==="compare")setOpened(true);setTab(k);}}>{tabs[k]}</button>)}
     </div>
+    {notice && <p role="alert" className="tool-error">{notice}</p>}
     {(loaded?.error||comparison?.error) && <p role="alert" className="tool-error">{loaded?.error||comparison?.error}</p>}
     <div hidden={tab!=="import"}><ImportBuild key={copy?.id??importKey} workspace={w} run={run} copy={copy}
-      done={()=>{setImportKey(k=>k+1);setTab("overview");setCopy(undefined);setOther("");setDiff(undefined);}}/></div>
+      done={id=>{setImportKey(k=>k+1);setTab("overview");setCopy(undefined);select(id);}}/></div>
     {tab==="backup" && <Backup workspace={w} run={run}/>}
     <div hidden={tab==="import"||tab==="backup"} className="desk-current">
       {active && <div className="tool-grid tool-form history">
-        <label>Active snapshot<select value={active.id} disabled={!w.canWrite} onChange={e=>activate(e.target.value)}>
-          {w.snapshots.map(s=><option value={s.id} key={s.id}>{s.name} · {s.kind} · {s.updatedAt.slice(0,10)}</option>)}
+        <label>Viewing snapshot{active.id===w.activeId?" · Active":""}<select value={active.id} disabled={loadingCopy} onChange={e=>select(e.target.value)}>
+          {w.snapshots.map(s=><option value={s.id} key={s.id}>{snapshotLabel(s)}</option>)}
         </select></label>
-        <label>Compare with<select value={other} onChange={e=>{setOther(e.target.value);setDiff(undefined);}}>
+        <label>Compare with<select value={other} onChange={e=>{setOther(e.target.value);setDiff(undefined);setDiffError("");}}>
           <option value="">Choose another snapshot…</option>
-          {w.snapshots.filter(s=>s.id!==active.id).map(s=><option key={s.id} value={s.id}>{s.name} · {s.kind}</option>)}
+          {w.snapshots.filter(s=>s.id!==active.id).map(s=><option key={s.id} value={s.id}>{snapshotLabel(s)}</option>)}
         </select></label>
       </div>}
+      {active && active.id!==w.activeId && <div className="tool-row view-warning">
+        <span>Viewing {active.name} · Active for MCP is {w.snapshots.find(s=>s.id===w.activeId)?.name??"unselected"}.</span>
+        {w.canWrite && <button className="action" onClick={()=>void run("activate",{snapshotId:active.id,revision:w.revision}).catch(()=>{})}>Make active</button>}
+      </div>}
+      {diffError && <p className="tool-error" role="alert">{diffError}</p>}
+      {other && !diff && !diffError && <p role="status">Comparing snapshots…</p>}
       {active && !build && !loaded?.error && <p role="status">Loading selected snapshot…</p>}
       {!active && tab==="overview" && <p>Import a PoB2 file or code to create your first snapshot.</p>}
-      {!active && tab==="compare" && <Collection workspace={w} run={run}/>}
+
       {active && build && <>
         <section hidden={tab!=="overview"} className="tool-form overview">
           <BuildDetails build={build} snapshot={active}/>
-          <div><button className="action" onClick={()=>{setCopy(active);setTab("import");}}>Duplicate &amp; change sets</button></div>
+          {w.canWrite && <div><button className="action" disabled={loadingCopy} onClick={()=>duplicate(active.id)}>{loadingCopy?"Loading original…":"Duplicate & change sets"}</button></div>}
           {diff && <>
             <h3>Changes from {w.snapshots.find(s=>s.id===other)?.name} to {active.name}</h3>
             {comparison?.data && <SideBySide left={comparison.data} right={build}/>}
             {Object.entries(diff).filter(([,v])=>Array.isArray(v)).map(([k,v])=><div key={k} className="fact-row"><strong>{k}</strong><span>{v.join(", ")||"Unchanged"}</span></div>)}
           </>}
-          <Exports snapshotId={active.id}/>
+          <Exports key={active.id+"|"+w.revision} snapshotId={active.id}/>
         </section>
-        <div hidden={tab!=="compare"} className="comparison"><Compare key={active.id} workspace={w} run={run} build={build} snapshot={active}/></div>
         {tab==="tree" && <PassiveTree build={build} compare={comparison?.data}/>}
       </>}
+      {opened && <div hidden={tab!=="compare"} className="comparison">
+        <Collection workspace={w} run={run}/>
+        {active && build && <Compare key={active.id} workspace={w} run={run} build={build} snapshot={active}
+          draft={drafts[active.id]??blankDraft}
+          patch={fields=>setDrafts(previous=>({...previous,[active.id]:{...previous[active.id]??blankDraft,...fields}}))}/>}
+      </div>}
     </div>
   </div></>;
 }
@@ -180,7 +212,7 @@ export function BuildsWorkspace(){
       <div className="entry-list">{entries.map(({entry})=><RegexEntry key={entry.id} entry={entry}/>)}</div>
     </>}
     <div hidden={!!query.trim()}>
-      <section className="section-header"><div><p className="breadcrumb">Core <span>/</span> <strong>Private</strong></p>
+      <section className="section-header build-header"><div><p className="breadcrumb">Core <span>/</span> <strong>Private</strong></p>
         <h1>Builds &amp; plans</h1><p>Keep the original build, compare gear and prepare your next upgrade.</p></div></section>
     </div>
     <PrivateAccess>{(workspace,run)=><Desk workspace={workspace} run={run} query={query}/>}</PrivateAccess>

@@ -84,6 +84,10 @@ The SDK advertises strict Zod input schemas and validated structured output. A s
 | `save_plan` | Propose or update a plan with snapshot, swaps, reasons, status and revision. Mark owned pieces with owned on the swap. Send the entire draft on update. |
 | `export_context` | Export summary, selected plan, .build projection or PoB2 format with included and omitted fields. |
 
+For **get_context**, start with `summary`. Follow the returned `nextOffset` until it is null. A page may contain fewer than the requested number of rows to fit the response limit. A single oversized group can still require the web inspector. Use `tree` for the original allocation list and `passives` for node IDs, weapon sets, jewel links and overrides. A row marked `unresolvedAssignment` is only a reference outside the allocated list. Do not count it as an allocated node. The `configuration` field distinguishes explicit inputs from placeholders and custom modifiers. Simulation carries the source snapshot and active context even when the engine cannot return metrics.
+
+Read `needsReview` before using a saved plan. A historical impact is returned as null. Refresh and compare its inputs again before requesting an explicit update. Exporting a snapshot summary includes equipped bases and up to ten plan IDs, titles, statuses and review flags. Adding `planId` includes that proposal's rationale, dependencies, costs and shopping list. Keep the summary private until it has been reviewed. Full workspace backup, activation and access to a stored source for duplication are web operations.
+
 To test manually, ask the client to inspect the current snapshot and named candidate, compare a proposed swap and explain unknowns. After reviewing the proposal, authorize one save with the current revision. Refresh the web workspace and compare the plan ID and status. Open another conversation and ask for the active build and pending plans. Verify that an unapproved change is not made. For a client without MCP, export the selective summary from the web workspace and review it before sharing.
 
 ## Reproduction and source review

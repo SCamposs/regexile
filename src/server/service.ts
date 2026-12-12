@@ -7,7 +7,8 @@ import { regexSections } from "@/src/content/regex";
 import { farmGuides } from "@/src/content/farms";
 import { filterEntries, filterFarmGuides } from "@/src/lib/search";
 import { canonical, compose } from "@/src/domain/regex";
-import { compareItems, itemFacts } from "@/src/domain/items";
+import { compareItems, itemFacts, multipleItems } from "@/src/domain/items";
+import { buildView, workspaceView } from "./projections";
 import { sessionDraftSchema } from "@/src/domain/farms/session";
 import { checkFarm, getFarmRecipe } from "@/src/domain/farms";
 import { getQuote } from "@/src/domain/economy";
@@ -19,7 +20,7 @@ import { simulate, engineInfo } from "./worker";
 
 const revision = z.int().nonnegative();
 const web = {
-  workspace: z.strictObject({}),
+  workspace: z.strictObject({farm:sessionDraftSchema.shape.slug.optional()}),
   activate: z.strictObject({snapshotId:z.uuid(), revision}),
   saveSession: sessionDraftSchema.safeExtend({revision, sessionId:z.uuid().optional()}),
   build: z.strictObject({snapshotId:z.uuid()}),
@@ -49,6 +50,21 @@ function snapshotOf(state: State, id: string | null = state.activeId) {
 function page<T>(list: T[], { offset = 0, limit = 20 }: {offset?:number;limit?:number}) {
   return list.slice(offset, offset + limit);
 }
+function contextPage<T>(list:T[],options:{offset?:number;limit?:number}) {
+  const data:T[]=[];
+  let bytes=0;
+  for(const row of page(list,options)){
+    bytes+=Buffer.byteLength(JSON.stringify(row));
+    if(bytes>110*1024 && data.length) break;
+    data.push(row);
+  }
+  const next=(options.offset??0)+data.length;
+  return {data,total:list.length,nextOffset:next<list.length?next:null};
+}
+function visiblePlan(p:State["plans"][number],activeId:string|null) {
+  return {...p,impact:p.impact?.version===2?p.impact:null,
+    needsReview:p.snapshotId!==activeId || p.impact?.version!==2};
+}
 function listing(state: State, options: z.infer<typeof inputs.list>) {
   const slice = <T,>(kind: string, rows: T[]) => options.kind && options.kind !== kind ? [] : page(rows, options);
   return {
@@ -75,7 +91,7 @@ function summarize(snapshot: Snapshot, b = buildOf(snapshot)) {
 function planImpact(result:ReturnType<typeof compareItems>) {
   if (result.changes.some(c=>!c.recognized)) throw new ServiceError("Use complete English equipment text with a recognized PoE2 base before planning or exporting.");
   const { deltas, total, checks, incomplete, withinBudget, limitations }=result;
-  return {version:1 as const,deltas,total,checks,incomplete,withinBudget,limitations};
+  return {version:2 as const,deltas,total,checks,incomplete,withinBudget,limitations};
 }
 
 function reviewBackup(backup: unknown, state: State) {
@@ -92,6 +108,13 @@ function reviewBackup(backup: unknown, state: State) {
   }
   for (const item of incoming.items) checkItem(item.raw);
   for (const proposal of incoming.plans) {
+    // Keep historical assessments as historical data. Never display them as a fresh calculation.
+    if(proposal.impact?.version===1) {
+      const equipped=required(gear.get(proposal.snapshotId));
+      if(!proposal.swaps.every(s=>equipped.some(e=>e.slot===s.slot)))
+        throw new ServiceError("Legacy plan references a missing slot.");
+      continue;
+    }
     const impact=planImpact(safe(()=>compareItems(required(gear.get(proposal.snapshotId)),incoming.items,proposal)));
     if (proposal.impact && !isDeepStrictEqual(impact,proposal.impact)) throw new ServiceError("Plan impact differs from the saved equipment. Verify your backup.");
   }
@@ -158,16 +181,18 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
     return { revision:await write(userId,state,expected), id };
   }
   switch (action) {
-    case "workspace": web.workspace.parse(input); return state;
+    case "workspace": return workspaceView(state,web.workspace.parse(input).farm);
     case "list": return listing(state, inputs.list.parse(input));
-    case "build": return buildOf(snapshotOf(state,web.build.parse(input).snapshotId));
+    case "build": return buildView(buildOf(snapshotOf(state,web.build.parse(input).snapshotId)));
+    case "snapshotSource": return snapshotOf(state,web.build.parse(input).snapshotId);
     case "context": {
       const options = inputs.context.parse(input);
       if (options.field==="candidates" || options.field==="sessions") {
         if(options.snapshotId) throw new ServiceError("Omit snapshotId for workspace-wide candidates and sessions.");
         const base={revision:state.revision,snapshotId:null,active:null,field:options.field};
-        if(options.field==="candidates") return {...base,total:state.items.length,data:page(state.items,options)};
-        return {...base,total:state.sessions.length,data:page(state.sessions,options).map(s=>({
+        if(options.field==="candidates") return {...base,...contextPage(state.items,options)};
+        const rows=contextPage(state.sessions,options);
+        return {...base,...rows,data:rows.data.map(s=>({
           id:s.id,name:s.name,slug:s.slug,version:s.recipe.version,updatedAt:s.updatedAt,
           currentRecipe:isDeepStrictEqual(s.recipe,getFarmRecipe(s.slug)),input:s.input,
           context:s.context,mode:s.mode,maps:s.maps,prepared:s.prepared,completed:s.completed,
@@ -175,16 +200,39 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       }
       const snap = snapshotOf(state,options.snapshotId);
       const b = buildOf(snap), a = b.active;
-      const response = <T,>(data:T[])=>({revision:state.revision,snapshotId:snap.id,active:a,data:page(data,options),total:data.length});
+      const response = <T,>(data:T[])=>({revision:state.revision,snapshotId:snap.id,active:a,...contextPage(data,options)});
       switch(options.field){
         case "equipment": {
-          const result=response(equippedItems(b));
-          return {...result,data:result.data.map(({raw,slot,itemId})=>({slot,itemId,...itemFacts(raw)}))};
+          const gear=equippedItems(b);
+          const offset=options.offset??0;
+          const result=contextPage(page(gear,options).map(({raw,slot,itemId})=>({slot,itemId,...itemFacts(raw)})),{limit:options.limit});
+          const next=offset+result.data.length;
+          return {revision:state.revision,snapshotId:snap.id,active:a,data:result.data,total:gear.length,nextOffset:next<gear.length?next:null};
         }
         case "skills":return response(b.skillSets.find(s=>s.id===a.skillSetId)?.groups ?? []);
         case "tree":return response(b.trees.find(s=>s.id===a.treeId)?.nodes ?? []);
-        case "configuration":return response(b.configSets.find(s=>s.id===a.configSetId)?.inputs ?? []);
-        case "plans":return response(state.plans.filter(p=>p.snapshotId===snap.id));
+        case "passives": {
+          const tree=b.trees.find(t=>t.id===a.treeId);
+          if(!tree) return response([]);
+          const sets=([1,2,3] as const).map(n=>({n,ids:new Set(tree.weapons[n])}));
+          const allocated=new Set(tree.nodes);
+          const ids=new Set([...allocated,...sets.flatMap(s=>[...s.ids])]);
+          return { ...response([
+            ...Array.from(ids,id=>({kind:allocated.has(id)?"node":"unresolvedAssignment",id,weaponSets:sets.filter(s=>s.ids.has(id)).map(s=>s.n)})),
+            ...tree.jewels.map(j=>({kind:"jewel",...j})),
+            ...tree.overrides.map(value=>({kind:"override",value})),
+          ]),treeVersion:tree.version};
+        }
+        case "configuration": {
+          const config=b.configSets.find(s=>s.id===a.configSetId);
+          if(!config) return response([]);
+          return { ...response([
+            ...config.inputs.map(row=>({...row,kind:"input"})),
+            ...config.placeholders.map(row=>({...row,kind:"placeholder"})),
+            ...config.customModifiers.map(row=>({...row,kind:"custom"})),
+          ]),configTitle:config.title };
+        }
+        case "plans":return response(state.plans.filter(p=>p.snapshotId===snap.id).map(p=>visiblePlan(p,state.activeId)));
         default:return response([summarize(snap,b)]);
       }
     }
@@ -192,6 +240,9 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       const {revision,providerDigest,source,...rest} = inputs.saveSnapshot.parse(input);
       const args={...rest,...await resolveShare(source,signal,providerDigest??"")};
       const id = randomUUID(), b = buildOf(args);
+      for(const [list,selected] of [[b.itemSets,b.active.itemSetId],[b.skillSets,b.active.skillSetId],
+        [b.trees,b.active.treeId],[b.configSets,b.active.configSetId]] as const)
+        if(list.length && !selected) throw new ServiceError("Preview the build and select all available sets and tree before saving.");
       state.snapshots.unshift({...args,selection:b.active,id,updatedAt});
       if (args.kind === "character" || !state.activeId) state.activeId = id;
       return save(revision,id);
@@ -203,6 +254,7 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
     }
     case "saveItem": {
       const {revision,...args} = inputs.saveItem.parse(input);
+      if(multipleItems(args.raw)) throw new ServiceError("Paste one item at a time. Separate the item headers and save each candidate.");
       const facts = checkItem(args.raw), id = randomUUID();
       state.items.unshift({...args,name:args.name ?? facts.name.slice(0,100),id,updatedAt});
       return save(revision,id);
@@ -236,7 +288,8 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
         return save(revision,id);
       }
       if (action === "simulate") planImpact(result);
-      if (action === "simulate") return simulate(b,result.changes.map(c=>({slot:c.slot,raw:c.after.raw})),signal);
+      if (action === "simulate") return {snapshotId:args.snapshotId, active:b.active,
+        ...await simulate(b,result.changes.map(c=>({slot:c.slot,raw:c.after.raw})),signal)};
       return {snapshotId:args.snapshotId, active:b.active, ...result, engine:engineInfo()};
     }
     case "backup": {
@@ -265,21 +318,33 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       if (a.format === "pob") return {content:safe(()=>exportPob(b,changes)), included:["PoB2 XML", ...(changes?.map(c=>c.slot) ?? [])], omitted:["Workspace history"]};
       const report = {schemaVersion:1,game:"PoE2",targetPatch:TARGET_PATCH,snapshot:summarize(s,b),
         equipment:equippedItems(b).map(e=>({slot:e.slot,base:itemFacts(e.raw).base})),
-        plans:p ? [p] : state.plans.filter(p=>p.snapshotId===s.id).slice(0,10),
+        plans:p ? [visiblePlan(p,state.activeId)] : state.plans.filter(plan=>plan.snapshotId===s.id).slice(0,10)
+          .map(plan=>({id:plan.id,title:plan.title,status:plan.status,needsReview:visiblePlan(plan,state.activeId).needsReview})),
         shopping:p?.swaps.map(c=>{
           const item=required(state.items.find(i=>i.id===c.itemId));
           return {slot:c.slot,item:item.name,base:itemFacts(item.raw).base,price:item.price??null,owned:c.owned??null};
         }),
         limitations:"Planning only. Verify in PoB2 before applying."};
-      return {content:JSON.stringify(report,null,2),included:["Snapshot context","Plan references"],omitted:["Raw import","Credentials","Farm history"]};
+      return {content:JSON.stringify(report,null,2),included:["Snapshot context","Equipped bases",p?"Selected plan with notes and shopping list":"Up to 10 plan titles and statuses"],omitted:["Raw import","Credentials","Farm history","Snapshot notes",...(!p?["Plan details"]:[])]};
     }
     default: throw new ServiceError("Unknown action.");
   }
 }
 
+// Scan the individual strings too: JSON escaping a newline into "\n" can
+// remove a word boundary at the start of the next credential assignment.
+function inspectStrings(value:unknown,depth=0){
+  if(depth>32) throw new ServiceError("Input nesting exceeds the workspace limit.");
+  if(typeof value==="string") {
+    checkSecrets(value);
+  } else if(value && typeof value==="object"){
+    for(const child of Object.values(value)) inspectStrings(child,depth+1);
+  }
+}
+
 export async function execute(userId:string,action:string,input:unknown,signal?:AbortSignal):Promise<unknown> {
   try {
-    if (writes.has(action)) safe(()=>checkSecrets(JSON.stringify(input) ?? ""));
+    if (writes.has(action)) safe(()=>inspectStrings(input));
     return await dispatch(userId,action,input,signal);
   } catch (err) {
     if (err instanceof z.ZodError) {

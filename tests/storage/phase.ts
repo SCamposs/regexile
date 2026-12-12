@@ -65,6 +65,35 @@ async function restart() {
   assert.equal(data.sessions[0].log?.loot[0].revenue, 5);
   assert.equal(data.sessions[0].prepared[0], data.sessions[0].recipe.preparation[0].id);
   assert.ok(!JSON.stringify(original).includes("REGEXILE_"));
+  const view=await run("workspace",{}) as {snapshots:object[];sessions:object[]};
+  assert.deepEqual(view.sessions,[]);
+  const guide=await run("workspace",{farm:data.sessions[0].slug}) as Workspace;
+  assert.deepEqual(guide.snapshots,[]);
+  assert.deepEqual(guide.plans,[]);
+  assert.deepEqual(guide.sessions,data.sessions);
+  const summary=await run("export",{format:"summary",snapshotId:data.activeId}) as {content:string};
+  assert.deepEqual(Object.keys(JSON.parse(summary.content).plans[0]).sort(),["id","needsReview","status","title"]);
+  assert.equal("source" in view.snapshots[0],false);
+  const selected=await run("build",{snapshotId:data.activeId}) as {itemSets:{id:string}[];trees:{id:string}[]};
+  assert.deepEqual(selected.itemSets.map(s=>s.id),["8"]);
+  assert.deepEqual(selected.trees.map(s=>s.id),["2"]);
+  assert.equal("original" in selected,false);
+  const selection={snapshotId:data.activeId};
+  assert.deepEqual(await run("snapshotSource",selection),data.snapshots[0]);
+  await assert.rejects(execute("bob","snapshotSource",selection), /unavailable/);
+  await assert.rejects(run("saveItem",{raw:raw+"\n"+raw,revision:4}),/one item/);
+  await assert.rejects(run("saveItem",{raw,name:"Example\naccess_token=",revision:4}),/credentials/);
+  const changedImpact=structuredClone(data);
+  changedImpact.plans[0].impact!.deltas[0].delta+=1;
+  await assert.rejects(restore("recovery",changedImpact,0,false),/impact differs/);
+  const oldImpact=structuredClone(data);
+  oldImpact.plans[0].impact!.version=1;
+  oldImpact.plans[0].impact!.limitations="Old calculation";
+  await restore("historical",oldImpact,0,true);
+  assert.deepEqual((await backup("historical")).backup,oldImpact);
+  const historical=await execute("historical","context",{field:"plans"}) as {data:{needsReview:boolean;impact:unknown}[]};
+  assert.equal(historical.data[0].needsReview,true);
+  assert.equal(historical.data[0].impact,null);
 
   // Read a real old row on disk. Its first mutation should preserve every record.
   const legacy = await read("legacy");

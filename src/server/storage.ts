@@ -10,7 +10,7 @@ const snapshot = inputs.saveSnapshot.omit({ revision: true }).extend({
 });
 const item = inputs.saveItem.omit({ revision: true }).extend(meta);
 const impact = z.strictObject({
-  version:z.literal(1), incomplete:z.boolean(), limitations:z.string().max(800),
+  version:z.union([z.literal(1),z.literal(2)]), incomplete:z.boolean(), limitations:z.string().max(800),
   total:z.strictObject({unit:z.string().max(100),amount:z.number()}).nullable(), withinBudget:z.boolean().nullable(),
   deltas:z.array(z.strictObject({stat:z.string().max(100),removed:z.number(),added:z.number(),delta:z.number()})).max(32),
   checks:z.array(constraint.extend({projected:z.number().nullable(),status:z.enum(["met","unmet","unknown"])})).max(32),
@@ -32,8 +32,9 @@ export type State = Workspace & { revision: number };
 export const MAX_BYTES = 3_000_000;
 
 export function migrate(raw: unknown): Workspace {
-  const old = versionOne.safeParse(raw);
-  const state = workspaceSchema.parse(old.success ? { ...old.data, schemaVersion: 2, sessions: [] } : raw);
+  const old = raw && typeof raw==="object" && "schemaVersion" in raw && raw.schemaVersion===1
+    ? versionOne.parse(raw) : null;
+  const state = workspaceSchema.parse(old ? { ...old, schemaVersion: 2, sessions: [] } : raw);
   const ids = new Set<string>();
   for (const { id } of [...state.snapshots, ...state.items, ...state.plans, ...state.sessions]) {
     if (ids.has(id)) throw new ServiceError("Duplicate record ID.");
