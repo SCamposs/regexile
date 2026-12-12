@@ -17,6 +17,7 @@ import { checkSecrets } from "@/src/domain/pob/xml";
 import { inputs, scenario, ServiceError } from "./contracts";
 import { read, write, migrate, type Snapshot, type State } from "./storage";
 import { simulate, engineInfo } from "./worker";
+import { prepareSheet } from "@/src/companion/sheet";
 
 const revision = z.int().nonnegative();
 const web = {
@@ -304,8 +305,11 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       if (preview.conflicts.length) throw new ServiceError("Restore would overwrite existing records. No changes were made.","CONFLICT",409);
       return {...preview,revision:await write(userId,state,a.revision)};
     }
+    case "sheet":
     case "export": {
-      const a = inputs.export.parse(input);
+      const a = action === "sheet"
+        ? { ...inputs.export.omit({format:true}).required({snapshotId:true}).parse(input), format:"sheet" as const }
+        : inputs.export.parse(input);
       if(a.format==="plan" && !a.planId) throw new ServiceError("Provide planId to export a plan.");
       const p = a.planId ? required(state.plans.find(p=>p.id===a.planId)) : undefined;
       const s = snapshotOf(state,a.snapshotId ?? p?.snapshotId);
@@ -314,6 +318,14 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       if(p && a.format==="build") throw new ServiceError("Export .build with snapshotId only. Use PoB2 XML to include plan swaps.");
       if(p) planImpact(safe(()=>compareItems(equippedItems(b),state.items,p)));
       const changes = p?.swaps.map(change=>({ slot:change.slot, raw:required(state.items.find(i=>i.id===change.itemId)).raw }));
+      if (a.format === "sheet") {
+        const sheet = prepareSheet(b, { importedAt:s.updatedAt, candidates:changes });
+        return {
+          content:sheet.markdown,
+          included:["Selected setup", "Equipment modifiers", ...(p ? ["Proposed swaps"] : [])],
+          omitted:["Raw import", "Private notes", "Prices", "Live stats", ...(sheet.truncated ? ["Details beyond the sheet limit"] : [])],
+        };
+      }
       if (a.format === "build") return safe(()=>exportBuild(b,s.name));
       if (a.format === "pob") return {content:safe(()=>exportPob(b,changes)), included:["PoB2 XML", ...(changes?.map(c=>c.slot) ?? [])], omitted:["Workspace history"]};
       const report = {schemaVersion:1,game:"PoE2",targetPatch:TARGET_PATCH,snapshot:summarize(s,b),

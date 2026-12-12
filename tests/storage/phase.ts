@@ -62,6 +62,15 @@ async function restart() {
   assert.equal(data.snapshots[0].selection?.weaponSet, 3);
   assert.equal(data.items[0].raw, raw);
   assert.equal(data.plans[0].swaps[0].itemId, data.items[0].id);
+  const proposal={snapshotId:data.snapshots[0].id,planId:data.plans[0].id};
+  const planned=await run("sheet",proposal) as {content:string};
+  assert.match(planned.content,/Candidatos em avaliação/);
+  assert.match(planned.content,/\+44 to maximum Life/);
+  assert.doesNotMatch(planned.content,/Retain me|Exalted Orb|Replace helmet|<PathOfBuilding2/);
+  const baseline=await run("sheet",{snapshotId:proposal.snapshotId}) as {content:string};
+  assert.doesNotMatch(baseline.content,/Candidatos em avaliação|Synthetic Hood/);
+  await assert.rejects(execute("other","sheet",proposal),/unavailable/);
+  assert.equal((await read("alice")).revision,4);
   assert.equal(data.sessions[0].log?.loot[0].revenue, 5);
   assert.equal(data.sessions[0].prepared[0], data.sessions[0].recipe.preparation[0].id);
   assert.ok(!JSON.stringify(original).includes("REGEXILE_"));

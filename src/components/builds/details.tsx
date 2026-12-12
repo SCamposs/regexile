@@ -80,24 +80,39 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
 export function Exports({snapshotId,planId}:{snapshotId:string;planId?:string}) {
   const [message,setMessage]=useState("");
   const [summary,setSummary]=useState("");
+  const [pending,setPending]=useState(false);
+  const [isSheet,setIsSheet]=useState(false);
   async function get(format:string){
+    if(pending) return;
+    setPending(true);
     setMessage("");setSummary("");
     try {
-      const data=await request<{content:string;included:string[];omitted:string[]}>("export",{snapshotId,planId,format});
+      const sheet=format==="sheet";
+      const data=await request<{content:string;included:string[];omitted:string[]}>(
+        sheet?"sheet":"export",sheet?{snapshotId,planId}:{snapshotId,planId,format});
       setMessage("Included · "+data.included.join(", ")+". Omitted · "+(data.omitted.join(", ")||"none"));
-      if(format==="summary"){setSummary(data.content);return;}
+      if(format==="summary"||sheet){setIsSheet(sheet);setSummary(data.content);return;}
       download("regexile-"+snapshotId.slice(0,8)+(format==="build"?".build":format==="pob"?".xml":"-plan.json"),data.content,format==="pob"?"application/xml":"application/json");
     } catch(e){setMessage(errorText(e));}
+    finally{setPending(false);}
   }
   return <div className="tool-form export-tools">
     <div className="tool-row">
-      {planId ? <button className="action" onClick={()=>get("plan")}>Export plan</button>
-        : <button className="action" onClick={()=>get("build")}>Export .build</button>}
-      <button className="action" onClick={()=>get("pob")}>{planId?"PoB2 with swaps":"PoB2 XML"}</button>
-      <button className="action" onClick={()=>get("summary")}>Chat summary</button>
+      {planId ? <button disabled={pending} className="action" onClick={()=>get("plan")}>Export plan</button>
+        : <button disabled={pending} className="action" onClick={()=>get("build")}>Export .build</button>}
+      <button disabled={pending} className="action" onClick={()=>get("pob")}>{planId?"PoB2 with swaps":"PoB2 XML"}</button>
+      <button disabled={pending} className="action" onClick={()=>get("summary")}>Chat summary</button>
+      <button disabled={pending} className="action" onClick={()=>get("sheet")}>GPT sheet · PT-BR</button>
     </div>
     {!planId && <p>The official .build file contains the supported planner fields only. For a full copy use Backup.</p>}
-    {message && <p role="status">{message}</p>}
-    {summary && <><label>Review before sharing<textarea rows={6} readOnly value={summary} onFocus={e=>e.target.select()}/></label><div><CopyButton value={summary} label="Copy summary"/></div></>}
+    {(pending || message) && <p role="status">{pending?"Preparing export…":message}</p>}
+    {summary && <>
+      <label>Review before sharing<textarea lang={isSheet?"pt-BR":undefined} rows={isSheet?12:6} readOnly value={summary} onFocus={e=>e.target.select()}/></label>
+      <div className="tool-row">
+        <CopyButton value={summary} label={isSheet?"Copy sheet":"Copy summary"} privateText/>
+        {isSheet && <button className="action" onClick={()=>download("regexile.md",summary,"text/markdown;charset=utf-8")}>Download .md</button>}
+        <button className="action" onClick={()=>{setSummary("");setMessage("");}}>Close preview</button>
+      </div>
+    </>}
   </div>;
 }

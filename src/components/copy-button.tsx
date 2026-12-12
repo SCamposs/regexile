@@ -33,10 +33,11 @@ async function writeClipboard(value: string) {
   }
 }
 
-export function CopyButton({ value, label = "Copy", tone = "primary" }: {
+export function CopyButton({ value, label = "Copy", tone = "primary", privateText = false }: {
   value: string;
   label?: string;
   tone?: "primary" | "gold";
+  privateText?: boolean;
 }) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,13 +68,15 @@ export function CopyButton({ value, label = "Copy", tone = "primary" }: {
         data-tone={tone}
         data-state={state}
         onClick={handleCopy}
-        aria-label={`${label}: ${value}`}
+        aria-label={privateText ? label : `${label}: ${value}`}
       >
         <Icon size={14} strokeWidth={2} aria-hidden="true" />
         <span>{text}</span>
       </Button>
       <span className="sr-only" role="status">
-        {state === "idle" ? "" : state === "copied" ? "Regex copied." : "Copy failed. Select and copy the regex manually."}
+        {state === "idle" ? "" : state === "copied"
+          ? privateText ? "Text copied." : "Regex copied."
+          : privateText ? "Copy failed. Select the text and copy it manually." : "Copy failed. Select and copy the regex manually."}
       </span>
     </>
   );
