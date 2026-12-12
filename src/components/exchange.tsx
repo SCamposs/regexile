@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { request } from "@/src/components/private-client";
 import type { ConversionRate } from "@/src/domain/economy/log";
+import { maxRate, sameCurrency } from "@/src/domain/economy/currencies";
 import { manualQuote, quoteAsRate, type Quote } from "@/src/domain/economy/quote";
 import styles from "./exchange.module.css";
 
@@ -10,19 +11,21 @@ type Props = {
   league?: string;
   unit?: string;
   onRate?: (rate: ConversionRate) => void;
+  rates?: ConversionRate[];
 };
 
-export default function Exchange({ league, unit, onRate }: Props = {}) {
+export default function Exchange({ league, unit, onRate, rates = [] }: Props = {}) {
   const options = useId();
   const [manual, setManual] = useState(false);
   const [selectedLeague, setLeague] = useState("");
-  const [from, setFrom] = useState(unit === "Divine Orb" ? "Exalted Orb" : "Divine Orb");
+  const [from, setFrom] = useState(unit && sameCurrency(unit, "Divine Orb") ? "Exalted Orb" : "Divine Orb");
   const [to, setTo] = useState("Exalted Orb");
   const [date, setDate] = useState("");
   const [rate, setRate] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const existing = quote && rates.find(r => sameCurrency(r.from, quote.from));
 
   function clearResult() {
     setQuote(null);
@@ -36,12 +39,13 @@ export default function Exchange({ league, unit, onRate }: Props = {}) {
       league: (league ?? selectedLeague).trim(), from: from.trim(), to: (unit ?? to).trim(),
     };
     if (!pair.league || !pair.from || !pair.to) return setNotice("Enter a league and both currencies.");
+    if (sameCurrency(pair.from, pair.to)) return setNotice("Choose two different currencies.");
     const timestamp = date ? Date.parse(date + "Z") : undefined;
     if (timestamp !== undefined && (!Number.isFinite(timestamp) || timestamp <= 0 ||
       (!manual && timestamp % 3_600_000 !== 0))) {
       return setNotice(manual ? "Choose a valid observation time." : "Set the UTC minutes to 00.");
     }
-    if (manual && (!Number.isFinite(Number(rate)) || Number(rate) <= 0 || Number(rate) > 1e12)) {
+    if (manual && (!Number.isFinite(Number(rate)) || Number(rate) <= 0 || Number(rate) > maxRate)) {
       return setNotice("Enter a positive rate up to 1 trillion.");
     }
     setPending(true);
@@ -55,6 +59,18 @@ export default function Exchange({ league, unit, onRate }: Props = {}) {
       setNotice(error instanceof Error ? error.message : "Could not read this rate. Try manual entry.");
     } finally {
       setPending(false);
+    }
+  }
+
+  function applyRate(value: Quote) {
+    if (!onRate) return;
+    try {
+      const rate = quoteAsRate(value, league?.trim());
+      onRate(existing ? { ...rate, from: existing.from } : rate);
+      setQuote(null);
+      setNotice("Rate added. Save the session to keep it.");
+    } catch {
+      setNotice("Could not apply this rate. Check the currency pair, league and observation.");
     }
   }
 
@@ -112,14 +128,16 @@ export default function Exchange({ league, unit, onRate }: Props = {}) {
           </p>
         )}
         {notice && <p>{notice}</p>}
+        {quote?.rate != null && existing && (
+          <p>Replacing 1 {existing.from} = {existing.rate} {existing.to} recalculates every matching amount in this log.</p>
+        )}
       </div>
       {quote?.rate != null && (
         <div className={styles.actions}>
           <button type="button" onClick={() => copy(quote.rate!)}>Copy rate</button>
-          {onRate && <button type="button" onClick={() => {
-            onRate(quoteAsRate(quote, league?.trim()));
-            setNotice("Rate added. Save the session to keep it.");
-          }}>Use in log</button>}
+          {onRate && <button type="button" onClick={() => applyRate(quote)}>
+            {existing ? "Replace rate and recalculate" : "Use in log"}
+          </button>}
           {quote.source !== "Manual" && <a href={quote.source} rel="noreferrer" target="_blank">GGG digest ↗</a>}
         </div>
       )}

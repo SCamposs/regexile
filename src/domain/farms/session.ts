@@ -49,6 +49,23 @@ export function createSession(recipe: FarmRecipe): SessionDraft {
   };
 }
 
+export function repeatSetup({ recipe, name, context, input }: SessionDraft): SessionDraft {
+  return {
+    ...createSession(recipe), name: name.length <= 91 ? name + " · repeat" : name,
+    context, input: structuredClone(input),
+  };
+}
+
+export function comparableLogs(draft: SessionDraft, sessions: Session[], id: string) {
+  const options = (session: SessionDraft) => [...(session.input.extraRequirements ?? [])].sort().join(",");
+  const selected = options(draft);
+  const recipe = JSON.stringify(draft.recipe);
+  return sessions.flatMap(s => s.id !== id && s.log && draft.log &&
+    s.slug === draft.slug && s.recipe.version === draft.recipe.version &&
+    s.log.league === draft.log.league.trim() && s.log.unit === draft.log.unit.trim() &&
+    options(s) === selected && JSON.stringify(s.recipe) === recipe ? [s.log] : []);
+}
+
 // An edit to a step's meaning invalidates its tick. Keep existing item pastes,
 // completed map count and accounting intact, including on a recipe upgrade.
 export function updateRecipe(draft: SessionDraft, next: FarmRecipe): SessionDraft {
@@ -66,8 +83,11 @@ export function updateRecipe(draft: SessionDraft, next: FarmRecipe): SessionDraf
     completed: keep(draft.completed, "execution"),
     input: draft.input.extraRequirements ? {
       ...draft.input,
-      extraRequirements: draft.input.extraRequirements.filter(id =>
-        next.requirements.some(r => r.id === id && !r.required)),
+      extraRequirements: draft.input.extraRequirements.filter(id => {
+        const old = draft.recipe.requirements.find(r => r.id === id);
+        return old && next.requirements.some(r => r.id === id && !r.required && r.scope === old.scope &&
+          r.label === old.label && r.detail === old.detail && r.entryIds.join() === old.entryIds.join());
+      }),
     } : draft.input,
   };
 }

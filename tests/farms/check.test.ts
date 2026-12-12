@@ -4,7 +4,8 @@ import { getRegexEntry } from "@/src/content/regex";
 import {
   checkFarm, compareRecipes, farmInputSchema, farmRecipes, getFarmRecipe, type FarmInput,
 } from "@/src/domain/farms";
-import { createSession, sessionDraftSchema, updateRecipe } from "@/src/domain/farms/session";
+import { comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe } from "@/src/domain/farms/session";
+import affixes from "@/src/domain/farms/tablet-affixes.json";
 
 // Synthetic combinations of the reviewed RePoE 1.0.0.2.4 English affixes.
 // They exercise the parser and do not establish in-client copy formatting.
@@ -85,6 +86,55 @@ test("Cleansed route accepts a regular setup, Wildwood is an explicit choice", (
   assert.equal(checkFarm("fractured-orb", { ...base, waystone: waystone + "\nWaystone (Tier 16)" }).status, "unmet");
 });
 
+test("non-target lines still consume slots, exclude other rolls and require a compatible base", () => {
+  const check = (first: string) => checkFarm("catalyst", { slots: 3, waystone, tablets: [first, breach, breach] });
+  const full = "Item Class: Tablets\nRarity: Rare\n" + breach + "\n7 uses remaining\n5% increased Pack Size in Map\nMap contains an additional Essence";
+  const report = check(full);
+  assert.equal(report.status, "met");
+  assert.deepEqual(report.tablets[0], { item: "Tablet 1", base: "breach", prefixes: 2, suffixes: 2, usesRemaining: 7 });
+  assert.match(check(full + "\nWombgifts have 10% chance to drop one Level higher in Map").conflicts.join(), /Too many suffixes/);
+  assert.match(check(full + "\nMap has 25% increased number of Rare Monsters").conflicts.join(), /Too many prefixes/);
+  assert.match(check(full + "\nMap has 70% increased chance to contain Essences").conflicts.join(), /same modifier family/);
+  assert.match(check(full + "\nMap contains an additional Abyss").conflicts.join(), /different Tablet/);
+  assert.match(check(full.replace("Rare", "Magic")).conflicts.join(), /Too many suffixes/);
+  assert.equal(check(full.replace("5%", "8%")).status, "unknown");
+  assert.equal(check(full + "\n30% unidentified modifier").status, "unknown");
+  assert.equal(check(full.replace("7 uses", "0 uses")).status, "unmet");
+});
+
+test("the entire pinned regular pool recognizes literal text and each endpoint", () => {
+  assert.equal(affixes.length, 86);
+  for (const row of affixes) {
+    for (const value of new Set([row.min, row.max])) {
+      const first = (row.base ?? "breach") + " Tablet\n" + row.line.replace("#", String(value));
+      const report = checkFarm("fractured-orb", { slots: 3, waystone, tablets: [first] });
+      const t = report.tablets[0];
+      assert.equal(t.prefixes + t.suffixes, 1, row.id);
+      assert.equal(t.prefixes, Number(row.type === "prefix"), row.id);
+      assert.deepEqual(report.conflicts, [], row.id);
+    }
+  }
+});
+
+test("unrelated item classes, mixed pastes, old fourth slots and incomplete titles", () => {
+  const full = { slots: 3, waystone, tablets: [breach, breach, breach] };
+  for (const bad of [
+    "Item Class: Boots\n" + waystone, waystone + "\nWaystone Tier: 13",
+    "Breach Tablet\nWaystone Tier: 15", "Waystone Tier: 15\nWaystone Tier: 15",
+  ]) {
+    const report = checkFarm("catalyst", { ...full, waystone: bad });
+    assert.equal(report.status, "unmet");
+    assert.ok(report.conflicts.length > 0);
+  }
+  assert.equal(checkFarm("catalyst", { ...full, waystone: "Item Class: Waystones\n" + waystone + "\nWaystone Tier: 15" }).status, "met");
+  for (const bad of ["Item Class: Helmets\n" + breach, breach + "\nWaystone Tier: 15"]) {
+    assert.equal(checkFarm("catalyst", { ...full, tablets: [bad, breach, breach] }).status, "unmet");
+  }
+  assert.equal(checkFarm("catalyst", { ...full, tablets: ["", ...full.tablets] }).status, "unmet");
+  const title = "Rarity: Rare\nTest Vessel\nBreach Tablet\n--------\nItem Level: 80\n10 uses remaining";
+  assert.equal(checkFarm("catalyst", { ...full, tablets: [title, breach, breach] }).status, "unknown");
+});
+
 test("input remains bounded and malformed combinations fail without interpreting data as regex", () => {
   assert.equal(farmInputSchema.safeParse({ ...abyss, waystone: "🟡".repeat(2049) }).success, false);
   assert.equal(farmInputSchema.safeParse({ ...abyss, tablets: Array(5).fill("") }).success, false);
@@ -126,4 +176,49 @@ test("recipe changes are explicit, preserving accounting, input and unchanged ti
   assert.equal(sessionDraftSchema.safeParse({ ...draft, slug: "catalyst" }).success, false);
   assert.equal(sessionDraftSchema.safeParse({ ...draft, prepared: ["missing"] }).success, false);
   assert.throws(() => updateRecipe(draft, getFarmRecipe("catalyst")!));
+});
+
+test("repeat setup resets progress and money, revisions retain only unchanged options, comparisons isolate incompatible records", () => {
+  const recipe = structuredClone(getFarmRecipe("ritual")!);
+  const draft = createSession(recipe);
+  draft.input = { ...ritual, extraRequirements: ["density", "economy"] };
+  draft.mode = "run";
+  draft.maps = 2;
+  draft.context = "Synthetic route";
+  draft.completed = [recipe.execution[0].id];
+  draft.prepared = [recipe.preparation[0].id];
+  draft.log = { maps: 2, league: "Test", unit: "Exalted Orb", costs: [], loot: [] };
+  const copy = repeatSetup(draft);
+  assert.ok(sessionDraftSchema.safeParse(copy).success);
+  assert.equal(copy.context, draft.context);
+  assert.deepEqual(copy.input, draft.input);
+  assert.notEqual(copy.input.tablets, draft.input.tablets);
+  assert.equal(copy.maps, 0);
+  assert.equal(copy.mode, "prepare");
+  assert.deepEqual([...copy.prepared, ...copy.completed], []);
+  assert.equal(copy.log, undefined);
+  const revised = structuredClone(recipe);
+  revised.version = "new-version";
+  revised.requirements.find(row => row.id === "density")!.detail += " Changed.";
+  assert.match(compareRecipes(recipe, revised).changed.join(), /new-version/);
+  assert.deepEqual(updateRecipe(draft, revised).input.extraRequirements, ["economy"]);
+  const log = draft.log;
+  const run = { ...draft, id: "other", updatedAt: "2026-12-12T00:00:00Z" };
+  const others = comparableLogs(draft, [
+    { ...run, id: "self" }, { ...run, recipe: revised }, { ...run, recipe: { ...revised, version: recipe.version } },
+    { ...run, log: { ...log, unit: "Chaos Orb" } }, { ...run, log: { ...log, league: "Other" } },
+    { ...run, input: { ...ritual, extraRequirements: ["density"] } },
+    { ...run, input: { ...ritual, extraRequirements: ["economy", "density"] } },
+  ], "self");
+  assert.deepEqual(others, [log]);
+});
+test("duplicate Waystones return a conflict without crashing the guide or crediting properties", () => {
+  for (const [slug,input] of [["ritual",ritual],["abyss-rares",abyss]] as const) {
+    for (const header of ["Waystone (Tier 15)", "Rarity: Rare", "Item Class: Waystones\nItem Class: Waystones"]) {
+      const result=checkFarm(slug,{...input,waystone:waystone+"\n"+header+"\nPack Size: +30%"});
+      assert.equal(result.status,"unmet");
+      assert.match(result.conflicts.join(" "),/one Waystone/);
+      assert.equal(result.checks.some(check=>check.items.includes("Waystone")),false);
+    }
+  }
 });

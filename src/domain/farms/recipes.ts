@@ -69,8 +69,8 @@ const definitions: Record<string, { firstRunStep: string; requirements: FarmRequ
     requirements: [
       tier,
       tablet("breach", "Three Breach Tablets", "Use owned or inexpensive Tablets for this transit setup.", []),
-      tablet("hiveblood", "Hiveblood quantity on each Tablet", "Any current positive quantity roll qualifies.", ["breach-hiveblood"]),
-      tablet("wombgifts", "Wombgift quantity on each Tablet", "Higher-level Wombgifts alone do not satisfy the quantity target.", ["breach-wombgifts", "breach-hiveblood-wombgifts"]),
+      tablet("hiveblood", "Hiveblood quantity on each Tablet", "Any roll from 30% to 60% qualifies.", ["breach-hiveblood"]),
+      tablet("wombgifts", "Wombgift quantity on each Tablet", "Look for 30–60% increased quantity. A higher-level chance alone is insufficient.", ["breach-wombgifts", "breach-hiveblood-wombgifts"]),
     ],
   },
   "abyss-rares": {
@@ -104,7 +104,7 @@ export const farmRecipes: FarmRecipe[] = farmGuides.map((guide) => {
   if (split <= 0) throw new Error(`Missing execution step for ${guide.slug}`);
   return farmRecipeSchema.parse({
     slug: guide.slug,
-    version: "poe2-1.0.0-en-2026-12-12.1",
+    version: "poe2-1.0.0-en-2026-12-12.2",
     title: guide.title,
     sources: guide.sources,
     requirements,
@@ -117,6 +117,7 @@ export const getFarmRecipe = (slug: string) => farmRecipes.find((recipe) => reci
 function records(recipe: FarmRecipe) {
   const rows = new Map<string, { label: string; detail?: string }>();
   rows.set("title", { label: recipe.title });
+  rows.set("version", { label: "Recipe revision", detail: recipe.version });
   for (const r of recipe.requirements) {
     rows.set("requirement:" + r.id, {
       label: r.label,

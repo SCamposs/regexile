@@ -1,19 +1,7 @@
 import { z } from "zod";
-import { rateSchema, type ConversionRate } from "./log";
-
-const aliases = new Map<string, string>();
-for (const [id, names] of [
-  ["CurrencyModValues", ["Divine Orb", "divine", "div"]],
-  ["CurrencyAddModToRare", ["Exalted Orb", "exalted", "exalt", "ex"]],
-  ["CurrencyRerollRare", ["Chaos Orb", "chaos", "c"]],
-] as const) {
-  for (const name of names) aliases.set(name.toLowerCase(), "Metadata/Items/Currency/" + id);
-}
-
-export function currencyId(name: string) {
-  return aliases.get(name.toLowerCase()) ??
-    (/^Metadata\/Items\/[a-zA-Z0-9_/-]+$/.test(name) ? name : null);
-}
+import { manualRateFields, rateSchema, type ConversionRate } from "./log";
+import { currencyId, sameCurrency } from "./currencies";
+export { currencyId } from "./currencies";
 
 export type Quote = {
   status: "available" | "unavailable";
@@ -37,13 +25,13 @@ export const querySchema = z.strictObject({
   league: named, from: named, to: named, hour: z.int().positive().optional(),
 });
 export type QuoteQuery = z.infer<typeof querySchema>;
-const manual = rateSchema.omit({ source: true }).extend({ league: named });
+const manual = manualRateFields.extend({ league: named });
 
 export function manualQuote(input: z.infer<typeof manual>, now = Date.now()): Quote {
   const data = manual.parse(input);
   const elapsed = now - Date.parse(data.asOf);
   if (elapsed < 0) throw new Error("The manual observation cannot be in the future.");
-  if ((currencyId(data.from) ?? data.from) === (currencyId(data.to) ?? data.to)) {
+  if (sameCurrency(data.from, data.to)) {
     throw new Error("Select two different currencies.");
   }
   return {
@@ -57,6 +45,11 @@ export function quoteAsRate(quote: Quote, league = quote.league): ConversionRate
   if (quote.status !== "available" || !quote.rate || quote.league !== league) {
     throw new Error("Use an available reference from this session's league.");
   }
-  const { from, to, rate, asOf, source } = quote;
-  return rateSchema.parse({ from, to, rate, asOf, source });
+  const { from, to, rate, asOf, source, method, volumeFrom, volumeTo } = quote;
+  const observation = {
+    league, method, volumeFrom, volumeTo,
+    fromId: quote.fromId ?? currencyId(from) ?? undefined,
+    toId: quote.toId ?? currencyId(to) ?? undefined,
+  };
+  return rateSchema.parse({ from, to, rate, asOf, source, observation });
 }

@@ -9,6 +9,7 @@ Os quatro guias e seus filtros continuam públicos em `/farms/ritual`, `/farms/c
 3. Marque a preparação, salve e abra **Run map**. O checklist é reversível. **Finish map** incrementa a contagem e limpa os passos daquele mapa. **Subtract one map** corrige uma contagem. A preparação fica separada.
 4. Em **Add private log**, preencha a liga, a unidade e os minutos ativos. Registre vendas pelos valores realizados e estoque pelo preço unitário estimado. Deixe a estimativa em branco quando desconhecida. Acrescente taxas pelo painel **Currency conversion** e confira a direção antes de usá-las. [Critérios econômicos](./economy.md).
 5. Use **Save session** depois das alterações. O guia reabre a última sessão salva desse farm. Selecione outra em **Saved sessions**. O botão **Refresh** atualiza o espaço privado. Se outra janela tiver editado a mesma sessão, abra a cópia mais recente ou guarde o rascunho como outra sessão.
+6. Em uma sessão salva na revisão atual, **Repeat setup** abre um rascunho com o contexto, os textos e os requisitos escolhidos. Reconfira os itens e os usos. O rascunho começa sem mapas concluídos, marcações ou registro econômico. A sessão anterior fica intacta.
 
 ```text
 Waystone (Tier 15)
@@ -24,7 +25,7 @@ O exemplo testa o reconhecimento do tier e das linhas. O campo de slots é uma d
 
 ## Recorte de evidências
 
-Revisão em 12/12/2026, 03h19 de São Paulo. O [fórum oficial](https://pathofexile2.com/community/patch-notes) apresentava [1.0.0](https://pathofexile2.com/community/post/683), [Hotfix](https://pathofexile2.com/community/post/1956), [Hotfix 2](https://pathofexile2.com/community/post/2301) e [Hotfix 3](https://pathofexile2.com/community/post/2591). Os hotfixes revisados não mudam as linhas usadas aqui. A versão 1.0.0 refez a árvore principal do Atlas, alterou escolhas de Jado e Doryani e retirou a obtenção de quatro Omens da série Chaotic. A revisão usa texto inglês de PoE2. Não houve validação dentro do cliente nem teste de rentabilidade.
+Revisão em 12/12/2026. O [fórum oficial](https://pathofexile2.com/community/patch-notes) apresentava [1.0.0](https://pathofexile2.com/community/post/683), [Hotfix](https://pathofexile2.com/community/post/1956), [Hotfix 2](https://pathofexile2.com/community/post/2301), [Hotfix 3](https://pathofexile2.com/community/post/2591), [Hotfix 4](https://pathofexile2.com/community/post/2895) e [Hotfix 5](https://pathofexile2.com/community/post/2941). Os hotfixes revisados não mudam as linhas usadas aqui. A versão 1.0.0 refez a árvore principal do Atlas, alterou escolhas de Jado e Doryani e retirou a obtenção de quatro Omens da série Chaotic. A revisão usa texto inglês de PoE2. Não houve validação dentro do cliente nem teste de rentabilidade.
 
 A fonte de dados é o [export RePoE 1.0.0.2.4](https://github.com/repoe-fork/poe2/tree/9f756c1867074254dee86eeb2b1c000653d588ba/data). A versão compactada em repoe-fork.github.io omite campos nulos. Após excluir esses campos, a comparação estrutural dos três arquivos compactados consultados com o export fixo passou. As referências do guia usam a revisão fixa. Os hashes SHA-256 abaixo se aplicam aos arquivos completos, antes da compactação.
 
@@ -43,6 +44,8 @@ Em `mods.json`, `TowerMapAdditionalModifier` é um sufixo de Tablet com mínimo 
 
 A checagem usa linhas completas e ranges dos sufixos conhecidos antes de testar o filtro curto do catálogo. Para as linhas em que PoE2DB mostra `Area` e RePoE mostra `Map`, a versão inglesa específica de Tablet em RePoE orienta o reconhecedor. A divergência precisa de texto real do cliente. O verificador faz uma triagem de cobertura das linhas, sem simular geração, probabilidade, arredondamento ou empilhamento. Os limites são de 8 KiB por texto, uma Waystone e até quatro textos de Tablet para diagnosticar a preparação histórica. A ausência de dados suficientes pode produzir `unknown`. Um conflito conhecido prevalece sobre incerteza. Por exemplo, uma única peça não pode ocupar duas funções exclusivas, e a rota não aceita três sufixos conhecidos em um Tablet.
 
+Na revisão 2, o painel de afixos mostra a contagem reconhecida por Tablet e os usos declarados. O verificador consulta 86 prefixos e sufixos regulares com peso positivo em oito bases lançadas. Aplica os grupos de exclusão, a compatibilidade por base e o limite da receita de dois prefixos e dois sufixos no raro ou um de cada no mágico. Um terceiro sufixo de Breach invalida o exemplo de Catalyst acima, mesmo que o guia dispense essa linha. Um título de raro sem descrição, uma linha percentual desconhecida ou uma faixa inválida deixam a cobertura incerta. A classe de outro item, tiers contraditórios e o uso explícito do quarto campo geram conflitos. A ausência da linha de usos mantém a contagem desconhecida. O aplicativo não desconta usos dos textos originais ao concluir mapas.
+
 ### Revisão dos guias
 
 | Guia | Fatos e adaptação | Limite da evidência |
@@ -57,5 +60,9 @@ O [export oficial de passivas](https://github.com/grindinggear/poe2-skilltree-ex
 ## Manutenção e testes
 
 A versão explícita em `src/domain/farms/recipes.ts` deve mudar a cada revisão de receita, texto que mude uma decisão, efeitos reconhecidos ou fontes. Cada sessão guarda passos, critérios, links, data e versão da receita usada. Uma edição posterior mostra a diferença antes de recalcular. Adotar a revisão mantém os textos, o histórico econômico, o número de mapas e as marcações de passos idênticos. Passos alterados voltam a pedir confirmação. Salvar aplica a troca com a revisão do espaço privado.
+
+Na revisão `poe2-1.0.0-en-2026-12-12.2`, a comparação mostra a versão e descarta a seleção de opcionais cujo significado mudou ao adotar a revisão. A comparação econômica exige a mesma receita completa e os mesmos opcionais.
+
+Com os arquivos compactos `mods.min.json` e `base_items.min.json` em `.local/farms/`, execute `node --import tsx src/domain/farms/extract.ts` para conferir os hashes e a projeção de afixos. Acrescente `--write` apenas para regenerar o JSON após revisar a fonte. Os testes usam o JSON versionado e dispensam downloads.
 
 Execute `npm run check:content` e `node --import tsx --test tests/farms/check.test.ts`. Após o build, `npm run test:e2e -- farm.spec.ts` cobre gravação, retomada, conta de custos, taxa manual e reflow no navegador isolado. Os dados de teste são sintéticos.

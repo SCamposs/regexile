@@ -159,7 +159,7 @@ export const farmReview = {
   game: "PoE2",
   language: "en",
   patch: "1.0.0",
-  hotfix: 3,
+  hotfix: 5,
   dataset: "RePoE 1.0.0.2.4",
   date: "2026-12-12",
   inGame: "pending",
@@ -172,7 +172,7 @@ const atlas = evidence("RePoE 1.0.0.2.4 · Atlas nodes and connections", exportR
 const masters = evidence("PoE2DB · master choices by tier", "https://poe2db.tw/us/Masters_of_the_Atlas");
 const commonSources = [
   evidence("GGG · 1.0.0 Atlas rework and item changes", "https://pathofexile2.com/community/post/683"),
-  evidence("GGG · hotfixes through 1.0.0 Hotfix 3", "https://pathofexile2.com/community/patch-notes"),
+  evidence("GGG · hotfixes through 1.0.0 Hotfix 5", "https://pathofexile2.com/community/patch-notes"),
   evidence("RePoE 1.0.0.2.4 · English Tablet rolls", exportRoot + "/mods.json"),
   evidence("RePoE 1.0.0.2.4 · base items and Waystone tiers", exportRoot + "/base_items.json"),
   atlas,
@@ -215,7 +215,7 @@ const deviceCheck: FarmChecklistItem = {
   detail: "Check an identified Waystone with six explicit mods in the Map Device. Skip grey slots and maps that block extra content. The old City unlock is absent from the 1.0 Atlas data.",
 };
 
-const reviewNote = "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 3. The route and its returns still need in-game testing.";
+const reviewNote = "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 5. The route and its returns still need in-game testing.";
 
 export const farmGuides: FarmGuide[] = [
   {
@@ -424,8 +424,8 @@ export const farmGuides: FarmGuide[] = [
         status: "3 Tablets · both modifiers on every Tablet",
         asset: gameAssets.breachTablet,
         requirements: [
-          { id: "hiveblood", count: "3×", label: "Hiveblood quantity", range: "30–60% increased quantity", recommendation: "Any positive roll", purpose: "Each Tablet must include increased Quantity of Hiveblood found in Map." },
-          { id: "wombgifts", count: "3×", label: "Wombgift quantity", range: "30–60% increased quantity", recommendation: "Any positive roll", purpose: "Each Tablet must include increased Quantity of Wombgifts found in Map." },
+          { id: "hiveblood", count: "3×", label: "Hiveblood quantity", range: "30–60% increased quantity", recommendation: "Any roll in range", purpose: "Each Tablet must include increased Quantity of Hiveblood found in Map." },
+          { id: "wombgifts", count: "3×", label: "Wombgift quantity", range: "30–60% increased quantity", recommendation: "Any roll in range", purpose: "Each Tablet must include increased Quantity of Wombgifts found in Map." },
         ],
         note: "A chance for higher-level Wombgifts is a separate modifier. Check quantity before paying. There is no premium threshold or prediction of stacked output.",
       },

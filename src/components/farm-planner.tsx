@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, CircleHelp, CircleX } from "lucide-react";
 import { CopyButton } from "@/src/components/copy-button";
 import Exchange from "@/src/components/exchange";
@@ -10,9 +10,9 @@ import { getRegexEntry } from "@/src/content/regex";
 import { canonical } from "@/src/domain/regex";
 import { checkFarm, compareRecipes, farmInputSchema, getFarmRecipe, type FarmRecipe, type FarmInput } from "@/src/domain/farms";
 import {
-  createSession, sessionDraftSchema, updateRecipe, type Session, type SessionDraft,
+  comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe, type Session, type SessionDraft,
 } from "@/src/domain/farms/session";
-import { logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
+import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
 import styles from "./farm-planner.module.css";
 
 type Item = { id: string; raw: string; name?: string };
@@ -84,6 +84,17 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
       </div>
       {[...new Set(report.conflicts)].map(c => <p key={c} className={styles.warn}>{c}</p>)}
       {[...new Set(report.warnings)].map(w => <p key={w}>{w}</p>)}
+      {report.tablets.length > 0 && (
+        <details>
+          <summary>Recognized regular affixes and remaining uses</summary>
+          {report.tablets.map(t => (
+            <p key={t.item}>
+              {t.item} · {t.base} · Prefixes {t.prefixes} · Suffixes {t.suffixes} · Uses {t.usesRemaining ?? "unknown"}
+            </p>
+          ))}
+          <p>Counts cover known regular rolls in the pasted text. Recheck uses in the game after each map.</p>
+        </details>
+      )}
       <ul>
         {report.checks.map((check, index) => {
           const requirement = recipe.requirements[index];
@@ -101,7 +112,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
                 )}
                 <span className={styles.assigned}>{check.items.join(" · ") || (check.required ? "Check input" : "Optional")}</span>
               </div>
-              {check.required && check.status === "unmet" && <p>{check.detail}</p>}
+              {check.required && check.status !== "met" && input.waystone.trim() && <p>{check.detail}</p>}
               <details>
                 <summary>{requirement.entryIds.length > 0 ? "Details and filters" : "Details"}</summary>
                 <p>{check.detail}</p>
@@ -192,7 +203,9 @@ function Execution({ draft, current, edit }: { draft: SessionDraft; current: boo
 }
 
 const numbers = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
-const format = (value: number | null) => value === null ? "—" : numbers.format(value);
+const small = new Intl.NumberFormat("en-US", { notation: "scientific", maximumSignificantDigits: 4 });
+const format = (value: number | null) => value === null ? "—" :
+  (value && Math.abs(value) < 0.001 ? small : numbers).format(value);
 const mapCount = (maps: number) => maps + (maps === 1 ? " map" : " maps");
 function Summary({ logs }: { logs: FarmLog[] }) {
   const s = summarizeLogs(logs);
@@ -211,7 +224,7 @@ function Summary({ logs }: { logs: FarmLog[] }) {
         ))}
       </dl>
       {s.unpricedUnits > 0 && <p className={styles.warn}>Unpriced units excluded from gross · {s.unpricedUnits}</p>}
-      <p>Net uses sales less paid costs. Stock estimates and opportunity costs remain separate. Hourly values need active minutes for every session.</p>
+      <p>Net uses sales less paid costs. Stock estimates and reported opportunity costs remain separate. A dash means unknown. Hourly values divide net by total active minutes and multiply by 60. Every session needs a duration.</p>
       {s.samples > 1 && (
         <p>
           Mean net per map without jackpots · {format(s.meanPerMap)}. Sample variance · {format(s.variancePerMap)} {s.unit}².
@@ -244,10 +257,16 @@ function PrivateLog({ log, others, setLog }: {
 }) {
   const checked = logSchema.safeParse(log);
   const rates = log.rates ?? [];
-  const locked = rates.length > 0;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!rates.length) return;
+    const refresh = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(refresh);
+  }, [rates.length]);
+  const locked = rates.length > 0 || log.costs.length > 0 || log.loot.length > 0;
+  const ready = Boolean(log.league.trim() && log.unit.trim());
   const currencies = useId();
   const patch = (fields: Partial<FarmLog>) => setLog({ ...log, ...fields });
-  const similar = others.filter(l => l.league === log.league.trim() && l.unit === log.unit.trim());
   function currency(value: string | undefined, change: (value?: string) => void) {
     return (
       <label>Currency
@@ -274,17 +293,32 @@ function PrivateLog({ log, others, setLog }: {
       <datalist id={currencies}>
         {[log.unit, ...rates.map(r => r.from)].map(name => <option key={name} value={name} />)}
       </datalist>
-      {locked && <p>Remove the recorded rates first to change league or accounting unit.</p>}
+      {!ready && <p>Enter the league and accounting unit before adding costs or loot.</p>}
+      {locked && <p>Recorded amounts and rates lock the league and accounting unit. Start a new log to change either.</p>}
       {rates.map(rate => (
         <div className={styles.actions} key={rate.from}>
-          <span>1 {rate.from} = {rate.rate} {rate.to} · {rate.asOf} · {rate.source}</span>
+          <div>
+            <span>1 {rate.from} = {rate.rate} {rate.to} · {rate.asOf} · {rate.source}</span>
+            {isStaleRate(rate, now) && <p className={styles.warn}>Older observation. This log keeps the saved rate.</p>}
+            {rate.observation ? (
+              <details>
+                <summary>Recorded rate details</summary>
+                <p>{rate.observation.league} · {rate.observation.method}</p>
+                {rate.observation.volumeFrom !== null && (
+                  <p>Traded {rate.observation.volumeFrom} {rate.from} for {rate.observation.volumeTo} {rate.to}</p>
+                )}
+                {rate.observation.fromId && <p>From · {rate.observation.fromId}</p>}
+                {rate.observation.toId && <p>To · {rate.observation.toId}</p>}
+              </details>
+            ) : <p>Older record. No observation details were saved.</p>}
+          </div>
           <button type="button" className={styles.action} onClick={() => patch({ rates: rates.filter(r => r.from !== rate.from) })}>
             Remove {rate.from} rate
           </button>
         </div>
       ))}
       {log.league.trim() && log.unit.trim() && (
-        <Exchange key={JSON.stringify([log.league, log.unit])} league={log.league.trim()} unit={log.unit.trim()}
+        <Exchange key={JSON.stringify([log.league, log.unit])} league={log.league.trim()} unit={log.unit.trim()} rates={rates}
           onRate={rate => patch({ rates: [...rates.filter(r => r.from !== rate.from), rate] })} />
       )}
       {log.costs.map((row, i) => {
@@ -326,9 +360,9 @@ function PrivateLog({ log, others, setLog }: {
         );
       })}
       <div className={styles.actions}>
-        <button type="button" className={styles.action} disabled={log.costs.length >= 128}
+        <button type="button" className={styles.action} disabled={!ready || log.costs.length >= 128}
           onClick={() => patch({ costs: [...log.costs, { name: "", paid: 0 }] })}>Add cost</button>
-        <button type="button" className={styles.action} disabled={log.loot.length >= 512}
+        <button type="button" className={styles.action} disabled={!ready || log.loot.length >= 512}
           onClick={() => patch({ loot: [...log.loot, { name: "", quantity: 1, sold: 0, revenue: 0, jackpot: false }] })}>Add loot</button>
       </div>
       <label>Session notes
@@ -337,10 +371,11 @@ function PrivateLog({ log, others, setLog }: {
       {checked.success ? (
         <>
           <Summary logs={[checked.data]} />
-          {similar.length > 0 && (
+          {others.length > 0 && (
             <details>
-              <summary>Compare {similar.length + 1} logs in the same farm, league and unit</summary>
-              <Summary logs={[checked.data, ...similar]} />
+              <summary>Compare {others.length + 1} logs with the same recipe, options, league and unit</summary>
+              <p>Atlas choices and pasted items may differ. Each session uses its recorded rates.</p>
+              <Summary logs={[checked.data, ...others]} />
             </details>
           )}
         </>
@@ -363,7 +398,7 @@ function Revision({ draft, recipe, edit }: { draft: SessionDraft; recipe: FarmRe
       {Object.entries(diff).map(([group, rows]) => rows.length > 0 && (
         <p key={group}><strong>{group}</strong> · {rows.join(", ")}</p>
       ))}
-      <p>Check the current guide before adopting this version. Your pastes, accounting and unchanged steps stay. Changed steps will need another check. Save to keep your choice.</p>
+      <p>Review the guide before adopting this version. Your pastes, accounting and unchanged steps stay. Recheck changed steps and optional requirements. Save to keep your choice.</p>
       <button type="button" className={styles.action} onClick={() => edit(updateRecipe(draft, recipe))}>Use this revision</button>
     </details>
   );
@@ -447,6 +482,13 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
           </select>
         </label>
         <button type="button" className={styles.action} onClick={() => select("")}>New session</button>
+        {saved && current && !conflict && (
+          <button type="button" className={styles.action} disabled={dirty} onClick={() => {
+            open("");
+            setDraft(repeatSetup(draft));
+            setNotice("New draft with your context and pastes. Recheck items and remaining uses, then save.");
+          }}>Repeat setup</button>
+        )}
       </div>
       {switchTo !== null && (
         <div className={styles.actions} role="alert">
@@ -490,7 +532,7 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
       {draft.log ? (
         <>
           <PrivateLog key={id} log={draft.log} setLog={log => edit({ log })}
-            others={sessions.flatMap(s => s.id !== id && s.log ? [s.log] : [])} />
+            others={comparableLogs(draft, sessions, id)} />
           {removeLog ? (
             <div className={styles.actions}>
               <span>This clears all log entries from the current draft.</span>
