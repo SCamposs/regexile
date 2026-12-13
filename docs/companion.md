@@ -46,3 +46,9 @@ npm run companion:check
 O build usa o compilador do .NET Framework, incorpora a interface e o ícone do projeto e empacota o serviço local em JavaScript com esbuild. O caminho do Node usado para compilar fica incorporado no executável. Gere novamente após mover o Node ou mudar os fontes. Os arquivos em `build/` não são versionados. Este é um build local sem assinatura.
 
 O cálculo completo requer o [motor PoB2 para Windows](../README.md#optional-native-runtime-for-real-calculations). O modo sem motor pode ser testado com `REGEXILE_ENGINE=off`. O teste `companion:check` usa perfis temporários, dados sintéticos e a árvore visual da janela renderizada sem exibi-la. Em nenhum momento ele registra o atalho, envia perguntas, lê a área de transferência ou acessa o jogo. Veja [pesquisa comparativa e implantação local](companion-sources.md).
+
+## Validação da fase 3
+
+- A compilação de produção passou com Next.js 16.3.6. Os nove testes Playwright passaram no Chromium headless, incluindo a prévia e o download da ficha no fluxo de builds. O teste de banco confirma que outro usuário não consegue ler a ficha e que a exportação preserva a revisão salva.
+- A suíte TypeScript passou em série, incluindo os testes nativos do PoB2 com prazo de até 60 s por avaliação. A build de teste passou de 669 para 706 de vida com as duas trocas. Os modificadores dos itens somavam +35 de vida.
+- Na integração com ChatGPT, os testes usam autorização e respostas simuladas e verificam o armazenamento com DPAPI real do Windows. A ativação com uma conta elegível e o primeiro uso do atalho dentro do PoE2 continuam como verificações interativas.
