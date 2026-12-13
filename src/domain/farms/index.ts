@@ -1,0 +1,227 @@
+import { getRegexEntry } from "@/src/content/regex";
+import { canonical, compose, matchSearch } from "@/src/domain/regex";
+import { farmInputSchema, getFarmRecipe, type FarmInput, type FarmRequirement } from "./recipes";
+import affixes from "./tablet-affixes.json";
+
+export * from "./recipes";
+
+type Status = "met" | "unmet" | "unknown";
+type Check = Pick<FarmRequirement, "id" | "label" | "required" | "detail"> & {
+  status: Status;
+  items: string[];
+};
+export type FarmCheck = {
+  status: Status;
+  checks: Check[];
+  tablets: { item: string; base: string; prefixes: number; suffixes: number; usesRemaining: number | null }[];
+  conflicts: string[];
+  warnings: string[];
+};
+
+// Match a complete English line against the pinned pool. Even a roll outside
+// the recipe occupies a slot and can conflict with another modifier family.
+const pool = new Map(affixes.map(row => [row.line, row]));
+const rolls: Record<string, string> = {
+  random: "MapAdditionalModifier",
+  pit: "AbyssEffectivenessPerChasm", four: "Abyss4AdditionalChance", abyssal: "AbyssExtraModifiers",
+  rerolls: "RitualAdditionalReroll", omens: "RitualOmenChance",
+  defer: "RitualDeferCostIncrease", economy: "RitualRerollCostIncrease",
+  hiveblood: "BreachHivebloodQuantity", wombgifts: "BreachWombgiftQuantity",
+};
+
+function clean(raw: string) {
+  return raw.split(/\r\n?|\n/).map(s => s.trim().replace(/[ \t]+/g, " ")).filter(Boolean);
+}
+
+const tabletBase = /\b(Abyss|Breach|Delirium|Expedition|Irradiated|Overseer|Ritual|Temple) Tablet\b/i;
+const waystoneTier = /\bWaystone \(Tier (\d{1,2})\)/i;
+const tierLine = /^Waystone Tier: (\d{1,2})$/i;
+
+function inspectTablet(raw: string, i: number, result: FarmCheck) {
+  const item = "Tablet " + (i + 1);
+  const text = clean(raw);
+  const bases = text.flatMap((line, index) => {
+    const match = tabletBase.exec(line);
+    return match ? [{ key: match[1].toLowerCase(), index }] : [];
+  });
+  const base = bases[0]?.key;
+  const rarity = text.find(s => /^Rarity: /i.test(s))?.slice(8).toLowerCase();
+  const freedom = text.some(s => /^Freedom of Faith$/i.test(s));
+  const unique = freedom || rarity === "unique";
+  const description = base ? text.slice(bases[0].index + 1) : [];
+  const hasDescription = description.some(s =>
+    !/^(?:-+|Item Class:.*|Rarity:.*|Item Level:.*|\d+ uses? remaining.*|Adds .+ to a Map.*|Corrupted|Mirrored)$/i.test(s));
+  const unknown = !base || text.some(s => /^Unidentified$/i.test(s)) || !hasDescription ||
+    (!!rarity && !["unique", "rare", "magic", "normal"].includes(rarity));
+  const matched = new Map<string, string>();
+  const stale = new Set<string>();
+  let unsupported = false, outOfRange = false;
+  const families = new Set<string>();
+  const conflicts = new Set<string>();
+  const counts = { prefix: 0, suffix: 0 };
+  const uses = text.flatMap(s => {
+    const m = /^(\d+) uses? remaining\b/i.exec(s);
+    return m ? [Number(m[1])] : [];
+  });
+  const classes = text.filter(s => /^Item Class:/i.test(s));
+  if (classes.some(s => !/^Item Class: (?:(?:Precursor )?Tablets?|TowerAugmentation)$/i.test(s))) {
+    conflicts.add("The item class is not a Tablet.");
+  }
+  if (bases.length > 1 || classes.length > 1 || text.filter(s => /^Rarity:/i.test(s)).length > 1 ||
+    text.some(s => waystoneTier.test(s) || tierLine.test(s))) {
+    conflicts.add("Paste just one Tablet in this slot.");
+  }
+  if (uses.includes(0)) conflicts.add("No remaining uses.");
+  if (uses.length > 1 || uses.some(n => !Number.isSafeInteger(n))) conflicts.add("Check the remaining uses.");
+  if (freedom && ((base && base !== "ritual") || (rarity && rarity !== "unique"))) {
+    conflicts.add("Freedom of Faith needs its own unique Ritual Tablet slot.");
+  }
+  if (raw.trim() && unknown) result.warnings.push(item + " · Paste the identified English base and all modifier lines.");
+  for (const line of description) {
+    if (/^Map has 2 additional random Modifiers?$/i.test(line)) {
+      if (!stale.has(rolls.random)) result.warnings.push(item + " · The old +2 roll is absent from the current Tablet pool.");
+      stale.add(rolls.random);
+      continue;
+    }
+    const template = line.toLowerCase().replace(/\b1 additional time$/, "1 additional times").replace(/\d+/, "#");
+    const rule = !line.includes("#") && pool.get(template);
+    if (!rule) {
+      if (!unique && /(?:\d+%|^(?:Map has|Map contains|Ritual Favours) )/i.test(line)) unsupported = true;
+      continue;
+    }
+    if (rule.base && rule.base !== base) conflicts.add("This roll belongs to a different Tablet type.");
+    if (families.has(rule.family)) conflicts.add("Two rolls from the same modifier family cannot occupy one Tablet.");
+    families.add(rule.family);
+    const value = Number(/\d+/.exec(line)?.[0]);
+    if (rule.min !== null && rule.max !== null && !(value >= rule.min && value <= rule.max)) {
+      stale.add(rule.id);
+      outOfRange = true;
+      continue;
+    }
+    counts[rule.type === "prefix" ? "prefix" : "suffix"]++;
+    matched.set(rule.id, line);
+  }
+  if (outOfRange) result.warnings.push(item + " · A value is outside the reviewed roll range. Check the original.");
+  if (unsupported) result.warnings.push(item + " · A possible modifier is unrecognized. Check the original English lines.");
+  if (unique && matched.size) conflicts.add("Separate the unique Tablet from regular affixes.");
+  if (matched.size && rarity === "normal") conflicts.add("Normal Tablets cannot have explicit affixes.");
+  const limit = rarity === "magic" ? 1 : 2;
+  for (const type of ["prefix", "suffix"] as const) {
+    if (counts[type] > limit) conflicts.add("Too many " + type + "es. Move a roll to a different Tablet.");
+  }
+  for (const issue of conflicts) result.conflicts.push(item + " · " + issue);
+  if (base) result.tablets.push({
+    item, base, prefixes: counts.prefix, suffixes: counts.suffix,
+    usesRemaining: uses.length === 1 && Number.isSafeInteger(uses[0]) ? uses[0] : null,
+  });
+  return { item, base, freedom, unique, rarity, matched, stale, unknown: unknown || unsupported, active: !conflicts.size };
+}
+type Tablet = ReturnType<typeof inspectTablet>;
+
+function qualifies(t: Tablet, r: FarmRequirement): Status {
+  if (!t.active) return "unmet";
+  if (t.unknown) return "unknown";
+  if (r.id === "freedom") return t.freedom && t.base === "ritual" ? "met" : "unmet";
+  if (r.id === "wildwood") return t.base === "ritual" ? "met" : "unmet";
+  if (r.id === "ritual") {
+    if (t.base !== "ritual") return "unmet";
+    if (t.freedom || t.rarity === "rare") return "met";
+    return t.rarity ? "unmet" : "unknown";
+  }
+  if (r.id === "breach" || r.id === "abyss") return t.base === r.id ? "met" : "unmet";
+  const id = rolls[r.id];
+  if (t.stale.has(id)) return "unknown";
+  const line = t.matched.get(id);
+  if (!line || t.unique) return "unmet";
+  const entry = getRegexEntry(r.entryIds[0]);
+  // Report a mismatch between catalogue and game text as a data gap.
+  return entry && matchSearch(canonical(entry), line) ? "met" : "unknown";
+}
+
+function tabletCheck(tablets: Tablet[], requirement: FarmRequirement) {
+  const all = ["ritual", "breach", "abyss", "wildwood", "hiveblood", "wombgifts", "random"].includes(requirement.id);
+  const evaluated = tablets.map(t => ({ item: t.item, status: qualifies(t, requirement) }));
+  const items = evaluated.filter(t => t.status === "met").map(t => t.item);
+  const unknown = evaluated.filter(t => t.status === "unknown").length + Math.max(0, 3 - tablets.length);
+  const needed = all ? 3 : 1;
+  const status: Status = items.length >= needed ? "met" : items.length + unknown >= needed ? "unknown" : "unmet";
+  const missing = tablets.filter(t => !items.includes(t.item)).map(t => t.item);
+  const detail = all && missing.length
+    ? requirement.detail + " Check " + missing.join(", ") + "."
+    : requirement.detail;
+  return { status, items, detail };
+}
+
+function waystoneCheck(text: string[], requirement: FarmRequirement): Pick<Check, "status" | "detail" | "items"> {
+  const answer = (status: Status, detail = requirement.detail) => ({
+    status, detail, items: status === "met" ? ["Waystone"] : [],
+  });
+  const tiers = text.flatMap(line => {
+    const m = waystoneTier.exec(line) ?? tierLine.exec(line);
+    return m ? [Number(m[1])] : [];
+  });
+  if (!tiers.length || new Set(tiers).size !== 1 || tiers[0] < 1 || tiers[0] > 16 ||
+      text.some(s => /^Unidentified$/i.test(s))) {
+    return answer("unknown", "Paste an identified English Waystone with a single readable tier.");
+  }
+  if (requirement.id === "tier") return answer(tiers[0] >= 15 ? "met" : "unmet", "Read Tier " + tiers[0] + ". " + requirement.detail);
+  if (requirement.id === "corrupt") return answer(text.some(s => /^Corrupted$/i.test(s)) ? "met" : text.length > 1 ? "unmet" : "unknown");
+  const first = requirement.id === "density" ? "Pack Size" : "Item Rarity";
+  const properties: string[] = [];
+  for (const field of [first, "Monster Rarity"]) {
+    const values = text.filter(s => s.toLowerCase().startsWith(field.toLowerCase() + ":"));
+    if (values.length !== 1 || !/: \+?\d+%$/.test(values[0])) return answer("unknown", "Check the " + field + " line on this Waystone.");
+    properties.push(values[0]);
+  }
+  const minimums = requirement.id === "density" ? { packSize: 25, monsterRarity: 25 } : { itemRarity: 40, monsterRarity: 40 };
+  const result = compose({ entryIds: [], minimums }, properties.join("\n"));
+  return answer(result.matches ? "met" : "unmet");
+}
+
+export function checkFarm(slug: string, raw: FarmInput): FarmCheck {
+  const recipe = getFarmRecipe(slug);
+  if (!recipe) throw new Error("Select an existing farm.");
+  const input = farmInputSchema.parse(raw);
+  const extra = new Set(input.extraRequirements);
+  const result: FarmCheck = { status: "unknown", checks: [], tablets: [], conflicts: [], warnings: [] };
+  if ([...extra].some(id => !recipe.requirements.some(r => r.id === id && !r.required))) {
+    result.conflicts.push("Review the selected options. A requirement is unavailable for this recipe.");
+  }
+  const tablets = input.tablets.map((s, i) => inspectTablet(s, i, result));
+  const filled = input.tablets.filter(s => s.trim()).length;
+  const waystone = clean(input.waystone);
+  const classes = waystone.filter(s => /^Item Class:/i.test(s));
+  const titles = Array.from(input.waystone.matchAll(/\bWaystone[ \t]+\(Tier[ \t]+(\d+)\)/gi), m=>m[1]);
+  const tiers = waystone.map(s => tierLine.exec(s)?.[1]).filter(Boolean);
+  const priorConflicts=result.conflicts.length;
+  if (classes.some(s => !/^Item Class: (?:Waystones?|Maps?)$/i.test(s)) || waystone.some(s => tabletBase.test(s) || /\bPrecursor Tablet\b/i.test(s))) {
+    result.conflicts.push("Paste a Waystone in the Waystone field.");
+  }
+  if (titles.length > 1 || tiers.length > 1 || classes.length > 1 || waystone.filter(s => /^Rarity:/i.test(s)).length > 1) {
+    result.conflicts.push("Check one Waystone at a time.");
+  }
+  if (titles[0] && tiers[0] && Number(titles[0]) !== Number(tiers[0])) {
+    result.conflicts.push("The Waystone title and tier disagree.");
+  }
+  if (waystone.some(s => /^Unidentified$/i.test(s))) result.conflicts.push("Identify the Waystone before use.");
+  const readableWaystone=priorConflicts===result.conflicts.length ? waystone : [];
+  if (input.slots === undefined) result.warnings.push("Confirm the active slots for this map in the Map Device.");
+  else if (input.slots < 3 || filled > input.slots) result.conflicts.push("This setup needs three available slots. Check the map and Waystone.");
+  if (input.slots === 4 || input.tablets[3]?.trim()) result.conflicts.push("The old fourth City slot is outside this three-slot recipe.");
+  if (tablets.filter(t => t.freedom).length > 1) result.conflicts.push("Reserve exactly one role for Freedom of Faith. Use regular Tablets for the other two.");
+  if (slug === "ritual") {
+    result.warnings.push("Check the final deferral fee at the altar. Tablet percentages alone cannot establish free deferral.");
+  }
+  if (slug === "fractured-orb") {
+    result.warnings.push("Confirm Cleansed and Healing the Land manually. Wildwood access is unverified for this league.");
+  }
+  result.checks = recipe.requirements.map(r => ({
+    id: r.id, label: r.label, required: r.required || extra.has(r.id),
+    ...(r.scope === "tablet" ? tabletCheck(tablets, r) : waystoneCheck(readableWaystone, r)),
+  }));
+  const required = result.checks.filter(row => row.required);
+  if (result.conflicts.length || required.some(row => row.status === "unmet")) result.status = "unmet";
+  else if (filled === 3 && input.slots === 3 && tablets.every(t => !t.stale.size) &&
+    required.every(row => row.status === "met")) result.status = "met";
+  return result;
+}

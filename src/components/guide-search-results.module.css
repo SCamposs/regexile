@@ -11,6 +11,7 @@
 }
 .guides img { width: 2rem; height: 2rem; object-fit: contain; }
 .guides svg { color: var(--gold-bright); }
+.guides small {display:block;font:400 .7rem/1.5 var(--font-inter),sans-serif;color:var(--text-secondary)}
 .guides a:is(:hover, :focus-visible) { background: var(--gold-tint); color: var(--gold-bright); }
 .title { display: flex; align-items: center; gap: .5rem; }
 .title img { width: 2.4rem; height: 2.4rem; flex: none; object-fit: contain; }

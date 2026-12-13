@@ -1,0 +1,61 @@
+.desk {
+  max-width: 60rem;
+  overflow-wrap:anywhere;
+  padding-bottom:2rem;
+}
+.desk [hidden] {display:none}
+.desk .tool-form {gap:.62rem}
+.desk .overview {gap:.48rem}
+.desk .overview .fact-row {padding:.16rem 0}
+.desk .overview .fact-row .inspect {padding-block:.18rem}
+.desk .tool-grid {gap:.55rem}
+.desk-tabs { margin:.55rem 0 .7rem; gap:.3rem; }
+.desk-tabs button { min-height:2.15rem; }
+.desk .tool-form, .desk-current, .comparison, .build-columns > div { min-width:0; }
+.desk .history {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:.8rem;}
+.desk .comparison > section + section, .desk .export-tools, .proposal { margin-top:.6rem; padding-top:1rem; border-top:1px solid var(--border-default); }
+.desk .comparison > section + section {margin-top:1.2rem}
+.desk .context-strip {display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; padding-block:.55rem; border-block:1px solid var(--border-default);}
+.context-strip span { color:var(--text-muted); font:400 .65rem/1.6 var(--font-jetbrains-mono),monospace; text-transform:uppercase; }
+.context-strip strong { margin-left:.45rem; color:var(--text-primary) }
+.build-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; }
+.fact-row {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.2rem .6rem; padding:.35rem 0; border-bottom:1px solid var(--border-default); }
+.fact-row .inspect {border-color:transparent;color:var(--gold-bright);background:none;text-align:left;max-width:100%;}
+.table-scroll { max-width:100%;overflow:auto; }
+:is(.desk,.inspector) table {width:100%; text-align:left;font-size:.75rem; border-collapse:collapse;}
+:is(.desk,.inspector) :is(td,th) {padding:.45rem .6rem; border-bottom:1px solid var(--border-default); min-width:4rem;}
+:is(.desk,.inspector) th { font-weight:500; color:var(--text-primary) }
+:is(.desk,.inspector) thead { background:var(--surface-secondary); }
+.item-raw { background:var(--canvas); border:1px solid var(--border-default); padding:.65rem; white-space:pre-wrap; font:400 .72rem/1.6 var(--font-jetbrains-mono),monospace; overflow-wrap:anywhere; }
+.swap-row {display:grid; gap:.7rem; grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:end;}
+.swap-row .owned {display:flex;align-items:center;gap:.5rem;grid-column:1/-1;cursor:pointer;}
+.owned input {accent-color:var(--gold-bright);width:1rem;height:1rem}
+.desk input[type=file]::file-selector-button {color:var(--gold-bright); margin-right:1rem;cursor:pointer;}
+@media(max-width:50rem){
+ .desk .history,.build-columns,.swap-row {grid-template-columns:minmax(0,1fr)}
+ .swap-row .action {justify-self:start;}
+ .desk-tabs {margin-block:.7rem}
+}
+.section-header.build-header {padding-bottom:.5rem}
+.section-header.build-header h1 {font-size:1.65rem}
+.build-header .breadcrumb {display:none}
+.build-header + * {min-width:0}
+.desk .view-warning {padding:.5rem .7rem;background:var(--gold-tint);border-left:2px solid var(--gold-bright);margin-bottom:.65rem}
+.desk .swap-inputs {border:none;margin:0;padding:0;min-width:0}
+.desk .check {border-left:2px solid var(--text-muted);padding:.4rem .6rem;background:var(--surface-primary)}
+.desk .check.unmet {border-color:#f99f8d;background:var(--danger-tint);color:#ffb7a8}
+.desk .check.met {border-color:#a6c697;background:var(--success-tint);color:#bbd7af}
+.desk .numeric {font-variant-numeric:tabular-nums}
+.desk .numeric :is(td,th):not(:first-child) {text-align:right;white-space:nowrap}
+.desk .numeric th:first-child {min-width:7rem}
+.desk .numeric .gain {color:#bbd7af;background:var(--success-tint)}
+.desk .numeric .loss {color:#ffb7a8;background:var(--danger-tint)}
+.desk h2[tabindex="-1"] {scroll-margin-top:5rem}
+@media (min-width:64rem){
+  .section-header.build-header > div {display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .9rem}
+  .section-header.build-header > div:first-child > p:last-child {font-size:.75rem}
+}
+@media (max-width:40rem){
+  .desk .numeric :is(td,th) {padding:.35rem .23rem;min-width:0;font-size:.7rem}
+  .desk .numeric th:first-child {min-width:4.3rem;overflow-wrap:normal}
+}

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build className="Ranger" ascendClassName="Deadeye" level="44" mainSocketGroup="1" targetVersion="0_1" characterLevelAutoMode="false">
+    <PlayerStat stat="Life" value="802"/>
+  </Build>
+  <Items activeItemSet="8" weaponSet="3">
+    <Item id="1">Rarity: NORMAL
+Crude Bow
+Item Level: 4
+Implicits: 0</Item>
+    <Item id="2">Rarity: RARE
+Quiet Hood
+Shabby Hood
+Item Level: 44
+Quality: 12
+Implicits: 0
++35 to maximum Life
++17% to Fire Resistance</Item>
+    <Item id="3">Rarity: RARE
+Frost Trail
+Rawhide Boots
+Item Level: 42
+Implicits: 0
++24 to maximum Life
++12% to Cold Resistance
+15% increased Movement Speed</Item>
+    <Item id="4">Rarity: NORMAL
+Shortbow
+Item Level: 12
+Implicits: 0</Item>
+    <Item id="5">Rarity: RARE
+Winter's Call
+Shortbow
+Item Level: 44
+Implicits: 0
+Adds 3 to 7 Cold Damage</Item>
+    <Item id="6">Rarity: NORMAL
+Shabby Hood
+Item Level: 3
+Implicits: 0</Item>
+    <ItemSet id="8" title="Upgrade {B}" weaponSet="3">
+      <Slot name="Helmet" itemId="2"/>
+      <Slot name="Boots" itemId="3"/>
+      <Slot name="Weapon 1" itemId="1"/>
+      <Slot name="Weapon 1 Swap" itemId="4"/>
+      <Slot name="Weapon 1 Set 3" itemId="5"/>
+      <Slot name="Ring 2" itemId="0"/>
+    </ItemSet>
+    <ItemSet id="2" title="Early {A}" weaponSet="1">
+      <Slot name="Helmet" itemId="6"/>
+      <Slot name="Weapon 1" itemId="1"/>
+    </ItemSet>
+  </Items>
+  <Tree activeSpec="2">
+    <Spec title="Campaign {A}" treeVersion="1_0" classInternalId="2" ascendancyInternalId="" nodes="50459,13828"/>
+    <Spec title="Endgame {B}" treeVersion="1_0" classInternalId="2" ascendancyInternalId="Ranger1" nodes="50459,46990,13828,56651,38143,1140">
+      <WeaponSet1 nodes="13828"/>
+      <WeaponSet2 nodes="56651"/>
+      <WeaponSet3 nodes="38143"/>
+    </Spec>
+  </Tree>
+  <Skills activeSkillSet="4">
+    <SkillSet id="9" title="Before {A}">
+      <Skill label="Nova" enabled="true" mainActiveSkill="1" set1="true" set2="true" set3="false">
+        <Gem nameSpec="Ice Nova" gemId="Metadata/Items/Gems/SkillGemIceNova" variantId="IceNova" level="1" quality="0"/>
+      </Skill>
+    </SkillSet>
+    <SkillSet id="4" title="After {B}">
+      <Skill label="Shards" enabled="true" mainActiveSkill="1" set1="false" set2="false" set3="true">
+        <Gem nameSpec="Ice Shot" gemId="Metadata/Items/Gem/SkillGemIceShot" variantId="IceShot" level="9" quality="7" enabled="true"/>
+        <Gem nameSpec="Rapid Attacks I" gemId="Metadata/Items/Gems/SupportGemMartialTempo" variantId="RapidAttacksSupport" level="1" quality="0" enabled="true"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Config activeConfigSet="3">
+    <ConfigSet id="3" title="Rare target {B}">
+      <Input name="enemyLevel" number="42"/>
+      <Input name="conditionEnemyFrozen" boolean="true"/>
+    </ConfigSet>
+    <ConfigSet id="10" title="Normal target {A}">
+      <Input name="enemyLevel" number="7"/>
+    </ConfigSet>
+  </Config>
+  <Notes>Synthetic parser fixture. Includes set 3 for testing. It makes no claim of gameplay validity.</Notes>
+</PathOfBuilding2>

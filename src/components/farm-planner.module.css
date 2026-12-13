@@ -1,0 +1,319 @@
+.planner {
+  margin-block: .75rem;
+  padding: .85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  font-size: .75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.planner,
+.planner :where(fieldset, label, select, textarea, input, div, li, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.planner :where(label:not(.tick)) {
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+  color: var(--text-secondary);
+  font-size: .7rem;
+}
+
+.planner :where(input:not([type="checkbox"]), select, textarea),
+.action,
+.save {
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  padding: .35rem .5rem;
+  background: var(--canvas);
+  color: var(--text-primary);
+  min-height: 2.1rem;
+  width: 100%;
+  font: inherit;
+}
+
+.planner textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.planner input[readonly] {
+  color: var(--text-muted);
+}
+
+.planner :focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.planner p {
+  margin-block: .32rem;
+  font-size: .7rem;
+  color: var(--text-secondary);
+}
+
+.planner .warn,
+.planner [data-status="unmet"] {
+  color: #f6aa9e;
+}
+
+.planner [data-status="met"] {
+  color: #b8d5a8;
+}
+
+.planner [data-status="unknown"],
+.planner summary,
+.planner .next {
+  color: var(--gold-bright);
+}
+
+.planner summary {
+  cursor: pointer;
+  padding: .35rem 0;
+  width: fit-content;
+  font-size: .7rem;
+}
+
+.actions,
+.footer,
+.toolbar,
+.filter {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+  margin-block: .6rem;
+}
+
+.toolbar {
+  align-items: end;
+}
+
+.toolbar > label {
+  flex: 1 1 11rem;
+}
+
+.toolbar > strong {
+  font-size: .75rem;
+  font-weight: 500;
+  padding-block: .4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.action,
+.save {
+  width: auto;
+  min-width: min(100%, 5rem);
+  max-width: 100%;
+  cursor: pointer;
+  background: var(--surface-elevated);
+  font-size: .7rem;
+  font-weight: 500;
+}
+
+.action:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.action[aria-pressed="true"] {
+  background: var(--gold-tint);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.save {
+  color: #100f0c;
+  border-color: var(--gold-bright);
+  background: var(--gold-bright);
+  font-weight: 600;
+}
+
+.save:hover {
+  background: #ddbd74;
+}
+
+.planner :disabled {
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+.actions,
+.footer {
+  color: var(--text-secondary);
+  font-size: .7rem;
+}
+
+.footer {
+  margin: .75rem 0 0;
+  padding-top: .7rem;
+  border-top: 1px solid var(--border-default);
+}
+
+.grid,
+.pastes,
+.summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
+  gap: .55rem;
+  align-items: end;
+  margin-block: .5rem;
+}
+
+.pastes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+}
+
+.paste :is(select, textarea) {
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: .675rem;
+}
+
+.paste select {
+  margin-top: .25rem;
+}
+
+.checklist,
+.entry,
+.summary,
+.coverage,
+.log,
+.revision {
+  margin-block: .65rem;
+  border-block-start: 1px solid var(--border-default);
+}
+
+.checklist legend,
+.entry legend,
+.summary h4,
+.coverage strong,
+.next {
+  font-size: .8rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  padding-right: .5rem;
+}
+
+.checklist .grid {
+  gap: .12rem .7rem;
+  align-items: stretch;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: .42rem;
+  cursor: pointer;
+  min-height: 1.8rem;
+  color: var(--text-primary);
+  font-size: .7rem;
+}
+
+.tick input {
+  flex: none;
+  width: .9rem;
+  height: .9rem;
+  accent-color: var(--gold-bright);
+}
+
+.checklist .tick:has(input:checked) {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.coverage li {
+  padding: .4rem 0 .1rem;
+  font-size: .7rem;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(4.8rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .7rem;
+}
+
+.status,
+.assigned,
+.summary dd {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .65rem;
+  font-family: var(--font-jetbrains-mono), monospace;
+}
+
+.assigned {
+  color: var(--text-secondary);
+}
+
+.filter code {
+  color: var(--gold-bright);
+  user-select: all;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.sources {
+  color: var(--text-secondary);
+  display: grid;
+  gap: .5rem;
+}
+
+.sources a {
+  color: var(--gold-bright);
+  text-decoration: underline;
+}
+
+.summary {
+  margin-top: 1rem;
+  padding-top: .6rem;
+}
+
+.summary h4 {
+  margin-bottom: .35rem;
+}
+
+.summary dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.summary dt {
+  color: var(--text-secondary);
+  font-size: .675rem;
+}
+
+.summary dd {
+  font-size: .8rem;
+}
+
+@media (max-width: 52rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .15rem;
+  }
+}
+
+@media (max-width: 38rem), (pointer: coarse) {
+  .action,
+  .save,
+  .tick,
+  .planner summary,
+  .planner :where(input:not([type="checkbox"]), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 24rem) {
+  .planner {
+    padding: .5rem;
+  }
+}

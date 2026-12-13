@@ -1,6 +1,6 @@
 # Path of Exile 2 game assets
 
-These local assets are Path of Exile 2 item artwork owned by Grinding Gear Games. They are used by Regexile, an unofficial community tool, to identify the corresponding game content.
+Regexile uses local images to identify game content. The registry distinguishes Path of Exile 2 game artwork from illustrations and portraits supplied by the repository owner. An owner-supplied file records how the asset arrived and does not establish its upstream license.
 
 The Path of Exile 2 Wiki was used to confirm item names and icon categories. PoE2DB provided the matching game-art paths and public CDN files because the wiki's automated-download protection blocks direct retrieval.
 
@@ -52,3 +52,14 @@ Matching metadata and art paths were checked on https://poe2db.tw/.
 ## Mechanic icons
 
 The PNG files under `mechanic-icons/` were supplied directly by the Regexile repository owner for use in mechanic navigation. Their descriptive filenames are preserved in the shared asset registry.
+
+## Passive tree 1.0.0
+
+The second review retained the original graph and sprite. The weapon-set filter, node ID search and comparison marks come from the selected PoB2 snapshots and the viewer. They do not modify the GGG assets.
+
+Grinding Gear Games provides the PoE2 passive tree through its [documented data export](https://www.pathofexile.com/developer/docs/data). Checked on 2026-12-12 at [tag 1.0.0](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18).
+
+* `poe2-tree-1-0.json` projects [data.json](https://github.com/grindinggear/poe2-skilltree-export/blob/1.0.0/data.json) and [skills.json](https://github.com/grindinggear/poe2-skilltree-export/blob/1.0.0/assets/skills.json) into 5,422 searchable nodes with positions, displayable edges and English stat lines.
+* `poe2-passives-1-0.webp` is the original [skills.webp](https://github.com/grindinggear/poe2-skilltree-export/blob/1.0.0/assets/skills.webp) sprite sheet, 1176 × 1606, 531,698 bytes. SHA-256 `776d36e936e8b4fc2583b6a35376d24aeed3abc2dcc8b2c0dd7321b1d00d0e06`. The generator verifies both inputs and artwork before writing. 4,986 nodes have a frame in this sheet. Others use a plain marker.
+
+GGG retains ownership. Its [developer guidelines](https://www.pathofexile.com/developer/docs/index) restrict commercial use. See also sections 6–7 of the [terms of use](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy). The export repository has no separate open license. These files support personal, non-commercial reference. Confirm rights and conditions before external distribution or commercial use.

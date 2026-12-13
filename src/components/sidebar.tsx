@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Swords } from "lucide-react";
+import { Swords, Layers3 } from "lucide-react";
 
 import { Logo } from "@/src/components/logo";
 import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
@@ -66,6 +66,11 @@ export function Sidebar({ sections, farms = [], activePath, mobile = false, onNa
           {mapSections.map((section) => (
             <NavItem key={section.slug} section={section} active={activePath === section.path} onNavigate={onNavigate} />
           ))}
+          <Link href="/builds" prefetch={false} onNavigate={onNavigate} className="sidebar-link"
+            data-active={activePath==="/builds" || undefined} aria-current={activePath==="/builds"?"page":undefined}>
+            <span className="sidebar-game-icon"><Layers3 size={18} aria-hidden="true"/></span>
+            <span>Builds &amp; plans</span>
+          </Link>
         </div>
 
         <div className="nav-group">

@@ -1,21 +1,30 @@
 import Image from "next/image";
 import Link from "next/link";
+import { guideAnchor } from "@/src/lib/search";
 import { ArrowRight } from "lucide-react";
 import type { FarmGuide } from "@/src/content/farms";
 import styles from "./guide-search-results.module.css";
 
-export function GuideSearchResults({ guides, onSelect }: { guides: FarmGuide[]; onSelect: () => void }) {
+export function GuideSearchResults({ guides, query }: { guides: FarmGuide[]; query:string }) {
   if (!guides.length) return null;
   return (
     <section aria-label="Matching farm guides" className={styles.guides}>
       <h2>Farm guides</h2>
-      {guides.map((guide) => (
-        <Link key={guide.id} href={guide.path} onNavigate={onSelect}>
+      {guides.map((guide) => {
+        const match=guideAnchor(guide,query);
+        const href=guide.path+(match?.hash??"");
+        return <Link key={guide.id} href={href} onNavigate={event=>{
+          if(window.location.pathname!==guide.path) return;
+          event.preventDefault();
+          window.history.pushState(null,"",href);
+          window.dispatchEvent(new Event("regexile-query"));
+          if(!match) window.scrollTo(0,0);
+        }}>
           <Image src={(guide.heroArtwork ?? guide.artwork).src} width={40} height={40} alt="" />
-          <strong>{guide.title}</strong>
+          <strong>{guide.title}{match && <small>{match.title}</small>}</strong>
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
-      ))}
+      })}
     </section>
   );
 }

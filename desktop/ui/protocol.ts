@@ -1,0 +1,113 @@
+export type Observation = {
+  value: number | string;
+  unit?: "percent" | "points";
+};
+
+export type Observed = Observation & {
+  source: string;
+  capturedAt: string;
+};
+
+export type Profile = { id: string; label: string };
+export type Character = Profile & {
+  pobCharacter?: string;
+  observations: Record<string, Observed>;
+  lastCaptureAt: string | null;
+  unknownFields: string[];
+  reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
+  candidates: { id: string; label: string; capturedAt: string; description: string }[];
+  session: { text: string; capturedAt: string }[];
+};
+export type PendingCapture = {
+  observedLabel: string | null;
+  fields: Record<string, Observation>;
+  conflicts: string[];
+};
+
+export type Hotkey = "off" | "alt-shift-c" | "alt-shift-i" | "ctrl-shift-j";
+
+export type CharacterState = {
+  profiles: Profile[];
+  activeId: string | null;
+  active: Character | null;
+  accessEnabled: boolean;
+  notice?: string;
+  pendingCapture?: PendingCapture;
+  updatedFields?: string[];
+  mcpCommand?: string;
+  referenceReloadAvailable?: boolean;
+  pobNotice?: string;
+  hotkey?: Hotkey;
+};
+
+export type Capture = { status: "working" | "done" | "error"; message: string };
+export type WindowState = { maximized: boolean; pinned: boolean; compact: boolean };
+
+type Response =
+  | { id: string; ok: true; data: unknown }
+  | { id: string; ok: false; error: string };
+
+export type HostEvent =
+  | { event: "state"; data: CharacterState }
+  | { event: "capture"; data: Capture }
+  | { event: "window"; data: WindowState };
+
+type Request = { id: string; action: string; payload?: object };
+type HostMessage = HostEvent | Response;
+type Port = {
+  postMessage: (request: Request) => void;
+  addEventListener: (event: "message", listener: (event: MessageEvent<HostMessage>) => void) => void;
+};
+
+declare global {
+  interface Window {
+    chrome?: { webview?: Port };
+  }
+}
+
+const port = window.chrome?.webview;
+const pending = new Map<string, { resolve(result: unknown): void; reject(error: Error): void; timer: number }>();
+const listeners = new Set<(event: HostEvent) => void>();
+let serial = 0;
+
+port?.addEventListener("message", ({ data }) => {
+  if (!data || typeof data !== "object") return;
+  if ("id" in data) {
+    const waiting = pending.get(data.id);
+    if (!waiting) return;
+    pending.delete(data.id);
+    window.clearTimeout(waiting.timer);
+    if (data.ok) waiting.resolve(data.data);
+    else waiting.reject(new Error(data.error || "A ação não foi concluída."));
+  } else {
+    for (const listener of listeners) listener(data);
+  }
+});
+
+export function subscribe(listener: (event: HostEvent) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function request<T>(action: string, payload?: object): Promise<T> {
+  if (!port) return Promise.reject(new Error("Abra o Regexile Companion para usar os recursos do Windows."));
+  const id = String(++serial);
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("O aplicativo não respondeu a tempo. Confira o estado e tente novamente."));
+    }, 180_000);
+    pending.set(id, { resolve: result => resolve(result as T), reject, timer });
+    try {
+      port.postMessage({ id, action, payload });
+    } catch {
+      pending.delete(id);
+      window.clearTimeout(timer);
+      reject(new Error("Falha na comunicação com a janela."));
+    }
+  });
+}
+
+export function sendWindowAction(action: string, payload?: object) {
+  port?.postMessage({ id: String(++serial), action, payload });
+}

@@ -1,29 +1,24 @@
 ---
 name: Technical Companion
 colors:
-  surface: '#0d1419'
-  surface-dim: '#0d1419'
-  surface-bright: '#333a40'
-  surface-container-lowest: '#080f14'
-  surface-container-low: '#151c22'
-  surface-container: '#192026'
-  surface-container-high: '#242b30'
-  surface-container-highest: '#2f363b'
-  on-surface: '#dce3ea'
-  on-surface-variant: '#bdc8ce'
-  outline: '#879298'
-  outline-variant: '#3e484e'
+  surface: '#101116'
+  surface-dim: '#090a0d'
+  surface-container: '#14161b'
+  surface-container-high: '#191b21'
+  on-surface: '#e7e2d8'
+  on-surface-variant: '#aaa69d'
+  outline: '#3a3e47'
+  outline-variant: '#282b33'
   primary: '#c9a85e'
-  on-primary: '#151109'
-  secondary: '#f0bf58'
-  on-secondary: '#402d00'
+  on-primary: '#13100b'
+  secondary: '#a9823d'
   error: '#ffb4ab'
-  error-container: '#93000a'
-  background: '#0d1419'
-  on-background: '#dce3ea'
+  success: '#a8d997'
+  background: '#090a0d'
+  on-background: '#e7e2d8'
 typography:
-  headline-xl: { fontFamily: Inter, fontSize: 32px, fontWeight: '600', lineHeight: 40px, letterSpacing: -0.02em }
-  headline-xl-mobile: { fontFamily: Inter, fontSize: 24px, fontWeight: '600', lineHeight: 32px, letterSpacing: -0.01em }
+  headline-xl: { fontFamily: Dignitary Grandeur, fontSize: 32px, fontWeight: '600', lineHeight: 40px, letterSpacing: -0.02em }
+  headline-xl-mobile: { fontFamily: Dignitary Grandeur, fontSize: 24px, fontWeight: '600', lineHeight: 32px, letterSpacing: -0.01em }
   headline-lg: { fontFamily: Inter, fontSize: 22px, fontWeight: '600', lineHeight: 28px, letterSpacing: -0.015em }
   headline-md: { fontFamily: Inter, fontSize: 16px, fontWeight: '600', lineHeight: 22px, letterSpacing: -0.01em }
   body-lg: { fontFamily: Inter, fontSize: 15px, fontWeight: '400', lineHeight: 22px }
@@ -60,28 +55,15 @@ Avoid synthetic sci-fi HUD styling, faux telemetry, excessive glow, ornate fanta
 
 ## Colors
 
-- Canvas: `#080D11`
-- Surface primary: `#0D1419`
-- Surface secondary: `#111A20`
-- Surface elevated: `#152027`
-- Border default: `#223039`
-- Border focused: `#A9823D`
-- Text primary: `#F1F4F5`
-- Text secondary: `#9AA7AD`
-- Text muted: `#68767D`
-- Interaction gold: `#A9823D`
-- Value gold: `#C89B37`
-- Gold bright: `#DEA940`
-- Danger: `#C95B4B`
-- Success: `#5EAD86`
+Use the CSS custom properties in `app/globals.css` as the implementation reference. Gold carries primary actions and selection. Keep danger and success tints subtle and pair each with a text label. Use the brighter error and success colors from `app/tools.css` for text. Muted metadata uses #969187 on charcoal.
 
 ## Typography
 
-Inter drives navigation, descriptions, and controls. Dignitary Grandeur is the preferred display face for farm names and primary headings, with Cormorant Garamond as the compatible fallback until licensed webfont files are available. JetBrains Mono is reserved for regexes, modifier text, counts, keybindings, and technical metadata. Short micro-labels may use uppercase with modest tracking.
+Inter drives navigation, descriptions, and controls. Dignitary Grandeur is self-hosted in regular and bold for primary headings and farm names. Keep [the bundled license](public/fonts/dignitary-grandeur-LICENSE.txt) with the original font files. It permits web and app use and requires keeping the notice on redistribution. Cormorant Garamond and Georgia provide fallbacks. JetBrains Mono is reserved for regexes, modifier text, counts, keybindings, and technical metadata. Short micro-labels may use uppercase with modest tracking.
 
 ## Layout & Spacing
 
-Use a strict 4px baseline. At desktop widths, use a fixed 280–320px sidebar with a fluid workspace and 20px gutters. Between 768px and 1279px, compress outer margins to 16px. Below 768px, use a single-column stream and an accessible slide-over navigation drawer.
+Use a strict 4px baseline. At desktop widths, use a fixed 280–320px sidebar with a fluid workspace and 20px gutters. Between 768px and 1279px, compress outer margins to 16px. At the 54.6875rem breakpoint and below, use a single-column stream and an accessible slide-over navigation drawer.
 
 Use 4px and 8px spacing within compact reference controls, 8px for related metadata, and 20px between logical blocks. Density should favor rapid scanning without reducing readability.
 
@@ -97,14 +79,11 @@ Inputs, buttons, chips, and rows use a 4px radius. Structural panes use 6px. Cod
 
 ### Buttons
 
-- Primary: antique-gold background, near-black text, 4px radius; brighter gold hover and a visible gold focus ring.
-- Secondary: secondary surface, structural border, off-white text; elevated hover.
-- Gold: transparent gold tint, gold text, gold border; reserved for important combined-copy actions.
-- Compact height 28px; standard height 34px.
+Use antique gold and dark text for the primary action. Secondary actions use charcoal with a structural border. Keep a visible focus ring and allow 44px for touch actions on narrow screens.
 
 ### Text Inputs & Regex Pattern Bars
 
-Use a 34px inset surface with a 1px border and 4px radius. Regex typography is monospaced and antique gold. Focus changes the border to gold. Long code remains on one line and scrolls within its own region.
+Use a 34px inset surface with a 1px border and 4px radius. Regex typography is monospaced and antique gold. Focus changes the border to gold. Long expressions wrap visually with pre-wrap and overflow-wrap. Copy uses the original string. Wide comparison tables scroll inside their own containers. The document must fit the viewport at 320 CSS pixels.
 
 ### Reference Chips & Filter Tags
 
@@ -121,3 +100,15 @@ Use a canvas container with 2px internal padding. Active items use the elevated 
 ### Cards & Group Panels
 
 Use the primary surface, a 1px structural border, and a 4px radius. Header bands may use an internal bottom border and 8px by 12px padding.
+
+### Inspection and navigation
+
+The native modal dialog opens from an explicit control, keeps the close action visible and restores focus on dismissal. Use a bottom sheet on narrow screens. A brief hover hint can duplicate visible content. Controls belong in the inspector. The passive map has keyboard controls and a searchable list. Missing icons use plain markers.
+
+Catalog and guide search share aliases and deep links into matching sections. Public filter choices belong in browser history. Private workspace search stays in memory. Keyboard shortcuts yield to editing fields, open dialogs and navigation drawers.
+
+### Private tools
+
+Keep snapshots, candidate choices and plan changes in compact rows. Label the source context and show known, missing and partial results in text. Keep comparison columns aligned. Stack swap fields on phones and let long names wrap. Large tree files, farm planning and regex composition load on demand. Avoid movement when reduced motion is requested.
+
+Keep the selected build and the active assistant context distinguishable. Show a compact heading and the human-readable skill name beside a custom group label. Use tabular numerals, explicit signs for differences and a named change column. Preserve readable four-column results for short numbers at 320 CSS pixels and allow local table scrolling for longer values. Highlight unmet requirements in text. In the passive map, use a dashed ring for allocations outside the active weapon set and expose the same assignment in the searchable list.

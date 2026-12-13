@@ -2,8 +2,10 @@
 
 import { Button } from "@base-ui/react/button";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
+import { Inspector } from "./inspector";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -21,6 +23,8 @@ import { getRegexEntry, regexSections, type RegexEntry as RegexEntryType } from 
 import { filterEntries, filterFarmGuides } from "@/src/lib/search";
 import { GuideSearchResults } from "@/src/components/guide-search-results";
 
+const FarmPlanner = dynamic(()=>import("./farm-planner"),{loading:()=> <p role="status">Opening session planner…</p>});
+
 const farmTypeLabels: Record<FarmGuide["farmTypes"][number], string> = {
   city: "City",
   transit: "Transit",
@@ -33,7 +37,8 @@ function resolveRegexEntries(ids: string[]): RegexEntryType[] {
   return ids.map(getRegexEntry).filter((entry): entry is RegexEntryType => Boolean(entry));
 }
 
-function SearchResults({ results, guides, summary, onClear }: {
+function SearchResults({ results, guides, summary, query, onClear }: {
+  query:string;
   results: ReturnType<typeof filterEntries>;
   guides: FarmGuide[];
   summary: string;
@@ -48,7 +53,7 @@ function SearchResults({ results, guides, summary, onClear }: {
           <p>{summary}</p>
         </div>
       </section>
-      <GuideSearchResults guides={guides} onSelect={onClear} />
+      <GuideSearchResults guides={guides} query={query} />
       <div className="entry-list">
         {results.length ? results.map(({ entry, section }) => (
           <div key={entry.id} className="search-result-wrap">
@@ -112,7 +117,10 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
                   {group.nodes.map((node) => (
                     <article className="farm-master-node" key={node.id}>
                       <GameArtwork asset={node.asset} size="item" />
-                      <div><strong>{node.name}</strong><p>{node.summary}</p></div>
+                      <div><Inspector title={node.name} image={node.asset} trigger={node.name}>
+                        <p className="breadcrumb">{section.name} · {group.label}</p>
+                        <p>{node.summary}</p><p>Check the references at the end of this guide before assigning points.</p>
+                      </Inspector><p>{node.summary}</p></div>
                     </article>
                   ))}
                 </div>
@@ -293,6 +301,7 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
 }
 
 function FarmGuideContent({ guide }: { guide: FarmGuide }) {
+  const [planner,setPlanner]=useState<"initial"|"open"|"hidden">("initial");
   const titleParts = guide.title.split("—");
   const displayTitle = titleParts.length > 1 ? titleParts.slice(1).join("—").trim() : guide.title;
   const featuredRegexGroup = guide.sections
@@ -322,6 +331,16 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
         ) : null}
       </section>
 
+      <div className="tool-row farm-toolbar">
+        <button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
+          <ListChecks size={16} aria-hidden="true"/>{planner==="open"?"Hide planner":"Plan a session"}
+        </button>
+        <span>Check items, save progress and record returns</span>
+      </div>
+      <section id="session" aria-label="Session planner" hidden={planner!=="open"}>
+        {planner!=="initial" && <FarmPlanner guide={guide}/>}
+      </section>
+
       {featuredRegexGroup ? (
         <section className="farm-section farm-regex-section farm-featured-regex" aria-labelledby="featured-regex-title">
           <SectionHeading id="featured-regex-title" title="Waystone regex" description={featuredRegexGroup.label} />
@@ -349,15 +368,33 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
       ) : null}
 
       <footer className="legal-note">
-        <p>Farm strategies created and tested by Ítalo Soares Campos.</p>
+        <p>Original farm strategies by Ítalo Soares Campos. Patch 1.0 playtesting and profitability are still unconfirmed.</p>
         <p>Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</p>
       </footer>
     </>
   );
 }
 
+function watchQuery(notify:()=>void){
+  window.addEventListener("popstate",notify);
+  window.addEventListener("regexile-query",notify);
+  return ()=>{window.removeEventListener("popstate",notify);window.removeEventListener("regexile-query",notify);};
+}
+function setQuery(value:string) {
+  const url=new URL(window.location.href);
+  if(value) url.searchParams.set("q",value);
+  else url.searchParams.delete("q");
+  window.history.replaceState(null,"",url);
+  window.dispatchEvent(new Event("regexile-query"));
+}
 export function FarmWorkspace({ guide }: { guide: FarmGuide }) {
-  const [query, setQuery] = useState("");
+  const query=useSyncExternalStore(watchQuery,()=>new URL(window.location.href).searchParams.get("q")??"",()=>"");
+  useEffect(()=>{
+    if(query || !/^#farm-section-\d+$/.test(window.location.hash)) return;
+    const target=document.getElementById(window.location.hash.slice(1));
+    const frame=requestAnimationFrame(()=>target?.scrollIntoView({block:"start"}));
+    return ()=>cancelAnimationFrame(frame);
+  },[guide.path,query]);
   const inputRef = useRef<HTMLInputElement>(null);
   const searching = Boolean(query.trim());
   const results = useMemo(() => searching ? filterEntries(regexSections, query) : [], [searching, query]);
@@ -367,10 +404,11 @@ export function FarmWorkspace({ guide }: { guide: FarmGuide }) {
   return (
     <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={guide.path} query={query} onQueryChange={setQuery} inputRef={inputRef}>
       <p className="sr-only" role="status">{searching ? summary : ""}</p>
-      {searching ? <SearchResults results={results} guides={guides} summary={summary} onClear={() => {
+      {searching ? <SearchResults results={results} guides={guides} query={query} summary={summary} onClear={() => {
         setQuery("");
         inputRef.current?.focus();
-      }} /> : <FarmGuideContent guide={guide} />}
+      }} /> : null}
+      <div hidden={searching}><FarmGuideContent guide={guide} /></div>
     </WorkspaceShell>
   );
 }

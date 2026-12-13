@@ -1,0 +1,310 @@
+.tree {
+  container: passives / inline-size;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: .75rem;
+}
+
+.tree header,
+.toolbar,
+.search,
+.search label,
+.detail,
+.list button {
+  display: flex;
+  gap: .45rem;
+  align-items: center;
+}
+
+.tree > header {
+  flex-wrap: wrap;
+  padding: .45rem 0;
+  gap: .25rem .85rem;
+}
+
+.tree > header strong {
+  font-size: .9rem;
+}
+
+.tree > header a {
+  margin-inline-start: auto;
+}
+
+.tree a, .tree summary {
+  color: var(--gold-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tree a:hover {
+  color: var(--text-primary);
+}
+
+.tree > header span,
+.tree p,
+.list small {
+  color: var(--text-secondary);
+  font-size: .67rem;
+  line-height: 1.45;
+  margin: .25rem 0;
+}
+
+.tree details {
+  padding: .25rem 0;
+  color: var(--text-secondary);
+}
+
+.tree summary {
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(14rem, 1fr);
+  gap: .8rem;
+  margin-block: .45rem;
+}
+
+.grid > * {
+  min-width: 0;
+}
+
+.map,
+.detail,
+.list,
+.search label,
+.search select,
+.toolbar button {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.map {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  background: var(--canvas);
+}
+
+.map canvas {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: clamp(14rem, 42vh, 23rem);
+  touch-action: none;
+  cursor: grab;
+  border-radius: var(--radius);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.map canvas:active {
+  cursor: grabbing;
+}
+
+.map > p {
+  margin: 0;
+  padding: .35rem .55rem;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  padding: .25rem;
+  gap: .2rem;
+}
+
+.toolbar button,
+.search label,
+.search select,
+.tree > button,
+.list button {
+  min-height: 2.2rem;
+  background: var(--surface-primary);
+  color: inherit;
+  cursor: pointer;
+}
+
+.toolbar button {
+  display: grid;
+  place-content: center;
+  width: 2.2rem;
+  padding: .3rem;
+}
+
+.toolbar button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.detail {
+  margin-top: .45rem;
+  align-items: flex-start;
+  padding: .6rem;
+  background: var(--surface-secondary);
+}
+
+.detail > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail strong {
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.detail .stat {
+  color: #b5c8f2;
+  font-size: .73rem;
+  margin-block: .1rem;
+}
+
+.detail .marker,
+.detail .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.marker,
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-repeat: no-repeat;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.marker {
+  position: relative;
+}
+
+.marker::before {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border: 2px solid var(--gold);
+  transform: rotate(45deg);
+}
+
+.search {
+  gap: .3rem;
+  flex-wrap: wrap;
+}
+
+.search label {
+  flex: 2 1 7.5rem;
+  cursor: text;
+  padding-inline: .4rem;
+  color: var(--text-secondary);
+}
+
+.search input {
+  width: 100%;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  outline: none;
+  padding: 0;
+  min-width: 0;
+  font: inherit;
+}
+
+.search label:focus-within,
+.tree :is(button, canvas, select, a, summary):focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.search select {
+  flex: 1 1 5.5rem;
+  padding: .3rem;
+  font: inherit;
+}
+
+.list {
+  overflow-y: auto;
+  max-height: clamp(13rem, 48vh, 25rem);
+  background: var(--canvas);
+}
+
+.list:empty {
+  display: none;
+}
+
+.list button {
+  width: 100%;
+  padding: .36rem .5rem;
+  font: inherit;
+  text-align: start;
+  border: 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.list button:hover,
+.toolbar button:enabled:hover {
+  background: var(--surface-elevated);
+  border-color: var(--gold);
+}
+
+.list button[aria-pressed="true"] {
+  border-inline-start: 3px solid var(--gold-bright);
+  padding-inline-start: calc(.5rem - 3px);
+  color: var(--gold-bright);
+  background: var(--gold-tint);
+}
+
+.list small {
+  display: block;
+  margin: 0;
+}
+
+.list .more {
+  justify-content: center;
+  color: var(--gold-bright);
+}
+
+@container passives (max-width: 38rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tree > header a {
+    margin-inline-start: 0;
+  }
+
+  .map canvas {
+    height: clamp(11rem, 34vh, 17rem);
+  }
+
+  .list {
+    max-height: 15rem;
+  }
+}
+
+@container passives (max-width: 23rem) {
+  .map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container passives (max-width: 19rem) {
+  .detail {
+    flex-wrap: wrap;
+  }
+
+  .detail > div {
+    flex-basis: calc(100% - 3rem);
+  }
+
+  .search label,
+  .search select {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+}
