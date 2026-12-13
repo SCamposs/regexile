@@ -9,6 +9,7 @@ import { checkSecrets } from "../domain/pob/xml";
 import { prepareSheet } from "./sheet";
 import { gameName, isGearSlot, itemSummary } from "./sheet-items";
 import { readSession } from "./session";
+import { pobName } from "./pob-link";
 import { fieldSchema, identityKey, panelFields, panelLinesSchema, parsePanel, profileNameSchema,
   valueSchema, type Field, type PanelValue } from "./panel-ocr";
 
@@ -35,6 +36,7 @@ const profile = z.strictObject({
   id:uuid, label:profileNameSchema, observedName:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   observations:z.partialRecord(fieldSchema, panelObservation), lastCaptureAt:at.nullable(),
   reference:reference.nullable(), candidates:z.array(item).max(maxCandidates), session:z.array(signal).max(2),
+  pobCharacter:pobName.optional(),
 });
 const stateSchema = z.strictObject({
   version:z.literal(2), accessEnabled:z.boolean(), activeId:uuid.nullable(), profiles:z.array(profile).max(12),
@@ -56,6 +58,8 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterCapture"),lines:panelLinesSchema,profileId:uuid.optional(),capturedAt:at.optional()}),
   z.strictObject({action:z.literal("characterAccess"),enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES)}),
+  z.strictObject({action:z.literal("characterPobLink"),profileId:uuid,name:pobName}),
+  z.strictObject({action:z.literal("characterPobImport"),profileId:uuid,name:pobName,text:z.string().min(1).max(POB_INPUT_BYTES)}),
   z.strictObject({action:z.literal("characterItem"),profileId:uuid,raw:z.string().min(1).max(8192)}),
   z.strictObject({action:z.literal("characterDiscardItem"),profileId:uuid,id:uuid}),
   z.strictObject({action:z.literal("characterSession"),profileId:uuid,path:z.string().min(1).max(2048)}),
@@ -155,14 +159,14 @@ function activeProfile(state:State) {
   return state.profiles.find(p=>p.id===state.activeId);
 }
 
-const { id:_id, observedName:_observedName, ...characterShape }=profile.shape;
-void _id; void _observedName;
+const { id:_id, observedName:_observedName, pobCharacter:_pobCharacter, ...characterShape }=profile.shape;
+void _id; void _observedName; void _pobCharacter;
 
 const publicShape=z.strictObject({
   ...characterShape,
   unknownFields:z.array(fieldSchema),
 });
-const frontendShape=publicShape.extend({id:uuid});
+const frontendShape=publicShape.extend({id:uuid,pobCharacter:pobName.optional()});
 
 export const characterOutputSchema=z.strictObject({
   game:z.literal("PoE2"), access:z.enum(["granted","disabled","unavailable"]),
@@ -170,8 +174,8 @@ export const characterOutputSchema=z.strictObject({
 });
 
 function view(p:z.infer<typeof profile>) {
-  const {id,observedName,...character}=p;
-  void id; void observedName;
+  const {id,observedName,pobCharacter,...character}=p;
+  void id; void observedName; void pobCharacter;
   return { ...character, unknownFields:panelFields.filter(key=>!Object.hasOwn(p.observations,key)) };
 }
 
@@ -190,7 +194,7 @@ function ui(state:State, extra:Context={}) {
     ok:true as const,
     activeId:state.activeId, accessEnabled:state.accessEnabled,
     profiles:state.profiles.map(({id,label})=>({id,label})),
-    active:active ? frontendShape.parse({ ...view(active), id:active.id }) : null,
+    active:active ? frontendShape.parse({ ...view(active), id:active.id, pobCharacter:active.pobCharacter }) : null,
     ...extra,
   };
 }
@@ -300,6 +304,13 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         if(!active || active.id!==input.profileId) throw new CharacterError("Selecione o personagem correto antes de atualizar a ficha.");
         switch(input.action) {
           case "characterImport": putImport(active,input.text,now); break;
+          case "characterPobLink":
+            active.pobCharacter=input.name;
+            break;
+          case "characterPobImport":
+            if(active.pobCharacter!==input.name) throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
+            putImport(active,input.text,now);
+            break;
           case "characterItem": {
             const candidate=buildCandidate(input.raw,now);
             if(active.candidates.some(c=>c.description===candidate.description))

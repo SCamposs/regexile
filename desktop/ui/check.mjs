@@ -74,6 +74,12 @@ try {
           } else if (action === "characterAccess") {
             state = { ...state, accessEnabled: payload.enabled };
             data = state;
+          } else if (action === "characterPobLink") {
+            state = { ...state, active:{...state.active,pobCharacter:payload.name} };
+            data = state;
+          } else if (action === "build.refreshPob") {
+            state = { ...state, active:{...state.active,reference:{sheet:"Referência da ponte",capturedAt:at,equipment:[]}} };
+            data = {...state,pobNotice:"Referência atualizada pelo PoB2."};
           } else if (["build.import", "build.reload", "build.paste"].includes(action)) {
             const sheet = action === "build.paste" ? "Referência colada 840" :
               action === "build.import" ? "Referência inicial 669" : "Referência atualizada 706";
@@ -129,11 +135,18 @@ try {
   assert.equal(await page.getByRole("button", { name: "Recarregar arquivo salvo" }).count(), 0);
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "build.paste")?.payload),
     { profileId: "test-profile" });
+  await page.getByRole("button", { name: "Vincular personagem do PoB2" }).click();
+  await page.getByRole("textbox", { name: "Nome exato do personagem no jogo" }).fill("QA_One");
+  await page.getByRole("button", { name: "Vincular personagem", exact: true }).click();
+  await page.getByRole("button", { name: "Atualizar do PoB2" }).click();
+  await page.getByText("Referência atualizada pelo PoB2.").waitFor();
   await page.getByRole("tab", { name: "Ajustes" }).click();
   await page.getByRole("button", { name: "Liberar leitura" }).click();
   await page.getByText("Leitura liberada").waitFor();
   await page.getByRole("button", { name: "Configurar no Codex" }).click();
   await page.getByText(/mcp_servers.regexile_character/).waitFor();
+  await page.getByRole("button", { name: "Configurar no ChatGPT web" }).click();
+  await page.getByRole("button", { name: "Copiar pedido de configuração web" }).waitFor();
   await page.getByRole("button", { name: "Retirar acesso" }).click();
   await page.getByText("Leitura bloqueada").waitFor();
   await page.getByRole("button", { name: "Abrir Client.txt" }).click();

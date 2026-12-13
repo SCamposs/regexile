@@ -10,6 +10,7 @@ export type Observed = Observation & {
 
 export type Profile = { id: string; label: string };
 export type Character = Profile & {
+  pobCharacter?: string;
   observations: Record<string, Observed>;
   lastCaptureAt: string | null;
   unknownFields: string[];
@@ -35,6 +36,7 @@ export type CharacterState = {
   updatedFields?: string[];
   mcpCommand?: string;
   referenceReloadAvailable?: boolean;
+  pobNotice?: string;
   hotkey?: Hotkey;
 };
 

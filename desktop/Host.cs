@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Globalization;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -34,6 +33,7 @@ namespace Regexile {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     readonly string folder = AppDomain.CurrentDomain.BaseDirectory;
+    static string nodeExecutable;
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = PayloadLimit, RecursionLimit = 32 };
     readonly CancellationTokenSource shutdown = new CancellationTokenSource();
     readonly Dictionary<string,string> referencePaths = new Dictionary<string,string>();
@@ -261,6 +261,12 @@ namespace Regexile {
             return state;
           case "build.import": return await Import(Property(payload,"profileId"));
           case "build.paste": return await PasteReference(Property(payload,"profileId"));
+          case "build.refreshPob":
+            var updated=await Call(new {action="pobRefresh",profileId=Property(payload,"profileId")},45);
+            referencePaths.Remove(Property(payload,"profileId"));
+            updated["referenceReloadAvailable"]=false;
+            return updated;
+          case "pob.install": return await InstallPobLink();
           case "build.reload":
             string selected=Property(payload,"profileId"), path;
             if (selected==null || !referencePaths.TryGetValue(selected,out path))
@@ -279,7 +285,7 @@ namespace Regexile {
             return capture;
           case "capture.discard": ClearPending(); return await Call(new {action="characterState"});
           case "characterState": case "characterCreate": case "characterSelect":
-          case "characterAccess": case "characterDiscardItem": case "characterClearSession": break;
+          case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
           case "mcp.grant": action="characterAccess"; Merge(payload,"enabled",true); break;
           case "mcp.revoke": action="characterAccess"; Merge(payload,"enabled",false); break;
           default: throw new InvalidDataException();
@@ -345,12 +351,32 @@ namespace Regexile {
       } finally { modal=false; }
       return await Call(new {action="characterSession",profileId,path=picker.FileName});
     }
+    async Task<object> InstallPobLink() {
+      var picker=new OpenFileDialog { Filter="Executável do PoB2|*.exe",CheckFileExists=true,
+        Title="Selecione o executável do Path of Building 2" };
+      modal=true;
+      try {
+        if(picker.ShowDialog(window)!=true) return await Call(new {action="characterState"});
+      } finally { modal=false; }
+      return await Call(new {action="pobInstall",exe=picker.FileName});
+    }
 
     static string NodeExecutable() {
-      using (var file=Assembly.GetExecutingAssembly().GetManifestResourceStream("Runtime"))
-      using (var reader=new StreamReader(file)) return reader.ReadToEnd().Trim();
+      if(nodeExecutable!=null) return nodeExecutable;
+      var folders=new List<string> { AppDomain.CurrentDomain.BaseDirectory,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs") };
+      folders.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator));
+      foreach(var raw in folders) {
+        var directory=raw.Trim().Trim('"');
+        if(String.IsNullOrEmpty(directory) || !Path.IsPathRooted(directory) || directory.StartsWith(@"\\",StringComparison.Ordinal)) continue;
+        try {
+          var candidate=Path.Combine(directory,"node.exe");
+          if(File.Exists(candidate)) return nodeExecutable=Path.GetFullPath(candidate);
+        } catch(ArgumentException) {}
+      }
+      throw new UserError("Instale o Node.js 22 ou coloque node.exe na pasta do Companion.");
     }
-    async Task<IDictionary<string,object>> Call(object command) {
+    async Task<IDictionary<string,object>> Call(object command,int timeoutSeconds=35) {
       var start = new ProcessStartInfo(NodeExecutable(),"\""+Path.Combine(folder,"bridge.cjs")+"\"") {
         CreateNoWindow=true, UseShellExecute=false, WorkingDirectory=Path.GetFullPath(Path.Combine(folder,@"..\..")),
         RedirectStandardOutput=true, RedirectStandardError=true, RedirectStandardInput=true,
@@ -369,7 +395,7 @@ namespace Regexile {
           var stderr = process.StandardError.ReadToEndAsync();
           var bytes=Encoding.UTF8.GetBytes(json.Serialize(command));
           var write=process.StandardInput.BaseStream.WriteAsync(bytes,0,bytes.Length);
-          var timeout=Task.Delay(TimeSpan.FromSeconds(35), shutdown.Token);
+          var timeout=Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), shutdown.Token);
           if (await Task.WhenAny(write,timeout) != write) throw new TimeoutException();
           await write;
           process.StandardInput.Close();

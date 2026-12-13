@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -26,9 +27,45 @@ function request(message) {
 }
 
 const client=new Client({name:"regexile-check",version:"2.0.0"});
+async function simulatedRefresh(profileId,code) {
+  const child=spawn(process.execPath,[join(folder,"bridge.cjs")],{env,windowsHide:true,stdio:["pipe","pipe","ignore"]});
+  let stdout="";
+  child.stdout.setEncoding("utf8").on("data",chunk=>{stdout+=chunk;});
+  const ended=new Promise((resolve,reject)=>{
+    child.once("error",reject);
+    child.once("close",status=>resolve(status));
+  });
+  void ended.catch(()=>{});
+  child.stdin.end(JSON.stringify({action:"pobRefresh",profileId}));
+  try {
+    const ticket=join(scratch,"Regexile","Companion","pob-request.json");
+    let info;
+    for(let i=0;i<80 && !info;i++) {
+      try { info=JSON.parse(readFileSync(ticket,"utf8")); }
+      catch { await delay(25); }
+    }
+    assert.ok(info,"PoB2 refresh must advertise a local rendezvous");
+    const origin="http://127.0.0.1:"+info.port;
+    const headers={Authorization:"Bearer "+info.key};
+    const request=await (await fetch(origin+"/request",{headers})).json();
+    assert.deepEqual(request,{version:1,name:"QA_One"});
+    await fetch(origin+"/reply",{method:"POST",headers,body:JSON.stringify({name:request.name,league:"Standard",code})});
+    assert.equal(await ended,0);
+    assert.equal(JSON.parse(stdout).ok,true,stdout);
+  } finally {
+    if(child.exitCode===null) child.kill();
+    await ended.catch(()=>{});
+  }
+}
 try {
   for (const artifact of ["Regexile Companion.exe","WebView2Loader.dll","ui/index.html","ui/app.js","ui/app.css"])
     assert.ok(existsSync(join(folder,artifact)), "Missing packaged file: "+artifact);
+  const localPaths=[process.cwd(),process.cwd().replaceAll("\\","/")];
+  for(const binary of ["Regexile Companion.exe","panel-capture.exe","mcp.cjs","bridge.cjs","ui/app.js"]) {
+    const data=readFileSync(join(folder,binary));
+    for(const path of localPaths) for(const encoding of ["utf8","utf16le"])
+      assert.ok(!data.includes(Buffer.from(path,encoding)),"Build contains the local checkout path: "+binary);
+  }
   const fixture = spawnSync(join(folder,"Regexile Companion.exe"),["--check"],hidden);
   assert.equal(fixture.status,0,fixture.error?.message || fixture.stderr || "OCR synthetic image check failed");
   const lines = fixture.stdout.trim().split(/\r?\n/).filter(line=>line.trim());
@@ -62,6 +99,13 @@ try {
   assert.equal(imported.observations.life.value,669);
   assert.equal(bridgeReply({action:"characterImport",profileId:created.activeId,text:"código incompleto"}).ok,false);
   assert.deepEqual((await read()).character.reference,imported.reference);
+  request({action:"characterPobLink",profileId:created.activeId,name:"QA_One"});
+  const improved=deflateSync(readFileSync("tests/pob/ice-upgrade.xml")).toString("base64url");
+  await simulatedRefresh(created.activeId,improved);
+  const refreshed=(await read()).character;
+  assert.notDeepEqual(refreshed.reference.equipment,imported.reference.equipment);
+  assert.equal(refreshed.observations.life.value,669);
+  assert.equal("pobCharacter" in refreshed,false);
   request({action:"characterCapture",profileId:created.activeId,lines:["Character","Life 706"]});
   assert.equal((await read()).character.observations.life.value,706);
   assert.equal((await read()).character.observations.fireResistance.value,-33);

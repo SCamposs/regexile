@@ -15,6 +15,14 @@ Para importar sem arquivo, atualize **Passive Tree and Jewels** e **Items and Sk
 
 Para atualizar a referência sem escolher o arquivo de novo, reimporte o seu personagem no PoB2, salve o mesmo XML e clique em **Recarregar arquivo salvo** no Companion. A associação vale durante a sessão, por perfil. Salvar no PoB2 grava a build aberta. A consulta à conta acontece quando você reimporta as passivas e os itens no PoB2. [Importação do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L53-L156).
 
+## Atualizar do PoB2 com um clique
+
+1. No Companion, selecione o perfil e abra **Equipamento → Vincular personagem do PoB2**. Digite o nome exato do personagem e vincule.
+2. Em **Instalar ponte no PoB2**, escolha o executável da instalação PoB2 0.25.0. A instalação acrescenta um módulo local e guarda uma cópia do Launch.lua como Launch.lua.regexile-original. Reabra o PoB2 uma vez e confira se a sessão da GGG continua autenticada.
+3. Com o PoB2 aberto, clique em **Atualizar do PoB2** no Companion. A ponte solicita a ficha do personagem vinculado, monta uma build separada em memória e devolve seu código. A próxima consulta pelo MCP lê a nova referência.
+
+O vínculo aceita letras ASCII, números e sublinhado. A consulta usa a autenticação e os limites da API do PoB2. Se a sessão expirar, entre novamente dentro do PoB2. A extensão dispensa XML salvo e a área de transferência. O MCP não pode solicitar atualizações. Uma atualização do PoB2 pode remover o ponto de entrada da ponte. Para retirar a ponte, feche o PoB2 e restaure o Launch.lua guardado, desde que corresponda à mesma versão instalada. Após uma atualização, preserve o Launch.lua novo e retire apenas o bloco marcado REGEXILE POB2 LINK se ele ainda estiver lá.
+
 ## Consultar a build no Codex
 
 Na área de conexão do Companion, libere o acesso para o perfil ativo. Em **Settings → MCP servers** no Codex local, adicione um servidor STDIO. Use o executável Node e o caminho do arquivo `mcp.cjs` da sua instalação. A interface do Companion mostra a configuração desta cópia do aplicativo.
@@ -30,11 +38,19 @@ env_vars = ["LOCALAPPDATA"]
 
 Com o servidor disponível, pergunte no Codex “Consulte o Regexile Companion e veja quais resistências são conhecidas e quando foram lidas”. A ferramenta `get_current_character` relê o perfil ativo sempre que chamada. Atualizações aparecem na próxima consulta. Trocar de personagem revoga a autorização anterior. Você também pode retirar o acesso a qualquer momento. O Codex pode transmitir os dados lidos à OpenAI para responder à conversa. [MCP no Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
 
+Os caminhos exibidos na configuração do Codex são calculados na instalação em que o Companion roda. Se mover a pasta, gere a configuração novamente e atualize a entrada do Codex.
+
+## ChatGPT web
+
+O ChatGPT web precisa de um workspace que permita servidores MCP personalizados e de um endpoint remoto HTTPS autenticado ou um túnel oficial compatível. O caminho Windows do servidor STDIO serve à configuração do Codex local. O botão **Copiar pedido de configuração web** gera um texto sem caminhos privados ou credenciais para verificar a elegibilidade e planejar a conexão.
+
+O [MCP personalizado no ChatGPT web](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) está documentado para workspaces Business, Enterprise e Edu, conforme permissões. O [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) tem requisitos próprios, incluindo uma chave de execução do túnel. O Companion não cria um endpoint acessível pela web.
+
 ## Build local
 
-Use Windows x64, Node.js 22, Microsoft Edge WebView2 Runtime, .NET Framework e Visual Studio Build Tools com C++ e Windows SDK. Execute `npm ci` e `npm run companion:build` na raiz do repositório. O build empacota a UI React/Base UI, o bridge, o OCR local e o servidor MCP. O SDK WebView2 e os arquivos OCR são baixados com versões e SHA-256 fixados. O executável usa o Node selecionado no momento da compilação. Gere novamente se mudar de instalação do Node. Veja os [pré-requisitos e limites da captura](../desktop/capture/README.md).
+Use Windows x64, Node.js 22, Microsoft Edge WebView2 Runtime, .NET Framework e Visual Studio Build Tools com C++ e Windows SDK. Execute `npm ci` e `npm run companion:build` na raiz do repositório. O build empacota a UI React/Base UI, o bridge, o OCR local e o servidor MCP. O SDK WebView2 e os arquivos OCR são baixados com versões e SHA-256 fixados. Veja os [pré-requisitos e limites da captura](../desktop/capture/README.md).
 
-O build é local e sem assinatura. O projeto web mantém sua própria ficha Markdown. Veja o [redesenho e critérios de aceitação](companion-redesign.md).
+O build é local e sem assinatura. Em execução, o Companion procura o Node.js na sua pasta, na instalação padrão do Windows e no PATH. O projeto web mantém sua própria ficha Markdown. Veja o [redesenho e critérios de aceitação](companion-redesign.md).
 
 ## Verificação local
 

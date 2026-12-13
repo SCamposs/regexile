@@ -149,15 +149,16 @@ export function CharacterDetails({ active }: { active: Character }) {
   </>;
 }
 
-export function Equipment({ active, busy, act, reloadAvailable }: {
-  active: Character | null; busy: boolean; act: Act; reloadAvailable: boolean;
+export function Equipment({ active, busy, act, reloadAvailable, pobNotice }: {
+  active: Character | null; busy: boolean; act: Act; reloadAvailable: boolean; pobNotice?:string;
 }) {
   const [text, setText] = useState("");
   if (!active) return <p className="empty-note">Crie ou selecione um personagem para guardar uma referência e itens.</p>;
   return <div className="detail-stack">
     <section aria-labelledby="equipment-title">
       <h2 id="equipment-title">Referência do PoB2</h2>
-      <p>No PoB2, atualize a build, abra Import/Export e use Generate → Copy. Depois cole o código no perfil selecionado.</p>
+      <PobLink key={active.id} active={active} busy={busy} act={act} notice={pobNotice} />
+      <p>Você também pode importar um arquivo ou usar Generate → Copy no PoB2 e colar o código.</p>
       <div className="toolbar">
         <Button className="action primary" disabled={busy} onClick={() => void act("build.paste", { profileId: active.id })}>
           <ClipboardPaste size={16} aria-hidden /> Colar código do PoB2
@@ -208,6 +209,37 @@ export function Equipment({ active, busy, act, reloadAvailable }: {
   </div>;
 }
 
+function PobLink({active,busy,act,notice}:{active:Character;busy:boolean;act:Act;notice?:string}) {
+  const [name,setName]=useState(active.pobCharacter??active.label);
+  const linked=active.pobCharacter;
+  return <div className="setup-section">
+    {linked && <div className="toolbar">
+      <Button className="action primary" disabled={busy}
+        onClick={()=>void act("build.refreshPob",{profileId:active.id})}>Atualizar do PoB2</Button>
+      <span className="secondary">Vinculado a {linked}</span>
+    </div>}
+    <Disclosure label={linked?"Configurar ponte do PoB2":"Vincular personagem do PoB2"}>
+      <p>Instale a ponte na sua instalação do PoB2 0.25.0 e reabra o PoB2. Deixe o PoB2 aberto e autorizado durante a atualização.</p>
+      <form className="item-form" onSubmit={event=>{
+        event.preventDefault();
+        void act("characterPobLink",{profileId:active.id,name:name.trim()});
+      }}>
+        <label>Nome exato do personagem no jogo
+          <input value={name} maxLength={48} onChange={event=>setName(event.target.value)} />
+        </label>
+        <div className="toolbar">
+          <Button type="submit" className="action" disabled={busy || !/^[A-Za-z0-9_]{1,48}$/.test(name.trim())}>
+            Vincular personagem
+          </Button>
+          <Button type="button" className="action" disabled={busy}
+            onClick={()=>void act("pob.install")}>Instalar ponte no PoB2</Button>
+        </div>
+      </form>
+    </Disclosure>
+    {notice && <p role="status">{notice}</p>}
+  </div>;
+}
+
 export function Setup({ state, hotkey, act, busy }: {
   state: CharacterState; hotkey: Hotkey; act: Act; busy: boolean;
 }) {
@@ -244,10 +276,23 @@ export function Setup({ state, hotkey, act, busy }: {
         <pre><code>{state.mcpCommand}</code></pre>
         <CopyButton value={state.mcpCommand} label="Copiar configuração" privateText />
       </Disclosure>}
+      <Disclosure label="Configurar no ChatGPT web" className="mcp-command">
+        <p>O ChatGPT web precisa de um workspace elegível e de um endpoint MCP remoto. A configuração STDIO acima é para o Codex local.</p>
+        <CopyButton value={webMcpPrompt} label="Copiar pedido de configuração web" privateText />
+      </Disclosure>
     </section>
     {state.active && <Session active={state.active} act={act} busy={busy} />}
   </div>;
 }
+
+const webMcpPrompt = [
+  "Quero consultar meu personagem de Path of Exile 2 no ChatGPT web via MCP.",
+  "O Regexile Companion já tem um servidor local STDIO somente leitura com a ferramenta get_current_character.",
+  "Confira a disponibilidade de MCP personalizado e minhas permissões neste workspace.",
+  "Se houver suporte, explique como conectar um endpoint remoto HTTPS autenticado ou um túnel oficial compatível.",
+  "Preserve a revogação de acesso do Companion e limite a conexão à ferramenta de leitura.",
+  "Não publique nada nem peça tokens, arquivos de configuração locais ou credenciais nesta conversa.",
+].join("\n");
 
 function Session({ active, act, busy }: { active: Character; act: Act; busy: boolean }) {
   const profileId = active.id;

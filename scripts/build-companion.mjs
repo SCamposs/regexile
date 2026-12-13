@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { prepareWebView2 } from "./webview2-sdk.mjs";
 import { buildPanelCapture } from "./build-panel-capture.mjs";
@@ -9,9 +9,9 @@ if (process.platform!=="win32" || process.arch!=="x64") throw new Error("Build o
 const out=resolve("build/companion-v2");
 const ui=join(out,"ui");
 mkdirSync(join(ui,"fonts"),{recursive:true});
+mkdirSync(join(out,"pob"),{recursive:true});
+copyFileSync("desktop/pob/regexile-link.lua",join(out,"pob","regexile-link.lua"));
 const framework=join(process.env.SystemRoot,"Microsoft.NET/Framework64/v4.0.30319");
-const nodePath=join(out,"node.path");
-writeFileSync(nodePath,process.execPath,"utf8");
 
 const bundle={bundle:true,tsconfig:"tsconfig.json",legalComments:"eof",logLevel:"warning"};
 await build({
@@ -34,7 +34,7 @@ const systemRefs=["System","System.Core","System.Web.Extensions","System.Xaml","
 const exe=join(out,"Regexile Companion.exe");
 execFileSync(join(framework,"csc.exe"),[
   "/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001","/warnaserror+",
-  "/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),"/resource:"+nodePath+",Runtime",
+  "/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),
   ...systemRefs.map(name=>"/reference:"+join(framework,name+".dll")),
   ...webview.map(path=>"/reference:"+path),
   resolve("desktop/Host.cs"),resolve("desktop/Capture.cs"),

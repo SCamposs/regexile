@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -99,10 +99,15 @@ export async function buildPanelCapture(directory) {
   assets.forEach((file, index) => copyFileSync(file, join(ocr, dependencies[index + 1].name)));
   copyFileSync(resolve("desktop/capture/NOTICE.md"), join(ocr, "NOTICE.md"));
   const exe = join(out, "panel-capture.exe");
-  execFileSync(compiler, ["/nologo", "/std:c++20", "/EHsc", "/MT", "/O2", "/W4", "/WX",
-    "/permissive-", "/utf-8", "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/I" + headers,
-    "/Fo" + join(out, "panel-capture.obj"), "/Fe" + exe, resolve("desktop/capture/panel-capture.cpp"),
-    "/link", "user32.lib"], { env, windowsHide: true, stdio: "inherit" });
+  const object=join(cache,randomUUID()+".obj");
+  try {
+    execFileSync(compiler, ["/nologo", "/std:c++20", "/EHsc", "/MT", "/O2", "/W4", "/WX",
+      "/permissive-", "/utf-8", "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/I" + headers,
+      "/Fo" + object, "/Fe" + exe, join("desktop","capture","panel-capture.cpp"),
+      "/link", "user32.lib"], { env, windowsHide: true, stdio: "inherit" });
+  } finally {
+    rmSync(object,{force:true});
+  }
   return exe;
 }
 
