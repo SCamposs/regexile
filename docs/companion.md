@@ -11,6 +11,8 @@ A captura depende do idioma, da escala e de um painel legível. Leituras inváli
 
 Você pode complementar o perfil com XML ou código do PoB2 e colar o texto de uma peça copiada no jogo. Uma peça candidata continua separada do equipamento observado. O PoB2 fornece uma referência importada. A data da importação local não indica uma sincronização com a conta.
 
+Para atualizar a referência sem escolher o arquivo de novo, reimporte o seu personagem no PoB2, salve o mesmo XML e clique em **Recarregar arquivo salvo** no Companion. A associação vale durante a sessão, por perfil. Salvar no PoB2 grava a build aberta. A consulta à conta acontece quando você reimporta as passivas e os itens no PoB2. [Importação do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L53-L156).
+
 ## Consultar a build no Codex
 
 Na área de conexão do Companion, libere o acesso para o perfil ativo. Em **Settings → MCP servers** no Codex local, adicione um servidor STDIO. Use o executável Node e o caminho do arquivo `mcp.cjs` da sua instalação. A interface do Companion mostra a configuração desta cópia do aplicativo.

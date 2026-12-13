@@ -34,6 +34,7 @@ export type CharacterState = {
   pendingCapture?: PendingCapture;
   updatedFields?: string[];
   mcpCommand?: string;
+  referenceReloadAvailable?: boolean;
   hotkey?: Hotkey;
 };
 

@@ -149,16 +149,23 @@ export function CharacterDetails({ active }: { active: Character }) {
   </>;
 }
 
-export function Equipment({ active, busy, act }: { active: Character | null; busy: boolean; act: Act }) {
+export function Equipment({ active, busy, act, reloadAvailable }: {
+  active: Character | null; busy: boolean; act: Act; reloadAvailable: boolean;
+}) {
   const [text, setText] = useState("");
   if (!active) return <p className="empty-note">Crie ou selecione um personagem para guardar uma referência e itens.</p>;
   return <div className="detail-stack">
     <section aria-labelledby="equipment-title">
       <h2 id="equipment-title">Referência do PoB2</h2>
       <p>Importe uma build para complementar a captura com equipamentos, gemas e passivas.</p>
-      <Button className="action" disabled={busy} onClick={() => void act("build.import", { profileId: active.id })}>
-        <FolderOpen size={16} aria-hidden /> {active.reference ? "Atualizar referência" : "Importar build"}
-      </Button>
+      <div className="toolbar">
+        {reloadAvailable && <Button className="action primary" disabled={busy}
+          onClick={() => void act("build.reload", { profileId: active.id })}>Recarregar arquivo salvo</Button>}
+        <Button className="action" disabled={busy} onClick={() => void act("build.import", { profileId: active.id })}>
+          <FolderOpen size={16} aria-hidden /> {active.reference ? "Escolher arquivo" : "Importar build"}
+        </Button>
+      </div>
+      {reloadAvailable && <p className="secondary">Salve no PoB2 e recarregue aqui. O arquivo fica associado ao perfil até fechar o Companion.</p>}
       {active.reference && <div className="reference">
         <p>Importada em {timeLabel(active.reference.capturedAt)}</p>
         <ul className="candidate-list">

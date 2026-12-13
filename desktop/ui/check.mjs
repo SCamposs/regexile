@@ -74,6 +74,12 @@ try {
           } else if (action === "characterAccess") {
             state = { ...state, accessEnabled: payload.enabled };
             data = state;
+          } else if (action === "build.import" || action === "build.reload") {
+            const sheet = action === "build.import" ? "Referência inicial 669" : "Referência atualizada 706";
+            state = { ...state, referenceReloadAvailable: true, active: {
+              ...state.active, reference: { sheet, capturedAt: at, equipment: [] },
+            } };
+            data = state;
           } else if (action === "session.open") {
             return window.emit({ id, ok: false, error: "Leitura do registro indisponível." });
           } else if (action === "window.compact") {
@@ -111,6 +117,12 @@ try {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Referência do PoB2" }).waitFor();
+  await page.getByRole("button", { name: "Importar build" }).click();
+  await page.getByRole("button", { name: "Recarregar arquivo salvo" }).click();
+  await page.getByRole("button", { name: "Ver referência do PoB2" }).click();
+  await page.getByText("Referência atualizada 706").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "build.reload")?.payload),
+    { profileId: "test-profile" });
   await page.getByRole("tab", { name: "Ajustes" }).click();
   await page.getByRole("button", { name: "Liberar leitura" }).click();
   await page.getByText("Leitura liberada").waitFor();

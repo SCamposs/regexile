@@ -36,6 +36,7 @@ namespace Regexile {
     readonly string folder = AppDomain.CurrentDomain.BaseDirectory;
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = PayloadLimit, RecursionLimit = 32 };
     readonly CancellationTokenSource shutdown = new CancellationTokenSource();
+    readonly Dictionary<string,string> referencePaths = new Dictionary<string,string>();
     readonly Window window;
     readonly WebView2 view = new WebView2();
     HwndSource source;
@@ -259,6 +260,11 @@ namespace Regexile {
             WindowState();
             return state;
           case "build.import": return await Import(Property(payload,"profileId"));
+          case "build.reload":
+            string selected=Property(payload,"profileId"), path;
+            if (selected==null || !referencePaths.TryGetValue(selected,out path))
+              throw new UserError("Escolha um arquivo do PoB2 primeiro.");
+            return await ReadReference(selected,path);
           case "session.open": return await Session(Property(payload,"profileId"));
           case "item.add":
             return await Call(new {action="characterItem",profileId=Property(payload,"profileId"),raw=Property(payload,"text")});
@@ -296,7 +302,17 @@ namespace Regexile {
       try {
         if (picker.ShowDialog(window) != true) return await Call(new { action="characterState" });
       } finally { modal=false; }
-      using (var file = File.OpenRead(picker.FileName)) {
+      var result=await ReadReference(profileId,picker.FileName);
+      referencePaths[profileId]=picker.FileName;
+      result["referenceReloadAvailable"]=true;
+      return result;
+    }
+    async Task<IDictionary<string,object>> ReadReference(string profileId,string path) {
+      FileStream stream;
+      try { stream=File.OpenRead(path); }
+      catch (IOException) { throw new UserError("O arquivo não está disponível. Selecione-o novamente após salvar no PoB2."); }
+      catch (UnauthorizedAccessException) { throw new UserError("O Companion não conseguiu ler esse arquivo."); }
+      using (var file=stream) {
         if (file.Length > 1048576) throw new UserError("Escolha um XML ou código salvo de até 1 MiB.");
         using (var reader = new StreamReader(file,new UTF8Encoding(false,true))) {
           string text = await reader.ReadToEndAsync();
@@ -347,6 +363,8 @@ namespace Regexile {
           var values=json.DeserializeObject(result) as IDictionary<string,object>;
           if (values == null || !Flag(values,"ok"))
             throw new UserError(Property(values,"message") ?? "Os dados não puderam ser validados.");
+          var active=Property(values,"activeId");
+          values["referenceReloadAvailable"]=active!=null && referencePaths.ContainsKey(active);
           return values;
         } finally {
           bridge=null;

@@ -170,7 +170,7 @@ function App() {
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="gear">
                 <div className="character-heading"><h1>Equipamento</h1></div>
-                <Equipment active={active} busy={interact} act={act} />
+                <Equipment active={active} busy={interact} act={act} reloadAvailable={state.referenceReloadAvailable === true} />
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="setup">
                 <div className="character-heading"><h1>Ajustes</h1></div>
