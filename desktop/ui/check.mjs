@@ -74,9 +74,10 @@ try {
           } else if (action === "characterAccess") {
             state = { ...state, accessEnabled: payload.enabled };
             data = state;
-          } else if (action === "build.import" || action === "build.reload") {
-            const sheet = action === "build.import" ? "Referência inicial 669" : "Referência atualizada 706";
-            state = { ...state, referenceReloadAvailable: true, active: {
+          } else if (["build.import", "build.reload", "build.paste"].includes(action)) {
+            const sheet = action === "build.paste" ? "Referência colada 840" :
+              action === "build.import" ? "Referência inicial 669" : "Referência atualizada 706";
+            state = { ...state, referenceReloadAvailable: action !== "build.paste", active: {
               ...state.active, reference: { sheet, capturedAt: at, equipment: [] },
             } };
             data = state;
@@ -122,6 +123,11 @@ try {
   await page.getByRole("button", { name: "Ver referência do PoB2" }).click();
   await page.getByText("Referência atualizada 706").waitFor();
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "build.reload")?.payload),
+    { profileId: "test-profile" });
+  await page.getByRole("button", { name: "Colar código do PoB2" }).click();
+  await page.getByText("Referência colada 840").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Recarregar arquivo salvo" }).count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "build.paste")?.payload),
     { profileId: "test-profile" });
   await page.getByRole("tab", { name: "Ajustes" }).click();
   await page.getByRole("button", { name: "Liberar leitura" }).click();

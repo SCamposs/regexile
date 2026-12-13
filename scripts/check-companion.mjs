@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -12,10 +13,14 @@ const local = { LOCALAPPDATA: scratch };
 const env = {...process.env,...local,NODE_OPTIONS:""};
 const hidden = { cwd: process.cwd(), env, windowsHide:true, timeout:30000, encoding:"utf8", maxBuffer:2*1024*1024 };
 
-function request(message) {
+function bridgeReply(message) {
   const result = spawnSync(process.execPath,[join(folder,"bridge.cjs")], {...hidden,input:JSON.stringify(message)});
   assert.equal(result.status,0,result.error?.message ?? result.stderr);
-  const reply=JSON.parse(result.stdout);
+  return JSON.parse(result.stdout);
+}
+
+function request(message) {
+  const reply=bridgeReply(message);
   assert.equal(reply.ok,true,reply.message);
   return reply;
 }
@@ -50,6 +55,13 @@ try {
   assert.equal((await read()).access,"disabled");
   request({action:"characterAccess",enabled:true});
   assert.equal((await read()).character.observations.life.value,669);
+  const code=deflateSync(readFileSync("tests/pob/ice-shot.xml")).toString("base64url");
+  request({action:"characterImport",profileId:created.activeId,text:code});
+  const imported=(await read()).character;
+  assert.match(imported.reference.sheet,/Deadeye/i);
+  assert.equal(imported.observations.life.value,669);
+  assert.equal(bridgeReply({action:"characterImport",profileId:created.activeId,text:"código incompleto"}).ok,false);
+  assert.deepEqual((await read()).character.reference,imported.reference);
   request({action:"characterCapture",profileId:created.activeId,lines:["Character","Life 706"]});
   assert.equal((await read()).character.observations.life.value,706);
   assert.equal((await read()).character.observations.fireResistance.value,-33);

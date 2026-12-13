@@ -260,6 +260,7 @@ namespace Regexile {
             WindowState();
             return state;
           case "build.import": return await Import(Property(payload,"profileId"));
+          case "build.paste": return await PasteReference(Property(payload,"profileId"));
           case "build.reload":
             string selected=Property(payload,"profileId"), path;
             if (selected==null || !referencePaths.TryGetValue(selected,out path))
@@ -305,6 +306,21 @@ namespace Regexile {
       var result=await ReadReference(profileId,picker.FileName);
       referencePaths[profileId]=picker.FileName;
       result["referenceReloadAvailable"]=true;
+      return result;
+    }
+    async Task<IDictionary<string,object>> PasteReference(string profileId) {
+      if (String.IsNullOrEmpty(profileId)) throw new UserError("Selecione um perfil antes de importar.");
+      string code;
+      try { code=Clipboard.GetText(TextDataFormat.UnicodeText); }
+      catch (ExternalException) { throw new UserError("A área de transferência está ocupada. Tente colar novamente."); }
+      if (code.Length>1048576) throw new UserError("O código do PoB2 deve ter até 1 MiB.");
+      if (String.IsNullOrWhiteSpace(code) || code.TrimStart().StartsWith("<",StringComparison.Ordinal))
+        throw new UserError("No PoB2, abra Import/Export e escolha Generate → Copy para copiar o código.");
+      var result=await Call(new { action="characterImport",profileId,text=code });
+      // A successful paste changes the reference source. Keep the previous file
+      // binding if validation fails so the original reference remains usable.
+      referencePaths.Remove(profileId);
+      result["referenceReloadAvailable"]=false;
       return result;
     }
     async Task<IDictionary<string,object>> ReadReference(string profileId,string path) {

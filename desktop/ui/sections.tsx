@@ -157,9 +157,12 @@ export function Equipment({ active, busy, act, reloadAvailable }: {
   return <div className="detail-stack">
     <section aria-labelledby="equipment-title">
       <h2 id="equipment-title">Referência do PoB2</h2>
-      <p>Importe uma build para complementar a captura com equipamentos, gemas e passivas.</p>
+      <p>No PoB2, atualize a build, abra Import/Export e use Generate → Copy. Depois cole o código no perfil selecionado.</p>
       <div className="toolbar">
-        {reloadAvailable && <Button className="action primary" disabled={busy}
+        <Button className="action primary" disabled={busy} onClick={() => void act("build.paste", { profileId: active.id })}>
+          <ClipboardPaste size={16} aria-hidden /> Colar código do PoB2
+        </Button>
+        {reloadAvailable && <Button className="action" disabled={busy}
           onClick={() => void act("build.reload", { profileId: active.id })}>Recarregar arquivo salvo</Button>}
         <Button className="action" disabled={busy} onClick={() => void act("build.import", { profileId: active.id })}>
           <FolderOpen size={16} aria-hidden /> {active.reference ? "Escolher arquivo" : "Importar build"}
@@ -167,7 +170,7 @@ export function Equipment({ active, busy, act, reloadAvailable }: {
       </div>
       {reloadAvailable && <p className="secondary">Salve no PoB2 e recarregue aqui. O arquivo fica associado ao perfil até fechar o Companion.</p>}
       {active.reference && <div className="reference">
-        <p>Importada em {timeLabel(active.reference.capturedAt)}</p>
+        <p role="status">Referência importada em {timeLabel(active.reference.capturedAt)}</p>
         <ul className="candidate-list">
           {active.reference.equipment.map(item => <li key={item.slot}>
             <strong>{item.slot}</strong><p>{item.description}</p>

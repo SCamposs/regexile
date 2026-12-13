@@ -11,6 +11,8 @@ A captura depende do idioma, da escala e de um painel legível. Leituras inváli
 
 Você pode complementar o perfil com XML ou código do PoB2 e colar o texto de uma peça copiada no jogo. Uma peça candidata continua separada do equipamento observado. O PoB2 fornece uma referência importada. A data da importação local não indica uma sincronização com a conta.
 
+Para importar sem arquivo, atualize **Passive Tree and Jewels** e **Items and Skills** no PoB2. Na mesma aba **Import/Export**, use **Generate → Copy**. Depois, em **Equipamento** no Companion, clique em **Colar código do PoB2**. O clique importa o código que acabou de ser copiado e atualiza a referência local. O PoB2 é quem consulta a conta da GGG. [Geração do código no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L183-L209).
+
 Para atualizar a referência sem escolher o arquivo de novo, reimporte o seu personagem no PoB2, salve o mesmo XML e clique em **Recarregar arquivo salvo** no Companion. A associação vale durante a sessão, por perfil. Salvar no PoB2 grava a build aberta. A consulta à conta acontece quando você reimporta as passivas e os itens no PoB2. [Importação do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L53-L156).
 
 ## Consultar a build no Codex
