@@ -13,7 +13,7 @@ export function Disclosure({ label, className, children }: {
         <ChevronRight size={16} aria-hidden="true" />
         {label}
       </Collapsible.Trigger>
-      <Collapsible.Panel>{children}</Collapsible.Panel>
+      <Collapsible.Panel className="disclosure-panel">{children}</Collapsible.Panel>
     </Collapsible.Root>
   );
 }

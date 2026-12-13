@@ -27,6 +27,16 @@ try {
   page.setDefaultTimeout(10_000);
   const issues = [];
   page.on("pageerror", error => issues.push(error.message));
+  async function assertClearance(first, second) {
+    await first.waitFor();
+    await second.waitFor();
+    const a = await first.boundingBox();
+    const b = await second.boundingBox();
+    assert.ok(a && b, "Both neighbors must be visible");
+    const gap = Math.max(b.x - a.x - a.width, a.x - b.x - b.width,
+      b.y - a.y - a.height, a.y - b.y - b.height);
+    assert.ok(gap >= 8, `Controls need clearance for hover and focus outlines, got ${gap}px`);
+  }
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     const asset = url.hostname === "companion.test" && resources[url.pathname];
@@ -80,6 +90,11 @@ try {
           } else if (action === "build.refreshPob") {
             state = { ...state, active:{...state.active,reference:{sheet:"Referência da ponte",capturedAt:at,equipment:[]}} };
             data = {...state,pobNotice:"Referência atualizada pelo PoB2."};
+          } else if (action === "item.add") {
+            state = { ...state, active: { ...state.active, candidates: [{
+              id: "test-item", label: "Elmo de teste", description: payload.text, capturedAt: at,
+            }] } };
+            data = state;
           } else if (["build.import", "build.reload", "build.paste"].includes(action)) {
             const sheet = action === "build.paste" ? "Referência colada 840" :
               action === "build.import" ? "Referência inicial 669" : "Referência atualizada 706";
@@ -120,6 +135,8 @@ try {
   await page.getByText("812", { exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Associe esta captura" }).count(), 0);
   await page.getByText(/Painel ·/).first().waitFor();
+  await assertClearance(page.getByRole("combobox", { name: "Personagem" }),
+    page.getByRole("button", { name: "Novo personagem" }));
   await page.getByRole("tab", { name: "Personagem" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -136,10 +153,31 @@ try {
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "build.paste")?.payload),
     { profileId: "test-profile" });
   await page.getByRole("button", { name: "Vincular personagem do PoB2" }).click();
-  await page.getByRole("textbox", { name: "Nome exato do personagem no jogo" }).fill("QA_One");
+  await page.getByRole("textbox", { name: "Nome exato do personagem no jogo" }).fill("Ranger_com_nome_longo_para_teste_de_layout");
   await page.getByRole("button", { name: "Vincular personagem", exact: true }).click();
   await page.getByRole("button", { name: "Atualizar do PoB2" }).click();
   await page.getByText("Referência atualizada pelo PoB2.").waitFor();
+  const refreshPob = page.getByRole("button", { name: "Atualizar do PoB2" });
+  const configurePob = page.getByRole("button", { name: "Configurar ponte do PoB2" });
+  for (const width of [760, 410, 330]) {
+    await page.setViewportSize({ width, height: 550 });
+    await refreshPob.focus();
+    await page.keyboard.press("Tab");
+    await configurePob.hover();
+    assert.equal(await configurePob.evaluate(element => element.matches(":focus-visible:hover")), true);
+    await assertClearance(refreshPob, configurePob);
+    await assertClearance(page.getByText(/^Vinculado a /), configurePob);
+    assert.equal(await page.locator(".scroll-viewport").evaluate(view => view.scrollWidth <= view.clientWidth), true);
+  }
+  await page.screenshot({ path: resolve(out, "equipment-hover.png") });
+  if (await configurePob.getAttribute("aria-expanded") !== "true") await configurePob.click();
+  await assertClearance(page.getByRole("button", { name: "Vincular personagem", exact: true }),
+    page.getByRole("button", { name: "Instalar ponte no PoB2" }));
+  await page.getByRole("textbox", { name: "Texto do item" }).fill("Descrição de teste");
+  await page.getByRole("button", { name: "Registrar item" }).click();
+  await assertClearance(page.getByRole("button", { name: "Elmo de teste" }),
+    page.getByRole("button", { name: "Remover item" }));
+  await page.setViewportSize({ width: 760, height: 690 });
   await page.getByRole("tab", { name: "Ajustes" }).click();
   await page.getByRole("button", { name: "Liberar leitura" }).click();
   await page.getByText("Leitura liberada").waitFor();
@@ -147,6 +185,23 @@ try {
   await page.getByText(/mcp_servers.regexile_character/).waitFor();
   await page.getByRole("button", { name: "Configurar no ChatGPT web" }).click();
   await page.getByRole("button", { name: "Copiar pedido de configuração web" }).waitFor();
+  await page.setViewportSize({ width: 330, height: 390 });
+  const webSetup = page.getByRole("button", { name: "Configurar no ChatGPT web" });
+  await assertClearance(page.getByRole("button", { name: "Copiar configuração", exact: true }), webSetup);
+  const separation = await webSetup.evaluate(trigger => {
+    const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+    const intro = panel.querySelector("p").getBoundingClientRect();
+    const action = panel.querySelector("button").getBoundingClientRect();
+    return {
+      triggerToText: intro.top - trigger.getBoundingClientRect().bottom,
+      textToAction: action.top - intro.bottom,
+      horizontalOverflow: document.body.scrollWidth > document.body.clientWidth,
+    };
+  });
+  assert.ok(separation.triggerToText >= 12);
+  assert.ok(separation.textToAction >= 10);
+  assert.equal(separation.horizontalOverflow, false);
+  await page.setViewportSize({ width: 760, height: 690 });
   await page.getByRole("button", { name: "Retirar acesso" }).click();
   await page.getByText("Leitura bloqueada").waitFor();
   await page.getByRole("button", { name: "Abrir Client.txt" }).click();

@@ -212,7 +212,7 @@ export function Equipment({ active, busy, act, reloadAvailable, pobNotice }: {
 function PobLink({active,busy,act,notice}:{active:Character;busy:boolean;act:Act;notice?:string}) {
   const [name,setName]=useState(active.pobCharacter??active.label);
   const linked=active.pobCharacter;
-  return <div className="setup-section">
+  return <div className="pob-link">
     {linked && <div className="toolbar">
       <Button className="action primary" disabled={busy}
         onClick={()=>void act("build.refreshPob",{profileId:active.id})}>Atualizar do PoB2</Button>
