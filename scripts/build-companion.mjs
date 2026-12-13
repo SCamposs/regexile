@@ -6,7 +6,7 @@ import { prepareWebView2 } from "./webview2-sdk.mjs";
 import { buildPanelCapture } from "./build-panel-capture.mjs";
 
 if (process.platform!=="win32" || process.arch!=="x64") throw new Error("Build on Windows x64.");
-const out=resolve("build/companion-v2");
+const out=resolve(process.argv[2]??"build/companion-v2");
 const ui=join(out,"ui");
 mkdirSync(join(ui,"fonts"),{recursive:true});
 mkdirSync(join(out,"pob"),{recursive:true});

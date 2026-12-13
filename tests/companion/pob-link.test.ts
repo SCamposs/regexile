@@ -60,21 +60,33 @@ test("unexpected identity and a missing or closed PoB never return a build",asyn
 test("PoB installer is idempotent and keeps a clean backup",async t=>{
   const {root}=await fixture(t);
   const installation=join(root,"PoB");
-  const modules=join(installation,"src","Modules");
-  await mkdir(modules,{recursive:true});
-  const launcher=join(installation,"src","Launch.lua");
-  const exe=join(installation,"Path of Building (PoE2).exe");
   const asset=join(root,"link.lua");
   const original='APP_NAME="Path of Building (PoE2)"\nfunction launch:OnFrame() end\n';
-  await writeFile(launcher,original);
-  await writeFile(exe,"fixture executable");
   await writeFile(asset,"return {}");
-  await installPobLink(exe,asset);
-  const patched=await readFile(launcher,"utf8");
-  assert.match(patched,/RegexileLink/);
-  assert.equal(await readFile(launcher+".regexile-original","utf8"),original);
-  await installPobLink(exe,asset);
-  assert.equal(await readFile(launcher,"utf8"),patched);
+  for(const {label,programParent,exeParent} of [
+    {label:"installed",programParent:".",exeParent:"."},
+    {label:"unpacked-source",programParent:"src",exeParent:"."},
+    {label:"source-with-runtime",programParent:"src",exeParent:"runtime"},
+  ]) {
+    await t.test(label,async()=>{
+      const base=join(installation,label);
+      const program=join(base,programParent);
+      const modules=join(program,"Modules");
+      const launcher=join(program,"Launch.lua");
+      const exe=join(base,exeParent,"Path of Building-PoE2.exe");
+      await mkdir(modules,{recursive:true});
+      await mkdir(join(base,exeParent),{recursive:true});
+      await writeFile(launcher,original);
+      await writeFile(exe,"fixture executable");
+      await installPobLink(exe,asset);
+      const patched=await readFile(launcher,"utf8");
+      assert.match(patched,/RegexileLink/);
+      assert.equal(await readFile(launcher+".regexile-original","utf8"),original);
+      assert.equal(await readFile(join(modules,"RegexileLink.lua"),"utf8"),"return {}");
+      await installPobLink(exe,asset);
+      assert.equal(await readFile(launcher,"utf8"),patched);
+    });
+  }
   await assert.rejects(installPobLink(asset,asset),/executável/);
 });
 

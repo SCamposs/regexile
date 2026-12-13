@@ -27,16 +27,22 @@ async function detect(exe:string) {
   const info=await lstat(exe).catch(()=>null);
   if(!info?.isFile()) throw new PobLinkError("Executável do PoB2 indisponível.");
   const folder=dirname(exe);
-  for(const root of [folder,...(basename(folder).toLowerCase()==="runtime"?[dirname(folder)]:[])]) {
-    const src=join(root,"src");
+  // Windows distributions install the program alongside the executable.
+  // Source checkouts keep the program in src and the executable in runtime.
+  const programFolders=[folder,join(folder,"src")];
+  if(basename(folder).toLowerCase()==="runtime") programFolders.push(join(dirname(folder),"src"));
+  let foundLauncher=false;
+  for(const src of programFolders) {
     const launch=join(src,"Launch.lua");
     const original=await source(launch,256*1024).catch(()=>null);
     if(!original || !/Path of Building \(PoE2\)/.test(original) || !original.includes("function launch:OnFrame(")) continue;
+    foundLauncher=true;
     const modules=join(src,"Modules");
-    if(!(await lstat(modules)).isDirectory()) throw new PobLinkError("Os módulos do PoB2 não foram reconhecidos.");
+    if(!(await lstat(modules).catch(()=>null))?.isDirectory()) continue;
     return {launch,original,plugin:join(modules,"RegexileLink.lua")};
   }
-  throw new PobLinkError("Esta instalação do PoB2 não tem o código esperado. A ponte foi preparada para a versão 0.25.0.");
+  if(foundLauncher) throw new PobLinkError("O Launch.lua do PoB2 foi encontrado, mas a pasta Modules está indisponível.");
+  throw new PobLinkError("Não encontrei um Launch.lua reconhecido. Selecione o executável de uma instalação completa do PoB2.");
 }
 
 export async function installPobLink(exe:string, asset:string) {

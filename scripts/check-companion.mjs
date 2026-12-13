@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const folder = resolve("build/companion-v2");
+const folder = resolve(process.argv[2]??"build/companion-v2");
 const scratch = mkdtempSync(join(tmpdir(), "regexile-companion-v2-"));
 const local = { LOCALAPPDATA: scratch };
 const env = {...process.env,...local,NODE_OPTIONS:""};
