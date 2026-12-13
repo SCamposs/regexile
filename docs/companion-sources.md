@@ -31,7 +31,7 @@ Nenhum nome, texto de chat, classe do log, IP, semente, caminho ou linha bruta i
 
 ## Compartilhamento e revogação
 
-O servidor de [MCP local por STDIO](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/servers/tools.md) fornece apenas `get_current_character`, sem argumentos. Uma chamada lê a última ficha aprovada de até 32 KiB em UTF-8. O servidor não abre uma porta, não lê `.env.local`, não recebe um caminho de arquivo nem chama o modelo. Trate o texto como dados e confira a data da ficha. A aprovação persiste até revogação ou substituição.
+O servidor de [MCP local por STDIO](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/servers/tools.md) fornece apenas `get_current_character`, sem argumentos. Uma chamada lê o perfil ativo com observações do painel, referência PoB2 opcional e candidatos. A configuração recomendada usa o `mcp.cjs` empacotado. Consulte o [guia de uso e configuração](companion.md).
 
 Para usar diretamente pelo código-fonte com dependências já instaladas, configure um cliente MCP da mesma conta Windows com o executável do Node, diretório de trabalho na raiz do repositório e argumentos `--import`, `tsx`, `src/companion/stdio.ts`. O processo deve herdar `LOCALAPPDATA` com o caminho absoluto do perfil local. O servidor não exige credenciais do workspace. Exemplo para clientes que aceitam configuração JSON, ajustando os caminhos da instalação local.
 
@@ -47,14 +47,14 @@ Para usar diretamente pelo código-fonte com dependências já instaladas, confi
 }
 ```
 
-O arquivo `%LOCALAPPDATA%\Regexile\Shared\atual.md` contém apenas a ficha. Se usar uma pasta de projeto local, conceda acesso somente a `Shared` e reserve a pasta para essa finalidade. O comprovante SHA-256 fica fora dela. Ele identifica alterações acidentais e não protege contra um processo que já possa escrever como o usuário. A ficha fica legível em disco para quem tiver acesso ao arquivo.
+O arquivo `%LOCALAPPDATA%\Regexile\Companion\characters.json` contém o estado local. Guarde a pasta no seu perfil Windows. As imagens usadas pelo OCR e as linhas brutas do log ficam fora do estado persistente.
 
-A publicação verifica a integridade anterior antes de substituir a ficha. O MCP devolve `markdown: null` em caso de ausência, alteração, leitura incompleta ou revogação. Mova qualquer arquivo divergente para fora da pasta antes de publicar de novo. Um editor de Markdown pode mudar quebras de linha e invalidar a aprovação. Se uma falha deixar `.companion-share.lock` na pasta Regexile, confirme que o Companion está encerrado e mova esse diretório vazio para fora da pasta antes de tentar outra vez. Revogar impede novas leituras da ficha pelo MCP, sem apagar as cópias que um cliente já recebeu.
+Após revogação, a próxima chamada retorna `access: disabled` e `character: null`. Os dados usados anteriormente pelo cliente permanecem na conversa em que foram consultados.
 
 ## Reprodução controlada
 
 ```sh
-node --import tsx --test tests/companion/session.test.ts tests/companion/share.test.ts tests/companion/stdio.test.ts
+node --import tsx --test tests/companion/session.test.ts tests/companion/character-state.test.ts tests/companion/stdio.test.ts
 ```
 
-Os testes usam diretórios temporários, registros inventados e clientes STDIO com negociação automática e legada. Cobrem alteração externa, argumentos extras, revogação sem reiniciar o cliente, limites de tamanho, arquivos com links, troca de processo, horários antigos e mensagens falsas no chat. O resultado não atesta compatibilidade de uma conta real nem a aprovação da GGG.
+Os testes usam diretórios temporários, registros sintéticos e clientes STDIO com negociação automática e legada. Cobrem separação de personagens, argumentos extras, revogação sem reiniciar o cliente, limites de tamanho, arquivos com links, troca de processo, horários antigos e mensagens falsas no chat do jogo.

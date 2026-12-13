@@ -19,7 +19,7 @@ Farm recipes connect checklist steps, required and optional rolls and source ref
 
 ## Boundaries
 
-The separate personal Windows Companion uses a Portuguese interface and English item data. It accepts a PoB2 file and one item per manual paste or shortcut. Showing a proposal, confirming a local change, sharing a sheet and sending a question are separate actions. Its optional ChatGPT integration requires explicit user approval. The following boundaries apply to the web workspace.
+The personal Windows Companion uses a Portuguese interface and shares Base UI primitives and visual rules with Regexile web. A manual hotkey reads the visible PoE2 panel. Imported builds and pasted item candidates supplement per-character observations. The player can permit or revoke a separate, read-only Codex MCP connection. The following boundaries apply to the web workspace.
 
 No background clipboard, game process access, game credentials, automated purchases, public character feed or embedded paid chatbot. No PoE1 defaults. Use only specifically verified sources. Keep private search terms, original imports and service credentials out of public metadata. Use a supported export format for each destination and disclose omissions.
 
