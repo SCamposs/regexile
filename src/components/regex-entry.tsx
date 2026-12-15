@@ -55,9 +55,10 @@ function MultiPattern({ entry, value }: { entry: RegexEntryType; value: string }
   );
 }
 
-export function RegexEntry({ entry, heading: Heading = "h2" }: {
+export function RegexEntry({ entry, heading: Heading = "h2", farmRevision }: {
   entry: RegexEntryType;
   heading?: "h2" | "h3" | "h4";
+  farmRevision?: "0.5.5" | "1.0.0";
 }) {
   const favorites=useFavorites();
   const [storageError,setStorageError]=useState(false);
@@ -74,9 +75,9 @@ export function RegexEntry({ entry, heading: Heading = "h2" }: {
           ) : null}
           <span className="entry-category">{entry.category}</span>
         </div>
-        {retired ? <VerificationLabel entry={entry} /> : <div className="tool-row row-actions">
+        {retired ? <VerificationLabel entry={entry} /> : farmRevision !== "0.5.5" && <div className="tool-row row-actions">
           <Inspector title={entry.title} trigger={<><ScanSearch size={15} aria-hidden="true"/> Test &amp; edit</>}>
-            <RegexWorkbench entryId={entry.id}/>
+            <RegexWorkbench entryId={entry.id} archived={farmRevision === "1.0.0"}/>
           </Inspector>
           <button className="action" aria-pressed={favorites.includes(entry.id)} aria-label={"Favorite " + entry.title} onClick={()=>setStorageError(!toggleFavorite(entry.id))}>
             <Star size={16} fill={favorites.includes(entry.id)?"currentColor":"none"} aria-hidden="true"/>

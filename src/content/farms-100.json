@@ -1,0 +1,3609 @@
+{
+  "guides": [
+    {
+      "id": "farm-ritual-head-of-the-king",
+      "slug": "ritual",
+      "path": "/farms/ritual",
+      "navigationLabel": "Ritual",
+      "title": "Ritual — Head of the King Omen Farm",
+      "mechanic": "Ritual",
+      "gameVersion": "1.0.0",
+      "description": "Prepare a three-slot Rite in Caer Tarth. Target Omens, then decide at the altar how much Tribute to reserve for deferral.",
+      "difficulty": "High",
+      "farmTypes": [
+        "mechanic"
+      ],
+      "artwork": {
+        "src": "/game-assets/head-of-the-king.webp",
+        "alt": "Head of the King"
+      },
+      "heroArtwork": {
+        "src": "/game-assets/ritual-altar.png",
+        "alt": "Ritual altar"
+      },
+      "flow": [
+        {
+          "id": "waystone",
+          "label": "Choose T15–16"
+        },
+        {
+          "id": "tablets",
+          "label": "Check three slots"
+        },
+        {
+          "id": "deferral",
+          "label": "Review Patient Devotion"
+        },
+        {
+          "id": "key",
+          "label": "Bring Head of the King to Caer Tarth"
+        },
+        {
+          "id": "start",
+          "label": "Start the Rite"
+        },
+        {
+          "id": "route",
+          "label": "Order Proliferations"
+        },
+        {
+          "id": "boss",
+          "label": "Check boss altar"
+        },
+        {
+          "id": "remaining",
+          "label": "Clear remaining altars"
+        },
+        {
+          "id": "defer",
+          "label": "Check deferrals and buy priorities"
+        },
+        {
+          "id": "reroll",
+          "label": "Reroll within budget"
+        },
+        {
+          "id": "next",
+          "label": "Confirm the next map"
+        }
+      ],
+      "sections": [
+        {
+          "type": "checklists",
+          "title": "Preparation",
+          "description": "This route uses three slots. The four-slot City setup from 0.5.5 depended on an Atlas passive absent from the reworked tree.",
+          "columns": [
+            {
+              "title": "Required for this route",
+              "tone": "required",
+              "items": [
+                {
+                  "id": "head",
+                  "label": "Head of the King",
+                  "detail": "Bring this key to Caer Tarth to start the five-map Rite of the Nameless. It does not occupy a Tablet slot.",
+                  "asset": {
+                    "src": "/game-assets/head-of-the-king.webp",
+                    "alt": "Head of the King"
+                  }
+                },
+                {
+                  "id": "freedom",
+                  "label": "Freedom of Faith",
+                  "detail": "Reserve one slot. This unique doubles available rerolls and raises the Tribute cost of Favours by 10–15%.",
+                  "asset": {
+                    "src": "/game-assets/freedom-of-faith.webp",
+                    "alt": "Freedom of Faith"
+                  }
+                },
+                {
+                  "id": "slots",
+                  "label": "Three active Tablet slots",
+                  "detail": "Check an identified Waystone with six explicit mods in the Map Device. Skip grey slots and maps that block extra content. The old City unlock is absent from the 1.0 Atlas data."
+                },
+                {
+                  "id": "tier",
+                  "label": "Tier 15 or 16 Waystone",
+                  "detail": "Choose maps you can survive through the final altar.",
+                  "asset": {
+                    "src": "/game-assets/waystone-tier-15.webp",
+                    "alt": "Tier 15 Waystone"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Recommended",
+              "tone": "recommended",
+              "items": [
+                {
+                  "id": "devotion",
+                  "label": "Patient Devotion",
+                  "detail": "The Ritual Atlas node cuts the deferral cost by 50% and brings deferred rewards back 50% sooner."
+                },
+                {
+                  "id": "pack",
+                  "label": "25%+ Pack Size",
+                  "detail": "A density target for this route."
+                },
+                {
+                  "id": "rarity",
+                  "label": "25%+ Monster Rarity",
+                  "detail": "Prefer more Magic and Rare monsters if your character can handle them."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "title": "Reserve Tribute for each decision",
+          "paragraphs": [
+            "Read the purchase price and the separate deferral fee on the Favour. A discounted deferral does not make the purchase free. A 0.5.5d fix changed the displayed fee.",
+            "The old route aimed for 100% reduced deferral cost. The checker does not add up Atlas bonuses, Tablet effects or Freedom of Faith, since the final cap, stacking and rounding are unverified. Budget for a fee until the altar actually shows zero."
+          ]
+        },
+        {
+          "type": "tablets",
+          "title": "Tablet coverage",
+          "description": "Keep the three core rolls across the two rare Ritual Tablets. The pairs below are a shopping example. Reduced reroll cost is optional.",
+          "status": "Two rares + one unique",
+          "asset": {
+            "src": "/game-assets/ritual-tablet.webp",
+            "alt": "Ritual Tablet"
+          },
+          "requirements": [
+            {
+              "id": "rerolls-deferral",
+              "count": "1×",
+              "label": "Rerolls + Deferral",
+              "range": "+1–3 rerolls · 20–30% reduced fee",
+              "recommendation": "Rare Ritual Tablet",
+              "purpose": "Get more windows to view Favours and lower the cost to hold an item."
+            },
+            {
+              "id": "omens-deferral",
+              "count": "1×",
+              "label": "Omen chance",
+              "range": "35–70% increased chance",
+              "recommendation": "Second rare Ritual Tablet",
+              "purpose": "Prefer reduced reroll cost alongside this roll if Tribute usually runs out."
+            },
+            {
+              "id": "freedom",
+              "count": "1×",
+              "label": "Freedom of Faith",
+              "range": "Unique Ritual Tablet",
+              "recommendation": "Reroll multiplier",
+              "purpose": "Check the displayed reroll count after applying other bonuses. No exact total is assumed."
+            }
+          ],
+          "note": "In 1.0.0 the Chaotic Rarity, Quantity, Monsters and Effectiveness Omens can no longer be obtained. Exclude them from shopping and revenue estimates."
+        },
+        {
+          "type": "ranked",
+          "title": "Route priority",
+          "description": "The Rite introduced in 0.5.0 links five maps. Inspect each Foretold Proliferation and its duration before committing. This order is a preference.",
+          "items": [
+            {
+              "rank": 1,
+              "label": "More Favours",
+              "reason": "Take a wider selection early if it also applies to later maps."
+            },
+            {
+              "rank": 2,
+              "label": "More Tribute",
+              "reason": "Prioritize this when rerolls or pending purchases strain the budget."
+            },
+            {
+              "rank": 3,
+              "label": "Additional Wildwood packs",
+              "reason": "Choose extra density only if you can handle the final encounters."
+            }
+          ],
+          "extras": {
+            "title": "Other choices",
+            "items": [
+              "Reduced reroll cost",
+              "Extra rerolls",
+              "Free first reroll",
+              "Specific Foretold Bounties"
+            ],
+            "note": "Compare a named reward against the cost of reaching it."
+          }
+        },
+        {
+          "type": "callout",
+          "title": "Boss altar routing",
+          "paragraphs": [
+            "The old boss-first route is optional. If the boss stands inside an active circle, clear it early when safe. The Rite notes place returning unique bosses in the final ritual of each map. Starting at the boss does not promise an extra boss at every altar."
+          ],
+          "sequence": [
+            "Check the boss room",
+            "Summoning Circle if available",
+            "Remaining altars"
+          ]
+        },
+        {
+          "type": "cards",
+          "title": "Spend, defer or reroll",
+          "items": [
+            {
+              "label": "Protect a pending reward",
+              "detail": "Check the border and fee before rerolling. Re-defer a valuable item if the interface warns it may disappear.",
+              "tone": "warning"
+            },
+            {
+              "label": "Choose when to buy",
+              "detail": "Buy a priority reward while affordable. Keep enough Tribute for any other deferrals, then spend the remainder on rerolls.",
+              "tone": "value"
+            },
+            {
+              "label": "Plan the last map",
+              "detail": "Do not count an unpaid Favour as loot. The old route skipped a separate cashout map. If items remain outstanding, budget another eligible Ritual and check for their return."
+            }
+          ]
+        },
+        {
+          "type": "master",
+          "title": "Atlas Master",
+          "description": "Optional Cryptic Key route. Pick Mysterious Gifts at tier 2 for this side objective only. Tier 1 Trove Seekers and tier 3 Partial Translations support different parts of the setup.",
+          "name": "Jado",
+          "portrait": {
+            "src": "/game-assets/jado.png",
+            "alt": "Jado"
+          },
+          "required": [
+            {
+              "id": "mysterious-gifts",
+              "name": "Mysterious Gifts",
+              "summary": "Rare Strongbox Monsters have a 5% chance and Unique Monsters have a 1% chance to drop a Cryptic Key.",
+              "asset": {
+                "src": "/game-assets/jado-mysterious-gifts.webp",
+                "alt": "Mysterious Gifts"
+              }
+            }
+          ],
+          "optional": [
+            {
+              "id": "partial-translations",
+              "name": "Partial Translations",
+              "summary": "Adds a random 0–40% to explicit Tablet effect. Check the result each map.",
+              "asset": {
+                "src": "/game-assets/jado-partial-translation.webp",
+                "alt": "Partial Translations"
+              }
+            },
+            {
+              "id": "trove-seekers",
+              "name": "Trove Seekers",
+              "summary": "Increases Rare Chest quantity and the chance of a Unique Strongbox by 100% each.",
+              "asset": {
+                "src": "/game-assets/jado-trove-seekers.webp",
+                "alt": "Trove Seekers"
+              }
+            }
+          ]
+        },
+        {
+          "type": "regex",
+          "title": "Regex for this farm",
+          "description": "Use pairs to sort a single Tablet and the planner to check coverage across the whole set.",
+          "groups": [
+            {
+              "label": "Waystone · optional density targets",
+              "entryIds": [
+                "maps-ritual-pack-size-monster-rarity-25"
+              ]
+            },
+            {
+              "label": "Core rolls",
+              "entryIds": [
+                "ritual-omen-chance",
+                "ritual-reroll-favours",
+                "ritual-reduced-defer-cost"
+              ]
+            },
+            {
+              "label": "Convenience pairs",
+              "entryIds": [
+                "ritual-rerolls-deferral",
+                "ritual-omen-deferral",
+                "ritual-reroll-economy"
+              ]
+            },
+            {
+              "label": "Optional rolls",
+              "entryIds": [
+                "ritual-reduced-reroll-cost",
+                "ritual-increased-tribute",
+                "ritual-rare-monsters"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "notes",
+          "title": "Before the next map",
+          "items": [
+            "Tempting Offers adds a reroll. Follow the Increased Tribute connection to Patient Devotion on the Ritual tree. Royal Lenience uses offered Tribute at a different cost.",
+            "Do not assume a party member can reroll the host’s selection. Check your own reward window.",
+            "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 5. The route and its returns still need in-game testing."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "name": "PoE2DB · Head of the King",
+          "url": "https://poe2db.tw/us/Head_of_the_King",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Freedom of Faith",
+          "url": "https://poe2db.tw/us/Freedom_of_Faith",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Ritual and Tribute",
+          "url": "https://poe2db.tw/us/Ritual",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Ritual Tablet",
+          "url": "https://poe2db.tw/us/Ritual_Tablet#ModifiersCalc",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · master choices by tier",
+          "url": "https://poe2db.tw/us/Masters_of_the_Atlas",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · 1.0.0 Atlas rework and item changes",
+          "url": "https://pathofexile2.com/community/post/683",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · hotfixes through 1.0.0 Hotfix 5",
+          "url": "https://pathofexile2.com/community/patch-notes",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · English Tablet rolls",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · base items and Waystone tiers",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/base_items.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · Atlas nodes and connections",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/passive_skill_trees/Atlas.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.3.1 · Map Device slots",
+          "url": "https://poe2db.tw/us/Version_0.3.1",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.0 · Tablet rules and encounter changes",
+          "url": "https://poe2db.tw/us/Version_0.5.0",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.5d · inactive slots and deferral display",
+          "url": "https://poe2db.tw/us/Version_0.5.5d",
+          "verifiedAt": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "farm-catalyst-hiveblood-wombgift",
+      "slug": "catalyst",
+      "path": "/farms/catalyst",
+      "navigationLabel": "Catalyst",
+      "title": "Catalyst Farm — Hiveblood + Wombgift",
+      "mechanic": "Breach / Genesis Tree",
+      "gameVersion": "1.0.0",
+      "description": "Turn Breach encounters on the road to your next City into Catalyst crafting opportunities. Start with owned Tablets and check what you actually spend.",
+      "difficulty": "Low",
+      "investment": "Low",
+      "farmTypes": [
+        "transit",
+        "map-spam"
+      ],
+      "artwork": {
+        "src": "/game-assets/lavish-wombgift.webp",
+        "alt": "Lavish Wombgift"
+      },
+      "flow": [
+        {
+          "id": "destination",
+          "label": "Choose Next City"
+        },
+        {
+          "id": "tree",
+          "label": "Equip Catalyst Tree"
+        },
+        {
+          "id": "tablets",
+          "label": "Insert 3 Tablets"
+        },
+        {
+          "id": "waystone",
+          "label": "T15/T16 Waystone"
+        },
+        {
+          "id": "slots",
+          "label": "Confirm three active slots"
+        },
+        {
+          "id": "run",
+          "label": "Complete Breaches en route"
+        },
+        {
+          "id": "womb",
+          "label": "Use Lavish Wombgifts in the Currency Womb"
+        },
+        {
+          "id": "collect",
+          "label": "Collect Catalysts"
+        },
+        {
+          "id": "continue",
+          "label": "Continue Atlas Path"
+        },
+        {
+          "id": "reach",
+          "label": "Reach City"
+        },
+        {
+          "id": "stop",
+          "label": "Stop Transit Farm"
+        },
+        {
+          "id": "switch",
+          "label": "Switch Strategy"
+        }
+      ],
+      "sections": [
+        {
+          "type": "summary",
+          "title": "Quick setup",
+          "description": "The three-Tablet route is a preference for fast travel. Recheck the device on each map.",
+          "items": [
+            {
+              "label": "Type",
+              "value": "Transit / Map Spam",
+              "tone": "value"
+            },
+            {
+              "label": "Destination",
+              "value": "Next City"
+            },
+            {
+              "label": "Waystone",
+              "value": "T15 / T16",
+              "tone": "warning"
+            },
+            {
+              "label": "Tablets",
+              "value": "3× Hiveblood + Wombgift",
+              "tone": "value"
+            },
+            {
+              "label": "Roll target",
+              "value": "Any current roll",
+              "tone": "value"
+            },
+            {
+              "label": "Buying strategy",
+              "value": "Use owned / cheap Tablets",
+              "tone": "warning"
+            },
+            {
+              "label": "Tree",
+              "value": "Currency Womb · Catalyst setup",
+              "tone": "warning"
+            },
+            {
+              "label": "Reward",
+              "value": "Catalysts",
+              "tone": "value"
+            }
+          ]
+        },
+        {
+          "type": "checklists",
+          "title": "Pre-run checklist",
+          "description": "Keep the setup cheap and the route pointed toward your next City.",
+          "columns": [
+            {
+              "title": "Core setup",
+              "tone": "required",
+              "items": [
+                {
+                  "id": "path",
+                  "label": "Pathing toward a City"
+                },
+                {
+                  "id": "tree",
+                  "label": "Correct Catalyst Currency Womb tree active",
+                  "asset": {
+                    "src": "/game-assets/adaptive-catalyst.webp",
+                    "alt": "Adaptive Catalyst"
+                  }
+                },
+                {
+                  "id": "tier",
+                  "label": "T15 or T16 Waystone",
+                  "asset": {
+                    "src": "/game-assets/waystone-tier-15.webp",
+                    "alt": "Tier 15 Waystone"
+                  }
+                },
+                {
+                  "id": "slots",
+                  "label": "Three active Tablet slots",
+                  "detail": "Check an identified Waystone with six explicit mods in the Map Device. Skip grey slots and maps that block extra content. The old City unlock is absent from the 1.0 Atlas data."
+                }
+              ]
+            },
+            {
+              "title": "Tablet check",
+              "tone": "recommended",
+              "items": [
+                {
+                  "id": "inserted",
+                  "label": "3 Tablets inserted",
+                  "asset": {
+                    "src": "/game-assets/breach-tablet.webp",
+                    "alt": "Breach Tablet"
+                  }
+                },
+                {
+                  "id": "hiveblood",
+                  "label": "Each Tablet contains Hiveblood Quantity"
+                },
+                {
+                  "id": "wombgift",
+                  "label": "Each Tablet contains Wombgift Quantity",
+                  "asset": {
+                    "src": "/game-assets/lavish-wombgift.webp",
+                    "alt": "Lavish Wombgift"
+                  }
+                },
+                {
+                  "id": "cheap",
+                  "label": "Tablets were owned already or acquired cheaply"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tablets",
+          "title": "Tablet requirements",
+          "description": "For this recipe, find both quantity modifiers on each Breach Tablet. Any current roll in the 30–60% range qualifies.",
+          "status": "3 Tablets · both modifiers on every Tablet",
+          "asset": {
+            "src": "/game-assets/breach-tablet.webp",
+            "alt": "Breach Tablet"
+          },
+          "requirements": [
+            {
+              "id": "hiveblood",
+              "count": "3×",
+              "label": "Hiveblood quantity",
+              "range": "30–60% increased quantity",
+              "recommendation": "Any roll in range",
+              "purpose": "Each Tablet must include increased Quantity of Hiveblood found in Map."
+            },
+            {
+              "id": "wombgifts",
+              "count": "3×",
+              "label": "Wombgift quantity",
+              "range": "30–60% increased quantity",
+              "recommendation": "Any roll in range",
+              "purpose": "Each Tablet must include increased Quantity of Wombgifts found in Map."
+            }
+          ],
+          "note": "A chance for higher-level Wombgifts is a separate modifier. Check quantity before paying. There is no premium threshold or prediction of stacked output."
+        },
+        {
+          "type": "ranked",
+          "title": "Tablet buying priority",
+          "description": "Preserve the low-investment edge by sourcing qualifying Tablets in this order.",
+          "items": [
+            {
+              "rank": 1,
+              "label": "Use qualifying Tablets already in your stash",
+              "reason": "Owned Tablets save cash. Record the sale you forgo separately."
+            },
+            {
+              "rank": 2,
+              "label": "Save qualifying Tablets found while mapping",
+              "reason": "Natural drops can fund future travel without a separate purchase."
+            },
+            {
+              "rank": 3,
+              "label": "Keep useful Reforging or Crafting outcomes",
+              "reason": "Save outcomes that naturally produce both required modifiers."
+            },
+            {
+              "rank": 4,
+              "label": "Buy only cheap qualifying Tablets",
+              "reason": "Any roll of both modifiers works. Paying extra for high Hiveblood or Wombgift rolls can erase the margin."
+            }
+          ]
+        },
+        {
+          "type": "regex",
+          "title": "Primary Tablet search",
+          "description": "Use this while sorting or reforging Tablets. Any Tablet matching both modifiers can be saved for this farm.",
+          "groups": [
+            {
+              "label": "Required on the same Tablet · any roll",
+              "entryIds": [
+                "breach-hiveblood-wombgifts"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tree",
+          "title": "Required Genesis Tree setup",
+          "description": "Allocate Complete Refinement in the Currency Womb before using Lavish Wombgifts, then follow the Jewel Catalyst and additional Catalyst branches.",
+          "treeId": "BrequelTreeCurrency",
+          "warning": "Follow the connected Currency Womb branch in order. Check any exclusions on adjacent passives before spending a Lavish Wombgift.",
+          "asset": {
+            "src": "/game-assets/lavish-wombgift.webp",
+            "alt": "Lavish Wombgift"
+          },
+          "nodes": [
+            {
+              "id": "BrequelTreeCurrency11",
+              "name": "Additional Item Chance",
+              "priority": "required",
+              "note": "Take node 11 on the way to Catalyst Chance. It grants 20% Surpassing chance to birth an additional item."
+            },
+            {
+              "id": "BrequelTreeCurrency32-33-40-43",
+              "name": "Catalyst Chance ×4",
+              "priority": "required",
+              "note": "Follow 32 → 33 → 40 → 43 from node 11. Each has a 15% chance for birthed Currency to be a Catalyst."
+            },
+            {
+              "id": "BrequelTreeCurrency45",
+              "name": "Complete Refinement",
+              "priority": "required",
+              "note": "Allocate 45 from 43 to restrict the Currency Womb to Catalysts."
+            },
+            {
+              "id": "BrequelTreeCurrency48",
+              "name": "Jewel Catalyst Chance",
+              "priority": "recommended",
+              "note": "Branch from 43 through 48 to reach Enhanced Creation. This step grants 4% Jewel Catalyst chance."
+            },
+            {
+              "id": "BrequelTreeCurrency49_",
+              "name": "Enhanced Creation",
+              "priority": "recommended",
+              "note": "Grants 10% chance for birthed Catalysts to be Jewel Catalysts."
+            },
+            {
+              "id": "BrequelTreeCurrency34-36-38-44-47",
+              "name": "Additional Duplicate Catalyst Chance",
+              "priority": "recommended",
+              "note": "Each allocated branch node grants 30% Surpassing chance to birth an additional Catalyst of the same type."
+            },
+            {
+              "id": "BrequelTreeCurrency41-42",
+              "name": "Additional Different Catalyst Chance",
+              "priority": "recommended",
+              "note": "Each node grants 30% Surpassing chance to birth an additional Catalyst of a different type."
+            }
+          ]
+        },
+        {
+          "type": "checklists",
+          "title": "Waystone requirements",
+          "description": "Check tier, active slots and whether you can finish the map quickly.",
+          "columns": [
+            {
+              "title": "Mandatory",
+              "tone": "required",
+              "items": [
+                {
+                  "id": "tier",
+                  "label": "Tier 15 or Tier 16"
+                }
+              ]
+            },
+            {
+              "title": "No specific modifiers required",
+              "tone": "recommended",
+              "items": [
+                {
+                  "id": "simple",
+                  "label": "No minimum Pack Size or Monster Rarity",
+                  "detail": "Choose a map your build can complete reliably."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "cards",
+          "title": "Map selection and run speed",
+          "description": "Take the Breach when it fits your route and leave time for the Currency Womb.",
+          "items": [
+            {
+              "label": "Map toward the City",
+              "detail": "Path toward your next City and run the maps you were going to run anyway.",
+              "tone": "value"
+            },
+            {
+              "label": "Prefer comfortable routes",
+              "detail": "When route choices are equivalent, favor maps your build clears quickly and reliably."
+            },
+            {
+              "label": "Keep moving",
+              "detail": "Gather Hiveblood and Wombgifts from Breach encounters. Use Lavish Wombgifts in the configured Currency Womb to produce Catalysts. Stop for upgrades only when safe."
+            },
+            {
+              "label": "Avoid setup overhead",
+              "detail": "Skip a detour if it costs more time or currency than the extra encounters are worth."
+            }
+          ]
+        },
+        {
+          "type": "rewards",
+          "title": "Catalysts to watch",
+          "description": "Examples worth price-checking. This is not a fixed ranking and contains no stored prices.",
+          "asset": {
+            "src": "/game-assets/adaptive-catalyst.webp",
+            "alt": "Adaptive Catalyst"
+          },
+          "items": [
+            "Refined Sibilant Catalyst",
+            "Refined Reaver Catalyst",
+            "Refined Necrotic Catalyst",
+            "Sibilant Catalyst",
+            "Reaver Catalyst",
+            "Skittering Catalyst",
+            "Refined Xoph's Catalyst",
+            "Refined Tul's Catalyst",
+            "Refined Carapace Catalyst",
+            "Refined Skittering Catalyst",
+            "Refined Esh's Catalyst",
+            "Refined Uul-Netol's Catalyst",
+            "Refined Flesh Catalyst",
+            "Refined Adaptive Catalyst",
+            "Refined Chayula's Catalyst",
+            "Refined Neural Catalyst"
+          ],
+          "note": "Check your league and currency pair before selling. Unsold stock does not count as realised revenue."
+        },
+        {
+          "type": "links",
+          "title": "After reaching the City",
+          "description": "Stop the transit setup and consider a dedicated City strategy. Ritual is one option, not a requirement.",
+          "links": [
+            {
+              "label": "Ritual — Head of the King",
+              "url": "/farms/ritual",
+              "note": "Optional related City farm",
+              "external": false
+            }
+          ]
+        },
+        {
+          "type": "tags",
+          "title": "Not required",
+          "description": "Do not overcomplicate this setup with requirements from other farms.",
+          "items": [
+            "City access",
+            "Four Tablet slots",
+            "Premium Hiveblood rolls",
+            "Premium Wombgift rolls",
+            "Expensive Tablets",
+            "Pack Size threshold",
+            "Monster Rarity threshold"
+          ]
+        },
+        {
+          "type": "notes",
+          "title": "Operational notes",
+          "items": [
+            "The City is the destination, not the farming requirement. Stop this setup when you arrive and switch to a stronger City-specific strategy.",
+            "Low cost, map speed, Atlas progression and existing resources matter more than maximum rolls.",
+            "The older transit guide linked a Forbidden Rites market. Check your current league before making any purchase.",
+            "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 5. The route and its returns still need in-game testing."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "name": "RePoE 1.0.0.2.4 · Currency Womb connections",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/passive_skill_trees/BrequelTree.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · The Genesis Tree",
+          "url": "https://poe2db.tw/us/The_Genesis_Tree",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Breach Tablet",
+          "url": "https://poe2db.tw/us/Breach_Tablet#ModifiersCalc",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · 1.0.0 Atlas rework and item changes",
+          "url": "https://pathofexile2.com/community/post/683",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · hotfixes through 1.0.0 Hotfix 5",
+          "url": "https://pathofexile2.com/community/patch-notes",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · English Tablet rolls",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · base items and Waystone tiers",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/base_items.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · Atlas nodes and connections",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/passive_skill_trees/Atlas.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.3.1 · Map Device slots",
+          "url": "https://poe2db.tw/us/Version_0.3.1",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.0 · Tablet rules and encounter changes",
+          "url": "https://poe2db.tw/us/Version_0.5.0",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.5d · inactive slots and deferral display",
+          "url": "https://poe2db.tw/us/Version_0.5.5d",
+          "verifiedAt": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "farm-abyss-rares",
+      "slug": "abyss-rares",
+      "path": "/farms/abyss-rares",
+      "navigationLabel": "Abyss Rares",
+      "title": "Abyss Rares",
+      "mechanic": "Abyss",
+      "gameVersion": "1.0.0",
+      "description": "Target Rare monsters in Abysses. Cover three different Abyss rolls while keeping one extra map modifier on each Tablet.",
+      "farmTypes": [
+        "mechanic",
+        "map-spam"
+      ],
+      "artwork": {
+        "src": "/game-assets/abyss-tablet.webp",
+        "alt": "Abyss Tablet"
+      },
+      "heroArtwork": {
+        "src": "/game-assets/abyss-pit.png",
+        "alt": "Abyss pit"
+      },
+      "flow": [
+        {
+          "id": "city",
+          "label": "Check three active slots"
+        },
+        {
+          "id": "tablets",
+          "label": "Spread the Abyss rolls"
+        },
+        {
+          "id": "waystones",
+          "label": "Inspect a T15–16 Waystone"
+        },
+        {
+          "id": "jado",
+          "label": "Review Jado and map danger"
+        },
+        {
+          "id": "pits",
+          "label": "Close Pits"
+        },
+        {
+          "id": "rares",
+          "label": "Clear Rare packs"
+        },
+        {
+          "id": "finish",
+          "label": "Review costs before repeating"
+        }
+      ],
+      "sections": [
+        {
+          "type": "checklists",
+          "title": "Setup",
+          "description": "The 1.0 Atlas export no longer lists Industrial Improvements. Plan for three active slots in a compatible map, including a City.",
+          "columns": [
+            {
+              "title": "Required for this route",
+              "tone": "required",
+              "items": [
+                {
+                  "id": "slots",
+                  "label": "Three active Tablet slots",
+                  "detail": "Check an identified Waystone with six explicit mods in the Map Device. Skip grey slots and maps that block extra content. The old City unlock is absent from the 1.0 Atlas data."
+                },
+                {
+                  "id": "tablets",
+                  "label": "Three Abyss Tablets",
+                  "detail": "Use the whole set to cover the three distinct Abyss suffixes.",
+                  "asset": {
+                    "src": "/game-assets/abyss-tablet.webp",
+                    "alt": "Abyss Tablet"
+                  }
+                },
+                {
+                  "id": "tier",
+                  "label": "T15 or T16 Waystone",
+                  "detail": "Check six explicit mods manually and avoid any combination your character cannot survive.",
+                  "asset": {
+                    "src": "/game-assets/waystone-tier-15.webp",
+                    "alt": "Tier 15 Waystone"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "Optional difficulty",
+              "tone": "recommended",
+              "items": [
+                {
+                  "id": "rarity",
+                  "label": "40%+ Item Rarity and Monster Rarity",
+                  "detail": "These are route targets. Favor safer rolls if you are losing maps."
+                },
+                {
+                  "id": "corruption",
+                  "label": "Corruption with Jado",
+                  "detail": "Recheck every modifier after corrupting. Drop this option if the risk is too high."
+                },
+                {
+                  "id": "mirror",
+                  "label": "Grand Mirror",
+                  "detail": "The earlier City route targeted 200% Delirium. Verify mirror access and the displayed intensity before committing. This route assumes neither.",
+                  "asset": {
+                    "src": "/game-assets/mechanic-icons/delirium.png",
+                    "alt": "Delirium mechanic"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tablets",
+          "title": "Cover the set",
+          "description": "The current of Undertaking suffix adds one modifier. Reserve a second suffix on each Tablet for a different Abyss roll.",
+          "status": "Three Tablets · +1 each",
+          "asset": {
+            "src": "/game-assets/abyss-tablet.webp",
+            "alt": "Abyss Tablet"
+          },
+          "requirements": [
+            {
+              "id": "closed-pit",
+              "count": "1×",
+              "label": "Effectiveness per closed Pit",
+              "range": "8–12% per Pit · 100% cap",
+              "recommendation": "First Abyss roll",
+              "purpose": "Close Pits to build the effect. The cap belongs to this line."
+            },
+            {
+              "id": "four-abysses",
+              "count": "1×",
+              "label": "Four additional Abysses",
+              "range": "20–40% chance",
+              "recommendation": "Second Abyss roll",
+              "purpose": "A successful roll adds four Abysses. Allow for maps where it does not trigger."
+            },
+            {
+              "id": "abyssal-modifiers",
+              "count": "1×",
+              "label": "Abyssal Modifiers",
+              "range": "20–30% increased chance",
+              "recommendation": "Third Abyss roll",
+              "purpose": "Targets Abyssal monsters in the map. Check Depths rules separately."
+            },
+            {
+              "id": "random",
+              "count": "3×",
+              "label": "One additional random modifier",
+              "range": "One per Tablet",
+              "recommendation": "All three Tablets",
+              "purpose": "Adds map difficulty. No specific random outcome is guaranteed."
+            }
+          ],
+          "note": "The 0.5.5 setup used four Tablets with +2 each. RePoE 1.0.0.2.4 lists +2 on a hideout area modifier and only +1 on the Tablet suffix. A Divine Orb cannot raise a fixed +1 to +2.",
+          "extras": {
+            "title": "Useful prefixes",
+            "items": [
+              "Additional Rare monster density",
+              "Pack Size",
+              "Monster Rarity",
+              "Item Rarity",
+              "Monster Effectiveness if survivable"
+            ]
+          }
+        },
+        {
+          "type": "regex",
+          "title": "Tablet filters",
+          "description": "A match identifies a candidate. Check all three separate roles before opening the map.",
+          "groups": [
+            {
+              "label": "Any of the three Abyss lines",
+              "entryIds": [
+                "abyss-rares-key-mods"
+              ]
+            },
+            {
+              "label": "Current suffix on each Tablet",
+              "entryIds": [
+                "general-one-random-modifier"
+              ]
+            },
+            {
+              "label": "One strong candidate",
+              "entryIds": [
+                "abyss-rares-strong-tablet-current"
+              ]
+            },
+            {
+              "label": "Additional rolls",
+              "entryIds": [
+                "general-rare-monsters",
+                "abyss-rares-good-optional"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "regex",
+          "title": "Waystone filter",
+          "description": "Confirm six modifiers and revives separately.",
+          "groups": [
+            {
+              "label": "T15–16 · optional 40%+ Item Rarity and Monster Rarity",
+              "entryIds": [
+                "maps-abyss-rares-item-monster-rarity-40"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "master",
+          "title": "Jado’s Spycraft",
+          "description": "This optional setup pairs tier 1 and tier 3 with a flexible tier 2 choice. Use the first choice only when comfortable running corrupted maps.",
+          "name": "Jado",
+          "portrait": {
+            "src": "/game-assets/jado.png",
+            "alt": "Jado"
+          },
+          "required": [
+            {
+              "id": "unexpected-missions",
+              "name": "Unexpected Missions",
+              "summary": "Tier 1 adds a random map modifier when using a corrupted Waystone and randomises the area on Basic Maps.",
+              "asset": {
+                "src": "/game-assets/jado-unexpected-mission.webp",
+                "alt": "Unexpected Missions"
+              }
+            },
+            {
+              "id": "partial-translations",
+              "name": "Partial Translations",
+              "summary": "Tier 3 gives a random 0–40% increase to explicit Tablet effects. Plan for zero.",
+              "asset": {
+                "src": "/game-assets/jado-partial-translation.webp",
+                "alt": "Partial Translations"
+              }
+            }
+          ],
+          "optional": [
+            {
+              "id": "unforeseen-threats",
+              "name": "Unforeseen Threats",
+              "summary": "Tier 2 gives a 5% chance to reveal a nearby Anomaly upon map completion. This affects exploration.",
+              "asset": {
+                "src": "/game-assets/jado-unforeseen-threats.webp",
+                "alt": "Unforeseen Threats"
+              }
+            }
+          ]
+        },
+        {
+          "type": "ranked",
+          "title": "Run the map",
+          "description": "Avoid turning a manageable first encounter into an impossible final one.",
+          "items": [
+            {
+              "rank": 1,
+              "label": "Check revives and dangerous modifiers",
+              "reason": "GGG removed new sources of Chaotic Effectiveness and Chaotic Quantity Omens in 1.0.0. Skip that old crafting step and use the rolls you can sustain."
+            },
+            {
+              "rank": 2,
+              "label": "Close Pits before pushing further",
+              "reason": "The per-Pit effect grows within the map. Leave space to retreat when more Rare monsters emerge."
+            },
+            {
+              "rank": 3,
+              "label": "Finish the map before adding risk",
+              "reason": "Compare completion time, deaths and loot with a baseline run before adding Delirium. Keep separate records for Depths."
+            }
+          ]
+        },
+        {
+          "type": "notes",
+          "title": "Scope of the checks",
+          "items": [
+            "Close to the Surface applies specific bonuses in Abyssal Depths. Keep those bonuses separate from ordinary map rolls.",
+            "Do not assume Jado doubles a modifier or that an increase in spawn chance guarantees a reward.",
+            "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 5. The route and its returns still need in-game testing."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "name": "PoE2DB · Abyss Tablet",
+          "url": "https://poe2db.tw/us/Abyss_Tablet#ModifiersCalc",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · master choices by tier",
+          "url": "https://poe2db.tw/us/Masters_of_the_Atlas",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · 1.0.0 Atlas rework and item changes",
+          "url": "https://pathofexile2.com/community/post/683",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · hotfixes through 1.0.0 Hotfix 5",
+          "url": "https://pathofexile2.com/community/patch-notes",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · English Tablet rolls",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · base items and Waystone tiers",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/base_items.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · Atlas nodes and connections",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/passive_skill_trees/Atlas.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.3.1 · Map Device slots",
+          "url": "https://poe2db.tw/us/Version_0.3.1",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.0 · Tablet rules and encounter changes",
+          "url": "https://poe2db.tw/us/Version_0.5.0",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.5d · inactive slots and deferral display",
+          "url": "https://poe2db.tw/us/Version_0.5.5d",
+          "verifiedAt": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "farm-fractured-orb",
+      "slug": "fractured-orb",
+      "path": "/farms/fractured-orb",
+      "navigationLabel": "Fractured Orb",
+      "title": "Fractured Orb",
+      "mechanic": "Fractured Orb",
+      "gameVersion": "1.0.0",
+      "description": "Target Fracturing Orbs in Cleansed maps with Healing the Land. Treat Viridian Wildwood as an optional experiment if your league allows access.",
+      "investment": "Variable",
+      "farmTypes": [
+        "map-spam",
+        "mechanic"
+      ],
+      "artwork": {
+        "src": "/game-assets/fracturing-orb.webp",
+        "alt": "Fracturing Orb"
+      },
+      "heroArtwork": {
+        "src": "/game-assets/viridian-wildwood.png",
+        "alt": "Viridian Wildwood"
+      },
+      "flow": [
+        {
+          "id": "cleanse",
+          "label": "Find a Cleansed area"
+        },
+        {
+          "id": "atlas",
+          "label": "Allocate Healing the Land"
+        },
+        {
+          "id": "waystone",
+          "label": "Check six explicit mods"
+        },
+        {
+          "id": "tablets",
+          "label": "Check three +1 Tablets"
+        },
+        {
+          "id": "wildwood",
+          "label": "Check Wildwood access"
+        },
+        {
+          "id": "wisps",
+          "label": "Collect Wisps if available"
+        },
+        {
+          "id": "clear",
+          "label": "Clear the Cleansed packs"
+        },
+        {
+          "id": "reinvest",
+          "label": "Review loot and costs"
+        }
+      ],
+      "sections": [
+        {
+          "type": "checklists",
+          "title": "Cleansed maps",
+          "description": "The 1.0.0 Core Atlas changed. Check the node and area status before spending a Waystone.",
+          "columns": [
+            {
+              "title": "Required for this route",
+              "tone": "required",
+              "items": [
+                {
+                  "id": "cleanse",
+                  "label": "Cleansed map",
+                  "detail": "Check the marker on the Atlas. In a corrupted region, follow the route to its Corrupted Nexus and defeat the Corrupted Boss. Recheck which surrounding maps show Cleansed.",
+                  "asset": {
+                    "src": "/game-assets/cleansed-area.png",
+                    "alt": "Cleansed area"
+                  }
+                },
+                {
+                  "id": "healing",
+                  "label": "Healing the Land",
+                  "detail": "This Core Atlas node enables Fracturing Orb drops from Cleansed monsters and adds eight Sanctified packs. Gift of the Cleansed connects to it.",
+                  "asset": {
+                    "src": "/game-assets/fracturing-orb.webp",
+                    "alt": "Fracturing Orb"
+                  }
+                },
+                {
+                  "id": "tier",
+                  "label": "T15 or T16 Waystone",
+                  "detail": "Check six explicit modifiers. Prefer eight only when your build can handle the rolls.",
+                  "asset": {
+                    "src": "/game-assets/waystone-tier-15.webp",
+                    "alt": "Tier 15 Waystone"
+                  }
+                },
+                {
+                  "id": "slots",
+                  "label": "Three active Tablet slots",
+                  "detail": "Check an identified Waystone with six explicit mods in the Map Device. Skip grey slots and maps that block extra content. The old City unlock is absent from the 1.0 Atlas data."
+                }
+              ]
+            },
+            {
+              "title": "Optional",
+              "tone": "recommended",
+              "items": [
+                {
+                  "id": "wildwood",
+                  "label": "Sacred Bloom",
+                  "detail": "Check your league first. The item description still exists, but new drops are unconfirmed in Conquerors of Wraeclast.",
+                  "asset": {
+                    "src": "/game-assets/sacred-bloom.webp",
+                    "alt": "Sacred Bloom"
+                  }
+                },
+                {
+                  "id": "support",
+                  "label": "Support rolls",
+                  "detail": "Prefer Pack Size, Monster Rarity or Effectiveness when the map is safe."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "master",
+          "title": "Doryani’s Science",
+          "description": "An optional route for maps with many explicit modifiers. Check the tier choices in the client. Swapping a choice changes which effects apply.",
+          "name": "Doryani",
+          "portrait": {
+            "src": "/game-assets/doryani.png",
+            "alt": "Doryani"
+          },
+          "required": [
+            {
+              "id": "evolutionary-pressure",
+              "name": "Evolutionary Pressure",
+              "summary": "Tier 1. Each explicit map modifier grants 2% increased monster Effectiveness, 1% increased item rarity from monsters and a 3% increase to Rare monster modifier chance.",
+              "asset": {
+                "src": "/game-assets/doryani-evolutionary-pressure.webp",
+                "alt": "Evolutionary Pressure"
+              }
+            },
+            {
+              "id": "improved-calibration",
+              "name": "Improved Calibration",
+              "summary": "Tier 2 gives Waystone prefixes or suffixes 25% more effect when opening the map.",
+              "asset": {
+                "src": "/game-assets/doryani-improved-calibration.webp",
+                "alt": "Improved Calibration"
+              }
+            }
+          ],
+          "optional": [
+            {
+              "id": "careful-procurement",
+              "name": "Careful Procurement",
+              "summary": "Tier 2 alternative. Magic packs have a 35% chance to gain an extra modifier.",
+              "asset": {
+                "src": "/game-assets/doryani-careful-procurement.webp",
+                "alt": "Careful Procurement"
+              }
+            },
+            {
+              "id": "stitch-the-flesh",
+              "name": "Stitch the Flesh",
+              "summary": "Tier 1 alternative. Adds one revival, capped at six. Check the available count before entering.",
+              "asset": {
+                "src": "/game-assets/doryani-stitch-the-flesh.webp",
+                "alt": "Stitch the Flesh"
+              }
+            },
+            {
+              "id": "disengaged-safeties",
+              "name": "Disengaged Safeties",
+              "summary": "Tier 2 alternative. Applies Irradiation to map areas.",
+              "asset": {
+                "src": "/game-assets/doryani-disengaged-safeties.webp",
+                "alt": "Disengaged Safeties"
+              }
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "title": "Check access before buying a Bloom",
+          "paragraphs": [
+            "The 0.5.5 notes limited Sacred Bloom drops to Forbidden Rites. The 1.0.0 item text describes adding Wildwood to the target and its connected maps. That text alone cannot establish that a Bloom is obtainable or usable in your league.",
+            "If the Atlas accepts a Bloom, prefer a Cleansed map with several connected Cleansed neighbours. Confirm the marked maps before opening them. If access is missing, skip this layer and keep the Cleansed route."
+          ]
+        },
+        {
+          "type": "ranked",
+          "title": "Wildwood when available",
+          "description": "Follow accessible trails before clearing the main map. This order was a 0.5.5 route preference. No colour has a verified Fracturing Orb multiplier.",
+          "asset": {
+            "src": "/game-assets/sacred-bloom.webp",
+            "alt": "Sacred Bloom"
+          },
+          "items": [
+            {
+              "rank": 1,
+              "label": "Yellow Wisps",
+              "reason": "Start here when routes are equally accessible.",
+              "asset": {
+                "src": "/game-assets/yellow-wisp.png",
+                "alt": "Yellow Wildwood wisp"
+              }
+            },
+            {
+              "rank": 2,
+              "label": "Purple Wisps",
+              "reason": "Follow a nearby trail before backtracking.",
+              "asset": {
+                "src": "/game-assets/purple-wisp.png",
+                "alt": "Purple Wildwood wisp"
+              }
+            },
+            {
+              "rank": 3,
+              "label": "Blue Wisps",
+              "reason": "Collect these along the route when possible.",
+              "asset": {
+                "src": "/game-assets/blue-wisp.png",
+                "alt": "Blue Wildwood wisp"
+              }
+            }
+          ]
+        },
+        {
+          "type": "tablets",
+          "title": "Tablets",
+          "description": "Use three compatible Tablets with one extra map modifier each. Choose content your build can clear efficiently.",
+          "status": "Three Tablets · +1 each",
+          "asset": {
+            "src": "/game-assets/ritual-tablet.webp",
+            "alt": "Ritual Tablet"
+          },
+          "requirements": [
+            {
+              "id": "random",
+              "count": "3×",
+              "label": "One additional random modifier",
+              "range": "Current Tablet suffix",
+              "recommendation": "One per Tablet",
+              "purpose": "The old +2 Tablet roll is absent from the reviewed 1.0 data. Do not spend a Divine Orb trying to reach it."
+            }
+          ],
+          "note": "The 0.5.5 notes described more Wisps with multiple Ritual Tablets. They did not specify a multiplier for Wisps or drops. Only test the old three-Ritual setup if you can enter Wildwood."
+        },
+        {
+          "type": "regex",
+          "title": "Tablet filters",
+          "description": "Sort a single Tablet, then check the entire set. The filter cannot identify a Cleansed area.",
+          "groups": [
+            {
+              "label": "Current suffix",
+              "entryIds": [
+                "general-one-random-modifier"
+              ]
+            },
+            {
+              "label": "Useful support rolls",
+              "entryIds": [
+                "fractured-orb-good-support-mods"
+              ]
+            },
+            {
+              "label": "Optional Ritual candidate",
+              "entryIds": [
+                "fractured-orb-strong-ritual-tablet-current"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "ranked",
+          "title": "Execution",
+          "description": "Keep ordinary Cleansed maps separate from optional Wildwood runs in your records.",
+          "items": [
+            {
+              "rank": 1,
+              "label": "Check the Atlas and device",
+              "reason": "Confirm Cleansed, Healing the Land, active slots and the map hazards. Doryani alone does not unlock the drop."
+            },
+            {
+              "rank": 2,
+              "label": "Enter Wildwood first if present",
+              "reason": "Collect Wisps, then use the return portal. In the older encounter this empowered monsters in the main map."
+            },
+            {
+              "rank": 3,
+              "label": "Clear the Cleansed packs",
+              "reason": "Cover the area efficiently. Stop adding difficulty if the build starts losing maps or spending too long per clear."
+            },
+            {
+              "rank": 4,
+              "label": "Record costs and outcomes",
+              "reason": "Separate currency received, unsold items, Tablet charges and any Bloom cost. Evaluate rare drops separately."
+            }
+          ]
+        },
+        {
+          "type": "notes",
+          "title": "Common mistakes",
+          "items": [
+            "Confirm the map has changed to Cleansed after the Nexus. The surrounding area may include other map states.",
+            "The currency is called Fracturing Orb. In 1.0.0 its crafting target must be a Rare item with at least four fracturable modifiers.",
+            "Do not price this route from an older league. Recheck every input before restocking.",
+            "English data reviewed on 12 Dec 2026 against RePoE 1.0.0.2.4 and GGG notes through Hotfix 5. The route and its returns still need in-game testing."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "name": "PoE2DB · Corrupted Nexus and Cleansed areas",
+          "url": "https://poe2db.tw/us/Corrupted_Nexus",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.5 · Forbidden Rites and Wildwood access",
+          "url": "https://poe2db.tw/us/Version_0.5.5",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Sacred Bloom",
+          "url": "https://poe2db.tw/us/Sacred_Bloom",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · Fracturing Orb",
+          "url": "https://poe2db.tw/us/Fracturing_Orb",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "PoE2DB · master choices by tier",
+          "url": "https://poe2db.tw/us/Masters_of_the_Atlas",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · 1.0.0 Atlas rework and item changes",
+          "url": "https://pathofexile2.com/community/post/683",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "GGG · hotfixes through 1.0.0 Hotfix 5",
+          "url": "https://pathofexile2.com/community/patch-notes",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · English Tablet rolls",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · base items and Waystone tiers",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/base_items.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "RePoE 1.0.0.2.4 · Atlas nodes and connections",
+          "url": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/passive_skill_trees/Atlas.json",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.3.1 · Map Device slots",
+          "url": "https://poe2db.tw/us/Version_0.3.1",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.0 · Tablet rules and encounter changes",
+          "url": "https://poe2db.tw/us/Version_0.5.0",
+          "verifiedAt": "2026-12-12"
+        },
+        {
+          "name": "0.5.5d · inactive slots and deferral display",
+          "url": "https://poe2db.tw/us/Version_0.5.5d",
+          "verifiedAt": "2026-12-12"
+        }
+      ]
+    }
+  ],
+  "regexSections": [
+    {
+      "slug": "maps",
+      "path": "/maps",
+      "title": "Map Regexes",
+      "navigationLabel": "Maps",
+      "description": "Compact English-client filters for useful Waystone properties.",
+      "group": "maps",
+      "entries": [
+        {
+          "id": "maps-item-rarity",
+          "title": "Item Rarity",
+          "description": "Finds Waystones with increased rarity of items found in the area.",
+          "patterns": [
+            {
+              "value": "\"^Item Rarity: \\+?[1-9]\\d*%$\"",
+              "sourceText": "Item Rarity: +25%"
+            }
+          ],
+          "tags": [
+            "item rarity",
+            "yield",
+            "waystone"
+          ],
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "maps-pack-size",
+          "title": "Pack Size",
+          "description": "Finds Waystones with pack-size bonuses.",
+          "patterns": [
+            {
+              "value": "\"^Pack Size: \\+?[1-9]\\d*%$\"",
+              "sourceText": "Pack Size: +25%"
+            }
+          ],
+          "tags": [
+            "pack size",
+            "density",
+            "waystone"
+          ],
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "maps-ritual-pack-size-monster-rarity-25",
+          "title": "Ritual: 25%+ Pack Size + Monster Rarity",
+          "description": "Both properties must reach 25% on the same Waystone.",
+          "patterns": [
+            {
+              "value": "\"^Pack Size: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\"",
+              "label": "Pack Size 25%+",
+              "sourceText": "Pack Size: +25%"
+            },
+            {
+              "value": "\"^Monster Rarity: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\"",
+              "label": "Monster Rarity 25%+",
+              "sourceText": "Monster Rarity: +25%"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"^Pack Size: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\" \"^Monster Rarity: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\"",
+          "combinedCopyLabel": "Copy Waystone regex",
+          "tags": [
+            "ritual",
+            "pack size",
+            "monster rarity",
+            "25 percent",
+            "waystone"
+          ],
+          "variant": "high-value",
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "maps-abyss-rares-item-monster-rarity-40",
+          "title": "Abyss Rares Recommended Waystone",
+          "description": "Tier 15–16 with at least 40% each of Item Rarity and Monster Rarity.",
+          "patterns": [
+            {
+              "value": "\"Waystone \\(Tier (1[5-6])\\)|^Waystone Tier: (1[5-6])$\"",
+              "label": "Tier 15+",
+              "sourceText": "Waystone (Tier 15)"
+            },
+            {
+              "value": "\"^Item Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\"",
+              "label": "Item Rarity 40%+",
+              "sourceText": "Item Rarity: +40%"
+            },
+            {
+              "value": "\"^Monster Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\"",
+              "label": "Monster Rarity 40%+",
+              "sourceText": "Monster Rarity: +40%"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"Waystone \\(Tier (1[5-6])\\)|^Waystone Tier: (1[5-6])$\" \"^Item Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\" \"^Monster Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\"",
+          "combinedCopyLabel": "Copy Waystone regex",
+          "tags": [
+            "abyss rares",
+            "tier 15",
+            "six modifiers",
+            "item rarity",
+            "monster rarity",
+            "40 percent",
+            "waystone"
+          ],
+          "notes": [
+            "Check the modifier count and revives separately."
+          ],
+          "variant": "high-value",
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "maps-effectiveness",
+          "title": "Monster Effectiveness",
+          "description": "Finds Waystones with increased monster effectiveness.",
+          "patterns": [
+            {
+              "value": "\"^Monster Effectiveness: \\+?[1-9]\\d*%$\"",
+              "sourceText": "Monster Effectiveness: +13%"
+            }
+          ],
+          "tags": [
+            "effectiveness",
+            "monsters",
+            "waystone"
+          ],
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "maps-monster-rarity",
+          "title": "Monster Rarity",
+          "description": "Finds Waystones with increased monster rarity.",
+          "patterns": [
+            {
+              "value": "\"^Monster Rarity: \\+?[1-9]\\d*%$\"",
+              "sourceText": "Monster Rarity: +25%"
+            }
+          ],
+          "tags": [
+            "monster rarity",
+            "waystone"
+          ],
+          "category": "Maps",
+          "historicalPatch": "0.5.5",
+          "verification": "needs-verification",
+          "validatedAgainst": null,
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "general",
+      "path": "/tablets/general",
+      "title": "General Tablet Regexes",
+      "navigationLabel": "General / Profitable",
+      "description": "General tablet modifiers with broad value or pairing potential.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "general-random-modifier",
+          "title": "Additional Random Modifier",
+          "description": "Search for the extra random modifier line. Use the exact +1 filter for current preparation.",
+          "patterns": [
+            {
+              "value": "\"additional random modifier$\"",
+              "sourceText": "Map has 1 additional random Modifier"
+            }
+          ],
+          "tags": [
+            "random modifier",
+            "effectiveness",
+            "general"
+          ],
+          "notes": [
+            "Can become valuable when paired with Effectiveness."
+          ],
+          "variant": "high-value",
+          "category": "General Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-one-random-modifier",
+          "title": "One Additional Random Modifier",
+          "category": "General Tablet",
+          "patterns": [
+            {
+              "value": "\"has 1 additional random modifier$\"",
+              "label": "+1 modifier",
+              "sourceText": "Map has 1 additional random Modifier"
+            }
+          ],
+          "requireAllPatterns": false,
+          "description": "Find the single additional random modifier in the current Tablet pool.",
+          "tags": [
+            "one additional random modifier",
+            "tablet",
+            "+1"
+          ],
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-two-random-modifiers",
+          "title": "Two Additional Random Modifiers",
+          "description": "Matches only the top roll that adds two random modifiers to the map.",
+          "patterns": [
+            {
+              "value": "\"2 additional random\"",
+              "sourceText": "Map has 2 additional random Modifiers"
+            }
+          ],
+          "tags": [
+            "random modifiers",
+            "two modifiers",
+            "2 modifiers",
+            "general",
+            "abyss rares"
+          ],
+          "notes": [
+            "Use this instead of the broader Additional Random Modifier filter when every Tablet must have the +2 roll."
+          ],
+          "variant": "high-value",
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "fractured-orb-good-support-mods",
+          "title": "Fractured Orb: Good Support Mods",
+          "description": "Matches any recommended support modifier for Ritual Tablets used by the Fractured Orb farm.",
+          "patterns": [
+            {
+              "value": "\"pack size in map$|increased monster rarity$|increased effectiveness$\"",
+              "sourceText": "5% increased Pack Size in Map"
+            }
+          ],
+          "tags": [
+            "fractured orb",
+            "ritual",
+            "pack size",
+            "monster rarity",
+            "monster effectiveness",
+            "support modifiers"
+          ],
+          "notes": [
+            "This is an OR search for sorting support rolls. Check the random modifier separately."
+          ],
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-27"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "fractured-orb-strong-ritual-tablet-current",
+          "title": "Fractured Orb: Ritual Tablet + Support",
+          "category": "Ritual Tablet",
+          "patterns": [
+            {
+              "value": "\"has 1 additional random modifier$\"",
+              "label": "+1 modifier",
+              "sourceText": "Map has 1 additional random Modifier"
+            },
+            {
+              "value": "\"pack size in map$|increased monster rarity$|increased effectiveness$\"",
+              "label": "Support",
+              "sourceText": "5% increased Pack Size in Map"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"has 1 additional random modifier$\" \"pack size in map$|increased monster rarity$|increased effectiveness$\"",
+          "description": "Find the additional random modifier and a support roll on the same Tablet.",
+          "tags": [
+            "one additional random modifier",
+            "tablet",
+            "+1"
+          ],
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "fractured-orb-strong-ritual-tablet",
+          "title": "Fractured Orb: Strong Ritual Tablet",
+          "description": "Requires the +2 random-modifier roll and at least one recommended support modifier on the same Ritual Tablet.",
+          "patterns": [
+            {
+              "value": "\"2 .*ndo\"",
+              "label": "+2 Modifiers",
+              "sourceText": "Map has 2 additional random Modifiers"
+            },
+            {
+              "value": "\"ze i|rity$|eness$\"",
+              "label": "Support modifier",
+              "sourceText": "Pack Size OR Monster Rarity OR Monster Effectiveness"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"2 .*ndo\" \"ze i|rity$|eness$\"",
+          "combinedCopyLabel": "Copy strong Tablet regex",
+          "tags": [
+            "fractured orb",
+            "ritual",
+            "two random modifiers",
+            "strong tablet",
+            "pack size",
+            "monster rarity",
+            "effectiveness"
+          ],
+          "notes": [
+            "Convenience filter for one strong Tablet only. It does not validate all three Tablets required by the farm."
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-27"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "general-rare-monsters",
+          "title": "Increased Rare Monsters",
+          "description": "Finds Tablets that increase the number of Rare Monsters in the map.",
+          "patterns": [
+            {
+              "value": "\"number of rare monsters$\"",
+              "sourceText": "Map has 25% increased number of Rare Monsters"
+            }
+          ],
+          "tags": [
+            "rare monsters",
+            "density",
+            "general",
+            "abyss"
+          ],
+          "variant": "high-value",
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-tablet-pack-size",
+          "title": "Pack Size in Map",
+          "description": "Finds the general Tablet modifier that increases Pack Size in the map.",
+          "patterns": [
+            {
+              "value": "\"pack size in map$\"",
+              "sourceText": "5% increased Pack Size in Map"
+            }
+          ],
+          "tags": [
+            "pack size",
+            "density",
+            "general",
+            "abyss"
+          ],
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-tablet-monster-rarity",
+          "title": "Monster Rarity",
+          "description": "Finds the general Tablet modifier that increases Monster Rarity.",
+          "patterns": [
+            {
+              "value": "\"increased monster rarity$\"",
+              "sourceText": "Map has 15% increased Monster Rarity"
+            }
+          ],
+          "tags": [
+            "monster rarity",
+            "general",
+            "abyss"
+          ],
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-tablet-item-rarity",
+          "title": "Item Rarity",
+          "description": "Finds the general Tablet modifier that increases the rarity of items found in the map.",
+          "patterns": [
+            {
+              "value": "\"rarity of items found in map$\"",
+              "sourceText": "8% increased Rarity of Items found in Map"
+            }
+          ],
+          "tags": [
+            "item rarity",
+            "general",
+            "abyss"
+          ],
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-tablet-effectiveness",
+          "title": "Monster Effectiveness",
+          "description": "Finds the general Tablet modifier that increases monster Effectiveness.",
+          "patterns": [
+            {
+              "value": "\"increased effectiveness$\"",
+              "sourceText": "Monsters have 10% increased Effectiveness"
+            }
+          ],
+          "tags": [
+            "monster effectiveness",
+            "general",
+            "abyss"
+          ],
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "general-additional-azmeri",
+          "title": "Additional Azmeri Spirits",
+          "description": "Finds an additional Azmeri Spirit, including the 1–2 roll on Map Boss Tablets.",
+          "patterns": [
+            {
+              "value": "\"additional azmeri spirit\"",
+              "sourceText": "Map contains 1 additional Azmeri Spirit"
+            }
+          ],
+          "tags": [
+            "azmeri",
+            "strongbox",
+            "general"
+          ],
+          "notes": [
+            "Can become valuable when paired with Strongbox-related modifiers."
+          ],
+          "category": "General Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "irradiated",
+      "path": "/tablets/irradiated",
+      "title": "Irradiated Tablet Regexes",
+      "navigationLabel": "Irradiated",
+      "description": "Two-condition searches for high-impact Irradiated Tablet combinations.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "irradiated-effectiveness-rare-quantity",
+          "title": "Effectiveness + Rare Monster Quantity",
+          "description": "Requires both general Effectiveness and increased Rare Monster quantity.",
+          "patterns": [
+            {
+              "value": "\"increased effectiveness$\"",
+              "label": "Effectiveness",
+              "sourceText": "Monsters have 10% increased Effectiveness"
+            },
+            {
+              "value": "\"number of rare monsters$\"",
+              "label": "Rare Monsters",
+              "sourceText": "Map has 25% increased number of Rare Monsters"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"increased effectiveness$\" \"number of rare monsters$\"",
+          "tags": [
+            "effectiveness",
+            "rare monsters",
+            "irradiated"
+          ],
+          "variant": "high-value",
+          "category": "Irradiated Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "irradiated-effectiveness-item-rarity",
+          "title": "Effectiveness + Item Rarity",
+          "description": "Requires Effectiveness and increased rarity of items found in the map.",
+          "patterns": [
+            {
+              "value": "\"increased effectiveness$\"",
+              "label": "Effectiveness",
+              "sourceText": "Monsters have 10% increased Effectiveness"
+            },
+            {
+              "value": "\"rarity of items found in map$\"",
+              "label": "Item Rarity",
+              "sourceText": "8% increased Rarity of Items found in Map"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"increased effectiveness$\" \"rarity of items found in map$\"",
+          "tags": [
+            "effectiveness",
+            "item rarity",
+            "irradiated"
+          ],
+          "variant": "high-value",
+          "category": "Irradiated Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "irradiated-effectiveness-monster-rarity",
+          "title": "Effectiveness + Monster Rarity",
+          "description": "Requires Effectiveness and increased Monster Rarity.",
+          "patterns": [
+            {
+              "value": "\"increased effectiveness$\"",
+              "label": "Effectiveness",
+              "sourceText": "Monsters have 10% increased Effectiveness"
+            },
+            {
+              "value": "\"increased monster rarity$\"",
+              "label": "Monster Rarity",
+              "sourceText": "Map has 15% increased Monster Rarity"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"increased effectiveness$\" \"increased monster rarity$\"",
+          "tags": [
+            "effectiveness",
+            "monster rarity",
+            "irradiated"
+          ],
+          "variant": "high-value",
+          "category": "Irradiated Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "ritual",
+      "path": "/tablets/ritual",
+      "title": "Ritual Tablet Regexes",
+      "navigationLabel": "Ritual",
+      "description": "Ready-to-copy searches for valuable Ritual Tablet modifiers.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "ritual-reroll-favours",
+          "title": "Reroll Favours",
+          "description": "Finds tablets that allow additional Ritual Favour rerolls.",
+          "patterns": [
+            {
+              "value": "\"allow rerolling favours\"",
+              "sourceText": "Ritual Altars in Map allow rerolling Favours 1 additional times"
+            }
+          ],
+          "tags": [
+            "reroll",
+            "favours",
+            "ritual"
+          ],
+          "notes": [
+            "A cheap tablet with one useful Ritual modifier can be Chaos-crafted to attempt a second useful roll. The result is not guaranteed."
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-omen-chance",
+          "title": "Omen Chance",
+          "description": "Finds increased chance for Ritual Favours to be Omens.",
+          "patterns": [
+            {
+              "value": "\"^ritual favours.*be omens$\"",
+              "sourceText": "Ritual Favours in Map have 35% increased chance to be Omens"
+            }
+          ],
+          "tags": [
+            "omen",
+            "favours",
+            "ritual"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-reduced-defer-cost",
+          "title": "Reduced Defer Cost",
+          "description": "Finds reduced Tribute cost when deferring Ritual Favours.",
+          "patterns": [
+            {
+              "value": "\"^deferring favours.*reduced tribute$\"",
+              "sourceText": "Deferring Favours at Ritual Altars in Map costs 20% reduced Tribute"
+            }
+          ],
+          "tags": [
+            "defer",
+            "tribute",
+            "ritual"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-reduced-reroll-cost",
+          "title": "Reduced Reroll Cost",
+          "description": "Finds reduced Tribute cost when rerolling Ritual Favours.",
+          "patterns": [
+            {
+              "value": "\"^rerolling favours.*reduced tribute$\"",
+              "sourceText": "Rerolling Favours at Ritual Altars in Map costs 20% reduced Tribute"
+            }
+          ],
+          "tags": [
+            "reroll",
+            "tribute",
+            "ritual"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-rerolls-deferral",
+          "title": "Rerolls + Reduced Deferral Cost",
+          "description": "Requires additional Favour rerolls and reduced Deferral Cost on the same Ritual Tablet.",
+          "patterns": [
+            {
+              "value": "\"allow rerolling favours\"",
+              "label": "Additional rerolls",
+              "sourceText": "Ritual Altars in Map allow rerolling Favours 1 additional times"
+            },
+            {
+              "value": "\"^deferring favours.*reduced tribute$\"",
+              "label": "Reduced Deferral Cost",
+              "sourceText": "Deferring Favours at Ritual Altars in Map costs 20% reduced Tribute"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"allow rerolling favours\" \"^deferring favours.*reduced tribute$\"",
+          "combinedCopyLabel": "Copy Tablet role regex",
+          "tags": [
+            "ritual",
+            "rerolls",
+            "deferral",
+            "tablet role"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-28"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-omen-deferral",
+          "title": "Omen Chance + Reduced Deferral Cost",
+          "description": "Requires Omen Chance and reduced Deferral Cost on the same Ritual Tablet.",
+          "patterns": [
+            {
+              "value": "\"^ritual favours.*be omens$\"",
+              "label": "Omen Chance",
+              "sourceText": "Ritual Favours in Map have 35% increased chance to be Omens"
+            },
+            {
+              "value": "\"^deferring favours.*reduced tribute$\"",
+              "label": "Reduced Deferral Cost",
+              "sourceText": "Deferring Favours at Ritual Altars in Map costs 20% reduced Tribute"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"^ritual favours.*be omens$\" \"^deferring favours.*reduced tribute$\"",
+          "combinedCopyLabel": "Copy Tablet role regex",
+          "tags": [
+            "ritual",
+            "omens",
+            "deferral",
+            "tablet role"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-28"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-reroll-economy",
+          "title": "Additional Rerolls + Reduced Reroll Cost",
+          "description": "Requires additional Favour rerolls and reduced reroll cost on the same Ritual Tablet.",
+          "patterns": [
+            {
+              "value": "\"allow rerolling favours\"",
+              "label": "Additional rerolls",
+              "sourceText": "Ritual Altars in Map allow rerolling Favours 1 additional times"
+            },
+            {
+              "value": "\"^rerolling favours.*reduced tribute$\"",
+              "label": "Reduced reroll cost",
+              "sourceText": "Rerolling Favours at Ritual Altars in Map costs 20% reduced Tribute"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"allow rerolling favours\" \"^rerolling favours.*reduced tribute$\"",
+          "combinedCopyLabel": "Copy Tablet role regex",
+          "tags": [
+            "ritual",
+            "rerolls",
+            "reroll cost",
+            "tablet role"
+          ],
+          "variant": "high-value",
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-28"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-increased-tribute",
+          "title": "Increased Tribute",
+          "description": "Finds increased Tribute from monsters sacrificed at Ritual Altars.",
+          "patterns": [
+            {
+              "value": "\"sacrificed.*increased tribute$\"",
+              "sourceText": "Monsters Sacrificed at Ritual Altars in Map grant 18% increased Tribute"
+            }
+          ],
+          "tags": [
+            "tribute",
+            "monsters",
+            "ritual"
+          ],
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "ritual-rare-monsters",
+          "title": "Rare Ritual Monsters",
+          "description": "Finds increased chance for revived Ritual monsters to be Rare.",
+          "patterns": [
+            {
+              "value": "\"revived monsters.*to be rare$\"",
+              "sourceText": "Revived Monsters from Ritual Altars in Map have 25% increased chance to be Rare"
+            }
+          ],
+          "tags": [
+            "rare monsters",
+            "tribute",
+            "ritual"
+          ],
+          "category": "Ritual Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "expedition",
+      "path": "/tablets/expedition",
+      "title": "Expedition Tablet Regexes",
+      "navigationLabel": "Expedition",
+      "description": "Find Strongboxes, Remnants and Rare Expedition Monsters.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "expedition-chests",
+          "title": "Buried Strongboxes",
+          "description": "Finds Expeditions containing buried Strongboxes.",
+          "patterns": [
+            {
+              "value": "\"buried strongbox\"",
+              "sourceText": "Expeditions contain 1 buried Strongboxes in Map"
+            }
+          ],
+          "tags": [
+            "chests",
+            "strongboxes",
+            "rare monsters",
+            "expedition"
+          ],
+          "notes": [
+            "Can become more valuable together with Rare Monsters."
+          ],
+          "category": "Expedition Tablet",
+          "sources": [
+            {
+              "name": "PoE2DB Tablet modifiers",
+              "url": "https://poe2db.tw/us/Tablet",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "expedition-rare-runic-monsters",
+          "title": "Rare Runic Monsters",
+          "description": "Finds Tablets that make the first unearthed Runic Monsters Rare.",
+          "patterns": [
+            {
+              "value": "\"unearthed runic\"",
+              "sourceText": "The first 1 unearthed Runic Monsters will be Rare Monsters in Map"
+            }
+          ],
+          "tags": [
+            "rare monsters",
+            "expedition"
+          ],
+          "category": "Expedition Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "expedition-superior-remnants",
+          "title": "Additional Verisium Remnant",
+          "description": "Finds Expeditions with a chance to contain an additional Verisium Remnant.",
+          "patterns": [
+            {
+              "value": "\"additional verisium remnant$\"",
+              "sourceText": "Expeditions have +30% Surpassing chance to contain an additional Verisium Remnant"
+            }
+          ],
+          "tags": [
+            "verisium remnants",
+            "expedition"
+          ],
+          "notes": [
+            "Can become highly valuable together with additional Runic modifier rolls."
+          ],
+          "category": "Expedition Tablet",
+          "sources": [
+            {
+              "name": "PoE2DB Tablet modifiers",
+              "url": "https://poe2db.tw/us/Tablet",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "expedition-runic-modifier",
+          "title": "Additional Runic Modifier",
+          "description": "Matches the current Verisium Remnant modifier that can add a Runic Modifier.",
+          "patterns": [
+            {
+              "value": "\"additional runic modifier\"",
+              "sourceText": "Verisium Remnants have +25% chance to add an additional Runic Modifier in Map"
+            }
+          ],
+          "tags": [
+            "runic modifier",
+            "verisium remnants",
+            "expedition"
+          ],
+          "notes": [
+            "Can become extremely valuable with the relevant Remnant modifier."
+          ],
+          "variant": "high-value",
+          "category": "Expedition Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "delirium",
+      "path": "/tablets/delirium",
+      "title": "Delirium Tablet Regexes",
+      "navigationLabel": "Delirium",
+      "description": "Delirium searches for paired modifiers and focused tablet crafting.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "delirium-additional-circle",
+          "title": "Summoning Circle + Unique Bosses",
+          "description": "Requires both increased Summoning Circle chance and increased chance for Delirium Unique Bosses.",
+          "patterns": [
+            {
+              "value": "\"contain a summoning circle\"",
+              "label": "Summoning Circle",
+              "sourceText": "Map has 70% increased chance to contain a Summoning Circle"
+            },
+            {
+              "value": "\"delirium encounters.*unique bosses\"",
+              "label": "Unique Bosses",
+              "sourceText": "Delirium Encounters in Map are 15% more likely to spawn Unique Bosses"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"contain a summoning circle\" \"delirium encounters.*unique bosses\"",
+          "tags": [
+            "summoning circle",
+            "unique bosses",
+            "delirium"
+          ],
+          "variant": "high-value",
+          "category": "Delirium Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "delirium-effectiveness-rare-monsters",
+          "title": "Effectiveness + Rare Monsters",
+          "description": "Requires both increased Effectiveness and increased Rare Monster quantity.",
+          "patterns": [
+            {
+              "value": "\"increased effectiveness$\"",
+              "label": "Effectiveness",
+              "sourceText": "Monsters have 10% increased Effectiveness"
+            },
+            {
+              "value": "\"number of rare monsters$\"",
+              "label": "Rare Monsters",
+              "sourceText": "Map has 25% increased number of Rare Monsters"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"increased effectiveness$\" \"number of rare monsters$\"",
+          "tags": [
+            "effectiveness",
+            "rare monsters",
+            "delirium"
+          ],
+          "variant": "high-value",
+          "category": "Delirium Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "delirium-mirrors-stack-size",
+          "title": "Fracturing Mirrors + Stack Size",
+          "description": "Requires increased Fracturing Mirrors and increased Simulacrum Splinter stack size.",
+          "patterns": [
+            {
+              "value": "\"fracturing mirrors\"",
+              "label": "Fracturing Mirrors",
+              "sourceText": "Delirium Fog in Map spawns 15% increased Fracturing Mirrors"
+            },
+            {
+              "value": "\"stack size of simulacrum\"",
+              "label": "Stack Size",
+              "sourceText": "15% increased Stack size of Simulacrum Splinters found in Map"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"fracturing mirrors\" \"stack size of simulacrum\"",
+          "tags": [
+            "fracturing mirrors",
+            "simulacrum splinters",
+            "stack size",
+            "delirium"
+          ],
+          "notes": [
+            "Both rolls are suffixes. Check a rare Tablet for this pair."
+          ],
+          "variant": "high-value",
+          "category": "Delirium Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "breach",
+      "path": "/tablets/breach",
+      "title": "Breach Tablet Regexes",
+      "navigationLabel": "Breach",
+      "description": "Find Hiveblood and Wombgift rolls on Breach Tablets.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "breach-hiveblood-60",
+          "title": "Hiveblood 60%+",
+          "description": "Matches the maximum 60% Hiveblood quantity roll for players who want a strict single-mod search.",
+          "patterns": [
+            {
+              "value": "\"^60%.*quantity of hiveblood\"",
+              "sourceText": "60% increased Quantity of Hiveblood found in Map"
+            }
+          ],
+          "tags": [
+            "hiveblood",
+            "60",
+            "maximum",
+            "breach"
+          ],
+          "notes": [
+            "The current modifier range is 30–60%, so a 60% minimum selects the maximum integer roll."
+          ],
+          "variant": "high-value",
+          "category": "Breach Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-wombgifts-50",
+          "title": "Wombgifts 50%+",
+          "description": "Matches Wombgift quantity rolls from 50% through the current 60% maximum.",
+          "patterns": [
+            {
+              "value": "\"^(5\\d|60)%.*quantity of wombgifts\"",
+              "sourceText": "50% increased Quantity of Wombgifts found in Map"
+            }
+          ],
+          "tags": [
+            "wombgifts",
+            "50",
+            "minimum",
+            "breach",
+            "catalyst farm"
+          ],
+          "variant": "high-value",
+          "category": "Breach Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-hiveblood-wombgifts",
+          "title": "Hiveblood + Wombgift",
+          "description": "Matches Tablets containing both quantity modifiers, regardless of their numeric rolls.",
+          "patterns": [
+            {
+              "value": "\"quantity of hiveblood\"",
+              "label": "Hiveblood",
+              "sourceText": "30% increased Quantity of Hiveblood found in Map"
+            },
+            {
+              "value": "\"quantity of wombgifts\"",
+              "label": "Wombgifts",
+              "sourceText": "30% increased Quantity of Wombgifts found in Map"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"quantity of hiveblood\" \"quantity of wombgifts\"",
+          "combinedCopyLabel": "Copy Hiveblood + Wombgift",
+          "tags": [
+            "hiveblood",
+            "wombgifts",
+            "breach",
+            "catalyst farm",
+            "any roll"
+          ],
+          "notes": [
+            "Any positive roll qualifies for the transit farm. Higher is better, but do not overpay for high rolls."
+          ],
+          "variant": "high-value",
+          "category": "Breach Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-hiveblood",
+          "title": "Hiveblood Found",
+          "description": "Single-mod search suitable for Magic tablet crafting.",
+          "patterns": [
+            {
+              "value": "\"quantity of hiveblood\"",
+              "sourceText": "30% increased Quantity of Hiveblood found in Map"
+            }
+          ],
+          "tags": [
+            "hiveblood",
+            "breach",
+            "magic tablet"
+          ],
+          "category": "Breach Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-wombgifts",
+          "title": "Wombgifts Found",
+          "description": "Single-mod search suitable for Magic tablet crafting.",
+          "patterns": [
+            {
+              "value": "\"quantity of wombgifts\"",
+              "sourceText": "30% increased Quantity of Wombgifts found in Map"
+            }
+          ],
+          "tags": [
+            "wombgifts",
+            "breach",
+            "magic tablet"
+          ],
+          "category": "Breach Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-hiveblood-higher-wombgifts",
+          "title": "Hiveblood + Higher-Level Wombgifts",
+          "description": "Requires Hiveblood quantity and the chance for Wombgifts to drop one level higher.",
+          "patterns": [
+            {
+              "value": "\"quantity of hiveblood\"",
+              "label": "Hiveblood",
+              "sourceText": "30% increased Quantity of Hiveblood found in Map"
+            },
+            {
+              "value": "\"^wombgifts.*level higher\"",
+              "label": "Wombgift Level",
+              "sourceText": "Wombgifts have 10% chance to drop one Level higher in Map"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"quantity of hiveblood\" \"^wombgifts.*level higher\"",
+          "tags": [
+            "hiveblood",
+            "wombgifts",
+            "item level",
+            "breach"
+          ],
+          "notes": [
+            "High rolls can be costly. Compare the tablet against your own strategy before crafting."
+          ],
+          "variant": "high-value",
+          "category": "Breach Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "breach-unstable-rares",
+          "title": "Unstable Breaches: Additional Rare Monsters",
+          "description": "Finds Tablets that add 1–2 Rare Monsters when an Unstable Breach is stabilised.",
+          "patterns": [
+            {
+              "value": "\"unstable breaches.*when stabilised\"",
+              "sourceText": "Unstable Breaches in Map spawn 1 additional Rare Monsters when Stabilised"
+            }
+          ],
+          "sources": [
+            {
+              "name": "PoE2 0.5.5 patch notes",
+              "url": "https://poe2db.tw/us/Version_0.5.5",
+              "verifiedAt": "2026-11-28"
+            }
+          ],
+          "tags": [
+            "unstable breach",
+            "rare monsters",
+            "effectiveness",
+            "hiveblood"
+          ],
+          "notes": [
+            "The same English line occurs on a unique Tablet. Check the base and rarity before planning a pairing."
+          ],
+          "category": "Breach Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "abyss",
+      "path": "/tablets/abyss",
+      "title": "Abyss Tablet Regexes",
+      "navigationLabel": "Abyss",
+      "description": "Search for Abyss Tablet modifiers and review historical pairings.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "abyss-closed-pit-effectiveness",
+          "title": "Effectiveness per Closed Pit",
+          "description": "Finds the scaling Abyssal Monster Effectiveness modifier used in multi-Abyss setups.",
+          "patterns": [
+            {
+              "value": "\"effectiveness for each closed pit\"",
+              "sourceText": "Abyssal Monsters have 8% increased Effectiveness for each closed Pit, up to 100%"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "closed pit",
+            "effectiveness",
+            "abyss rares"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-four-additional",
+          "title": "Four Additional Abysses",
+          "description": "Finds the chance for a map to contain four additional Abysses.",
+          "patterns": [
+            {
+              "value": "\"four additional abysses\"",
+              "sourceText": "Map has 20% chance to contain four additional Abysses"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "four additional",
+            "additional abysses",
+            "abyss rares"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-abyssal-modifiers",
+          "title": "Abyssal Monster Modifiers",
+          "description": "Finds increased chance for Abyssal monsters to have Abyssal Modifiers.",
+          "patterns": [
+            {
+              "value": "\"have abyssal modifiers\"",
+              "sourceText": "20% increased chance for Abyssal monsters in Map to have Abyssal Modifiers"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "abyssal modifiers",
+            "abyssal monsters",
+            "abyss rares"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-increased-monsters",
+          "title": "Abysses Spawn Increased Monsters",
+          "description": "Finds increased monster spawns from Abysses in the map.",
+          "patterns": [
+            {
+              "value": "\"abysses.*increased monsters$\"",
+              "sourceText": "Abysses in Map spawn 20% increased Monsters"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "monsters",
+            "spawn",
+            "density"
+          ],
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-rares-key-mods",
+          "title": "Abyss Rares Key Modifiers",
+          "description": "Matches any of the three Abyss-specific modifiers in the farm recipe.",
+          "patterns": [
+            {
+              "value": "\"effectiveness for each closed pit|four additional abysses|have abyssal modifiers\"",
+              "sourceText": "Abyssal Monsters have 8% increased Effectiveness for each closed Pit, up to 100%"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "abyss rares",
+            "required",
+            "four additional",
+            "closed pit",
+            "abyssal modifiers"
+          ],
+          "notes": [
+            "This is an OR search for sorting Tablets. It does not verify that the full setup has every required modifier."
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "PoE2DB Tablet modifiers",
+              "url": "https://poe2db.tw/Tablet",
+              "verifiedAt": "2026-09-26"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-rares-good-optional",
+          "title": "Abyss Rares Good Optional Modifiers",
+          "description": "Matches Pack Size, either Rarity modifier, Monster Effectiveness or increased monsters spawned by Abysses.",
+          "patterns": [
+            {
+              "value": "\"pack size in map$|increased monster rarity$|rarity of items found in map$|increased effectiveness$|abysses.*increased monsters$\"",
+              "sourceText": "5% increased Pack Size in Map"
+            }
+          ],
+          "tags": [
+            "abyss",
+            "abyss rares",
+            "optional",
+            "pack size",
+            "rarity",
+            "effectiveness",
+            "monster spawns"
+          ],
+          "notes": [
+            "Monster Effectiveness is useful here, but lower priority because this strategy already stacks substantial Effectiveness."
+          ],
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "PoE2DB Tablet modifiers",
+              "url": "https://poe2db.tw/Tablet",
+              "verifiedAt": "2026-09-26"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-rares-strong-tablet-current",
+          "title": "Abyss Rares: Tablet + Support",
+          "category": "Abyss Tablet",
+          "patterns": [
+            {
+              "value": "\"has 1 additional random modifier$\"",
+              "label": "+1 modifier",
+              "sourceText": "Map has 1 additional random Modifier"
+            },
+            {
+              "value": "\"number of rare monsters$|pack size in map$|increased monster rarity$|rarity of items found in map$|increased effectiveness$|abysses.*increased monsters$\"",
+              "label": "Support",
+              "sourceText": "Map has 25% increased number of Rare Monsters"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"has 1 additional random modifier$\" \"number of rare monsters$|pack size in map$|increased monster rarity$|rarity of items found in map$|increased effectiveness$|abysses.*increased monsters$\"",
+          "description": "Find the additional random modifier and a support roll on the same Tablet.",
+          "tags": [
+            "one additional random modifier",
+            "tablet",
+            "+1"
+          ],
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        },
+        {
+          "id": "abyss-rares-strong-tablet",
+          "title": "Abyss Rares Strong Tablet",
+          "description": "Requires the +2 random-modifier roll and at least one useful density, rarity or Effectiveness modifier on the same Tablet.",
+          "patterns": [
+            {
+              "value": "\"2 .*ndo\"",
+              "label": "+2 Modifiers",
+              "sourceText": "Map has 2 additional random Modifiers"
+            },
+            {
+              "value": "\"f rare m|ze i|rity$|ms f|eness$|n \\d+%\"",
+              "label": "Useful modifier",
+              "sourceText": "Rare Monsters, Pack Size, Monster/Item Rarity, Effectiveness or increased Abyss monster spawns"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"2 .*ndo\" \"f rare m|ze i|rity$|ms f|eness$|n \\d+%\"",
+          "tags": [
+            "abyss",
+            "abyss rares",
+            "two random modifiers",
+            "strong tablet",
+            "density",
+            "rarity"
+          ],
+          "notes": [
+            "Convenience filter for one strong Tablet only. It does not validate the complete four-Tablet setup."
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "PoE2DB Tablet modifiers",
+              "url": "https://poe2db.tw/Tablet",
+              "verifiedAt": "2026-09-26"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "abyss-four-additional-two-random",
+          "title": "Four Abysses + Two Random Modifiers",
+          "description": "Premium pairing for Tablets with four additional Abysses and the top +2 random-modifier roll.",
+          "patterns": [
+            {
+              "value": "\"four\"",
+              "label": "Four Abysses",
+              "sourceText": "Map has a chance to contain four additional Abysses"
+            },
+            {
+              "value": "\"2 additional random\"",
+              "label": "+2 Modifiers",
+              "sourceText": "Map has 2 additional random Modifiers"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"four\" \"2 additional random\"",
+          "tags": [
+            "abyss",
+            "four additional",
+            "two random modifiers",
+            "abyss rares",
+            "premium"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "abyss-closed-pit-two-random",
+          "title": "Closed-Pit Effectiveness + Two Random Modifiers",
+          "description": "Premium pairing for the closed-Pit Effectiveness modifier and the top +2 random-modifier roll.",
+          "patterns": [
+            {
+              "value": "\"t,\"",
+              "label": "Closed-Pit Effectiveness",
+              "sourceText": "Abyssal Monsters have increased Effectiveness for each closed Pit, up to 100%"
+            },
+            {
+              "value": "\"2 additional random\"",
+              "label": "+2 Modifiers",
+              "sourceText": "Map has 2 additional random Modifiers"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"t,\" \"2 additional random\"",
+          "tags": [
+            "abyss",
+            "closed pit",
+            "effectiveness",
+            "two random modifiers",
+            "abyss rares",
+            "premium"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        },
+        {
+          "id": "abyss-abyssal-modifiers-two-random",
+          "title": "Abyssal Modifiers + Two Random Modifiers",
+          "description": "Premium pairing for Abyssal Modifiers and the top +2 random-modifier roll.",
+          "patterns": [
+            {
+              "value": "\"ap t\"",
+              "label": "Abyssal Modifiers",
+              "sourceText": "Increased chance for Abyssal monsters in Map to have Abyssal Modifiers"
+            },
+            {
+              "value": "\"2 additional random\"",
+              "label": "+2 Modifiers",
+              "sourceText": "Map has 2 additional random Modifiers"
+            }
+          ],
+          "requireAllPatterns": true,
+          "combinedPattern": "\"ap t\" \"2 additional random\"",
+          "tags": [
+            "abyss",
+            "abyssal modifiers",
+            "two random modifiers",
+            "abyss rares",
+            "premium"
+          ],
+          "variant": "high-value",
+          "category": "Abyss Tablet",
+          "sources": [
+            {
+              "name": "poe2.re tablet dataset",
+              "url": "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json",
+              "verifiedAt": "2026-09-24"
+            }
+          ],
+          "historicalPatch": "0.5.5",
+          "verification": "historical",
+          "validatedAgainst": null,
+          "clientTested": false
+        }
+      ]
+    },
+    {
+      "slug": "temple",
+      "path": "/tablets/temple",
+      "title": "Temple Tablet Regexes",
+      "navigationLabel": "Temple",
+      "description": "Focused searches for Temple and Vaal Beacon tablet modifiers.",
+      "group": "tablets",
+      "entries": [
+        {
+          "id": "temple-additional-crystal",
+          "title": "Additional Crystal",
+          "description": "Finds the chance to gain an additional Crystal from Vaal Beacons.",
+          "patterns": [
+            {
+              "value": "\"additional crystal from vaal beacons\"",
+              "sourceText": "5% chance to gain an additional Crystal from Vaal Beacons in Map"
+            }
+          ],
+          "tags": [
+            "crystal",
+            "vaal beacons",
+            "temple"
+          ],
+          "variant": "high-value",
+          "category": "Temple Tablet",
+          "historicalPatch": "0.5.5",
+          "verification": "dataset",
+          "validatedAgainst": "1.0.0",
+          "clientTested": false
+        }
+      ]
+    }
+  ],
+  "filterEvidence": {
+    "patch": "1.0",
+    "limit": 250,
+    "generatorUrl": "https://github.com/veiset/poe.re/blob/64659cf75cb3edfcd643e531e7cfe26da9c736bc/poe2/src/pages/waystone/WaystoneResult.ts",
+    "limitUrl": "https://github.com/veiset/poe.re/blob/64659cf75cb3edfcd643e531e7cfe26da9c736bc/shared/components/RegexResultBox/RegexResultBox.tsx#L63",
+    "tablet": {
+      "game": "PoE2",
+      "patch": "1.0.0",
+      "language": "en",
+      "date": "2026-12-12",
+      "revision": "RePoE 1.0.0.2.4",
+      "sha256": "d24f35a83cf0fdfddec2defc4155e8a51e3696acac8c4752b9e237ceb5e3338f",
+      "url": "https://repoe-fork.github.io/poe2/mods.min.json"
+    },
+    "tabletUrl": "https://github.com/repoe-fork/poe2/blob/9f756c1867074254dee86eeb2b1c000653d588ba/data/mods.json",
+    "targets": {
+      "\"additional random modifier$\"": [
+        "MapAdditionalModifier"
+      ],
+      "\"has 1 additional random modifier$\"": [
+        "MapAdditionalModifier"
+      ],
+      "\"pack size in map$|increased monster rarity$|increased effectiveness$\"": [
+        "PackSizeIncrease1",
+        "MonsterRarityIncrease1",
+        "MonsterEffectiveness1"
+      ],
+      "\"number of rare monsters$\"": [
+        "RarePackIncrease1"
+      ],
+      "\"pack size in map$\"": [
+        "PackSizeIncrease1"
+      ],
+      "\"increased monster rarity$\"": [
+        "MonsterRarityIncrease1"
+      ],
+      "\"rarity of items found in map$\"": [
+        "DroppedItemRarityIncrease1"
+      ],
+      "\"increased effectiveness$\"": [
+        "MonsterEffectiveness1"
+      ],
+      "\"additional azmeri spirit\"": [
+        "AdditionalAzmeriWisp1",
+        "MapBossAdditionalSpirit"
+      ],
+      "\"allow rerolling favours\"": [
+        "RitualAdditionalReroll"
+      ],
+      "\"^ritual favours.*be omens$\"": [
+        "RitualOmenChance"
+      ],
+      "\"^deferring favours.*reduced tribute$\"": [
+        "RitualDeferCostIncrease"
+      ],
+      "\"^rerolling favours.*reduced tribute$\"": [
+        "RitualRerollCostIncrease"
+      ],
+      "\"sacrificed.*increased tribute$\"": [
+        "RitualTributeIncrease"
+      ],
+      "\"revived monsters.*to be rare$\"": [
+        "RitualMagicMonsters"
+      ],
+      "\"buried strongbox\"": [
+        "ExpeditionBuriedStrongboxes"
+      ],
+      "\"unearthed runic\"": [
+        "ExpeditionUnearthedRares"
+      ],
+      "\"additional verisium remnant$\"": [
+        "ExpeditionChanceForVerisiumRemnant"
+      ],
+      "\"additional runic modifier\"": [
+        "Expedition2RunicModPassoverChance"
+      ],
+      "\"contain a summoning circle\"": [
+        "StoneCircleChance"
+      ],
+      "\"delirium encounters.*unique bosses\"": [
+        "DeliriumBossChance"
+      ],
+      "\"fracturing mirrors\"": [
+        "DeliriumDoodadsIncrease"
+      ],
+      "\"stack size of simulacrum\"": [
+        "DeliriumMonsterSplinterIncrease"
+      ],
+      "\"^60%.*quantity of hiveblood\"": [
+        "BreachHivebloodQuantity"
+      ],
+      "\"^(5\\d|60)%.*quantity of wombgifts\"": [
+        "BreachWombgiftQuantity"
+      ],
+      "\"quantity of hiveblood\"": [
+        "BreachHivebloodQuantity"
+      ],
+      "\"quantity of wombgifts\"": [
+        "BreachWombgiftQuantity"
+      ],
+      "\"^wombgifts.*level higher\"": [
+        "BreachWombgiftLevelChance"
+      ],
+      "\"unstable breaches.*when stabilised\"": [
+        "BreachAdditionalRares"
+      ],
+      "\"effectiveness for each closed pit\"": [
+        "AbyssEffectivenessPerChasm"
+      ],
+      "\"four additional abysses\"": [
+        "Abyss4AdditionalChance"
+      ],
+      "\"have abyssal modifiers\"": [
+        "AbyssExtraModifiers"
+      ],
+      "\"abysses.*increased monsters$\"": [
+        "AbyssMonsterIncrease"
+      ],
+      "\"effectiveness for each closed pit|four additional abysses|have abyssal modifiers\"": [
+        "AbyssEffectivenessPerChasm",
+        "Abyss4AdditionalChance",
+        "AbyssExtraModifiers"
+      ],
+      "\"pack size in map$|increased monster rarity$|rarity of items found in map$|increased effectiveness$|abysses.*increased monsters$\"": [
+        "PackSizeIncrease1",
+        "MonsterRarityIncrease1",
+        "DroppedItemRarityIncrease1",
+        "MonsterEffectiveness1",
+        "AbyssMonsterIncrease"
+      ],
+      "\"number of rare monsters$|pack size in map$|increased monster rarity$|rarity of items found in map$|increased effectiveness$|abysses.*increased monsters$\"": [
+        "RarePackIncrease1",
+        "PackSizeIncrease1",
+        "MonsterRarityIncrease1",
+        "DroppedItemRarityIncrease1",
+        "MonsterEffectiveness1",
+        "AbyssMonsterIncrease"
+      ],
+      "\"additional crystal from vaal beacons\"": [
+        "IncursionTokenChance"
+      ]
+    }
+  },
+  "waystoneRequirements": {
+    "density": "\"^Pack Size: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\" \"^Monster Rarity: \\+?(2[5-9]|[3-9]\\d|[1-9]\\d\\d+)%$\"",
+    "rarity": "\"^Item Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\" \"^Monster Rarity: \\+?(4[0-9]|[5-9]\\d|[1-9]\\d\\d+)%$\""
+  },
+  "assets": {
+    "/game-assets/abyss-pit.png": "1ce4ad0b1c8ad8c57b0a179a349f27becb3fde5be404975070bd4a061b34cfe0",
+    "/game-assets/abyss-tablet.webp": "857e8c8119ab7367f745e741e8779dfa53f0cdf46bb499ff23fbf0e0f5cebf0d",
+    "/game-assets/adaptive-catalyst.webp": "4d676d6813be6b3be7e63e1fe3b8a37d23201e1f93f5faa6462bdedd998bb019",
+    "/game-assets/blue-wisp.png": "7e4231beae1a1f4da6c3e7a4f255cfb1a34bbb055eeb8f31efbec7e654e0d2c1",
+    "/game-assets/breach-tablet.webp": "ae36bc7c547ebec0d3289ffbf432bbf17291c2be544fa15fd0b250914d958874",
+    "/game-assets/cleansed-area.png": "aa5f38625ad68e1fbc58e2136219c76f581085a6916f88be43bc6c23dc4f2b8b",
+    "/game-assets/doryani-careful-procurement.webp": "f91eaf50338e0da6e26c3d35436a552d68a183000599634423678ab197afbbb6",
+    "/game-assets/doryani-disengaged-safeties.webp": "0ca8ac87d21e43c385429469c633e9815b0a0127141e109da4318c9385eedb15",
+    "/game-assets/doryani-evolutionary-pressure.webp": "f0d3d692a814bade09ad9d7ba6a99256c8a131086088de52c25e65c6362dd6cd",
+    "/game-assets/doryani-improved-calibration.webp": "b7da70ef2a8face501b876ee9ea15941c63cc7b9a02372c2be4c1f01e92a2cce",
+    "/game-assets/doryani-stitch-the-flesh.webp": "54e90429be1aaaf07f253b910523b5f6a4270bdd43774f701dda67c718528586",
+    "/game-assets/doryani.png": "095c40bc855511bbe535ffa832bde8bcdbd87ab075028a42bc45d526ee223c22",
+    "/game-assets/fracturing-orb.webp": "93d1cea46fba412aefe835be43d2410dbfcad044229e55b3e35e219ad59be180",
+    "/game-assets/freedom-of-faith.webp": "126655798f7ac5e3fd84b80266149d4cd7afea7718f25715bec7bb530c2376aa",
+    "/game-assets/head-of-the-king.webp": "a01658eacbe22e023d5572f8788dd25b4b1f1106959c2cefae30105b16b76c10",
+    "/game-assets/jado-mysterious-gifts.webp": "015020c1982f69902243cdfd2720d52c081074cd6daa7ea2e3df3abdfa568431",
+    "/game-assets/jado-partial-translation.webp": "bc7f0ac6fba82463df22936fba8ebb40477dfde379e5647cba4b41c29fc29e56",
+    "/game-assets/jado-trove-seekers.webp": "d62f04656a8ec10ccdc6af68fb5c06b488fc09bb1425a958837df1ac1840ac6c",
+    "/game-assets/jado-unexpected-mission.webp": "bca3889c590c72e6ee84b5eca5fcb018bc496fff536dd1cc1ad33fce8eec942b",
+    "/game-assets/jado-unforeseen-threats.webp": "3d27ca4cc73338fa621beea15a1802b86cf493d031c32d7dba62fe942230565c",
+    "/game-assets/jado.png": "aecdeda60c15eb0002ad2e71e3b77837beeebf98ba98b339c1ca68c5dad34808",
+    "/game-assets/lavish-wombgift.webp": "5bde97b5a410996069c45e33a4eb19b4298fa4e26ee5b5fd0ee6f2163325f49f",
+    "/game-assets/mechanic-icons/delirium.png": "644ba278d471ab9bbc9713f2c09af7e0a9e86cd229f1277c7762e6a467ed4ef7",
+    "/game-assets/purple-wisp.png": "d8a04e16ca9dc7adda1d73ff064dbce85e8e6babcd3d531006fe7004143d3b79",
+    "/game-assets/ritual-altar.png": "e6e92d6bc5374deeddba675a8d80397f1cc3364a34b20b3da2845e7836791ba2",
+    "/game-assets/ritual-tablet.webp": "0ba59ebb62467aa0e71df003f3bc4cba2dab65c97f2ded6083683d796e0eeb95",
+    "/game-assets/sacred-bloom.webp": "f330b2283740a3259ee52992efe03db7a8ca6c001be1c6e853221240a135943c",
+    "/game-assets/viridian-wildwood.png": "13ed693fa2b6345c697c15cfc257451bb58cb0786e7d110e87deefa091efb423",
+    "/game-assets/waystone-tier-15.webp": "1748ce40320b432b53467457d74c67c8a2a0f965f23f80a9aa2ff64841ec3892",
+    "/game-assets/yellow-wisp.png": "3c1511f92717c9a8261e3ff0db4141d602336d359187a60f763d793e05523623"
+  }
+}

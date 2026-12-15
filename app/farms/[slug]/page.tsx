@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { FarmWorkspace } from "@/src/components/farm-workspace";
-import { farmGuides, getFarmGuide } from "@/src/content/farms";
+import { findArchivedFarm, technicalFarms } from "@/src/content/farm-archive";
 
 export function generateStaticParams() {
-  return farmGuides.map((guide) => ({ slug: guide.slug }));
+  return technicalFarms.map(({ guide }) => ({ slug: guide.slug }));
 }
 
 type FarmPageProps = {
@@ -14,14 +14,14 @@ type FarmPageProps = {
 
 export async function generateMetadata({ params }: FarmPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const guide = getFarmGuide(slug);
-  if (!guide) return {};
-  return { title: guide.title, description: guide.description };
+  const archived = findArchivedFarm("1.0.0", slug);
+  if (!archived) return {};
+  return { title: archived.guide.title, description: archived.guide.description, alternates: { canonical: archived.path } };
 }
 
 export default async function FarmPage({ params }: FarmPageProps) {
   const { slug } = await params;
-  const guide = getFarmGuide(slug);
-  if (!guide) notFound();
-  return <FarmWorkspace guide={guide} />;
+  const archived = findArchivedFarm("1.0.0", slug);
+  if (!archived) notFound();
+  return <FarmWorkspace guide={archived.guide} archived={archived} />;
 }

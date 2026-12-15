@@ -6,7 +6,7 @@ import { CopyButton } from "@/src/components/copy-button";
 import Exchange from "@/src/components/exchange";
 import { PrivateAccess } from "@/src/components/private-client";
 import type { FarmGuide } from "@/src/content/farms";
-import { getRegexEntry } from "@/src/content/regex";
+import { getTechnicalFarmFilter } from "@/src/content/farm-archive";
 import { canonical } from "@/src/domain/regex";
 import { checkFarm, compareRecipes, farmInputSchema, getFarmRecipe, type FarmRecipe, type FarmInput } from "@/src/domain/farms";
 import {
@@ -73,7 +73,7 @@ function Paste({ label, value, items, onChange }: {
 function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: FarmInput; onChange: (value: FarmInput) => void }) {
   const validated = farmInputSchema.safeParse(input);
   if (!validated.success) return <p className={styles.warn} role="alert">Check the slots and use at most 8 KiB per item. Your paste is still here.</p>;
-  const report = checkFarm(recipe.slug, validated.data);
+  const report = checkFarm(recipe.slug, validated.data, recipe.version);
   const extras = input.extraRequirements ?? [];
   const status = { met: "Item requirements met", unmet: "Item requirements unmet", unknown: "Item requirements unknown" };
   return (
@@ -117,7 +117,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
                 <summary>{requirement.entryIds.length > 0 ? "Details and filters" : "Details"}</summary>
                 <p>{check.detail}</p>
                 {requirement.entryIds.map(id => {
-                  const entry = getRegexEntry(id);
+                  const entry = getTechnicalFarmFilter(id);
                   return entry && (
                     <div className={styles.filter} key={id}>
                       <span>{entry.title}</span>
@@ -182,7 +182,7 @@ function Preparation({ draft, current, items, edit }: {
 function Execution({ draft, current, edit }: { draft: SessionDraft; current: boolean; edit: Edit }) {
   const steps = draft.recipe.execution;
   const next = steps.find(s => !draft.completed.includes(s.id));
-  const ready = current && farmInputSchema.safeParse(draft.input).success && checkFarm(draft.slug, draft.input).status === "met";
+  const ready = current && farmInputSchema.safeParse(draft.input).success && checkFarm(draft.slug, draft.input, draft.recipe.version).status === "met";
   return (
     <section>
       {draft.context && <p>{draft.context}</p>}
@@ -557,8 +557,8 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
   );
 }
 
-export default function FarmPlanner({ guide }: { guide: FarmGuide }) {
-  const recipe = getFarmRecipe(guide.slug);
+export default function FarmPlanner({ guide, version }: { guide: FarmGuide; version: string }) {
+  const recipe = getFarmRecipe(guide.slug, version);
   if (!recipe) return <p role="status">No recipe is available for this guide.</p>;
   return (
     <PrivateAccess farm={recipe.slug}>

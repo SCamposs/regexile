@@ -1,7 +1,7 @@
-import { getRegexEntry } from "@/src/content/regex";
-import { canonical, compose, matchSearch } from "@/src/domain/regex";
+import { getTechnicalFarmFilter, technicalFarmFilterEvidence, technicalFarmRevision, technicalFarmWaystoneRequirements } from "@/src/content/farm-archive";
+import { canonical, matchSearch } from "@/src/domain/regex";
 import { farmInputSchema, getFarmRecipe, type FarmInput, type FarmRequirement } from "./recipes";
-import affixes from "./tablet-affixes.json";
+import affixes from "./tablet-affixes-1-0-0.json";
 
 export * from "./recipes";
 
@@ -133,9 +133,9 @@ function qualifies(t: Tablet, r: FarmRequirement): Status {
   if (t.stale.has(id)) return "unknown";
   const line = t.matched.get(id);
   if (!line || t.unique) return "unmet";
-  const entry = getRegexEntry(r.entryIds[0]);
+  const entry = getTechnicalFarmFilter(r.entryIds[0]);
   // Report a mismatch between catalogue and game text as a data gap.
-  return entry && matchSearch(canonical(entry), line) ? "met" : "unknown";
+  return entry && matchSearch(canonical(entry), line, technicalFarmFilterEvidence.limit) ? "met" : "unknown";
 }
 
 function tabletCheck(tablets: Tablet[], requirement: FarmRequirement) {
@@ -173,13 +173,13 @@ function waystoneCheck(text: string[], requirement: FarmRequirement): Pick<Check
     if (values.length !== 1 || !/: \+?\d+%$/.test(values[0])) return answer("unknown", "Check the " + field + " line on this Waystone.");
     properties.push(values[0]);
   }
-  const minimums = requirement.id === "density" ? { packSize: 25, monsterRarity: 25 } : { itemRarity: 40, monsterRarity: 40 };
-  const result = compose({ entryIds: [], minimums }, properties.join("\n"));
-  return answer(result.matches ? "met" : "unmet");
+  const pattern = technicalFarmWaystoneRequirements[requirement.id === "density" ? "density" : "rarity"];
+  return answer(matchSearch(pattern, properties.join("\n"), technicalFarmFilterEvidence.limit) ? "met" : "unmet");
 }
 
-export function checkFarm(slug: string, raw: FarmInput): FarmCheck {
-  const recipe = getFarmRecipe(slug);
+// This checker and its affix pool belong to the 1.0.0 technical recipe.
+export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmRevision): FarmCheck {
+  const recipe = getFarmRecipe(slug, version);
   if (!recipe) throw new Error("Select an existing farm.");
   const input = farmInputSchema.parse(raw);
   const extra = new Set(input.extraRequirements);

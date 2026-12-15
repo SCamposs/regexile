@@ -5,7 +5,7 @@ import {
   checkFarm, compareRecipes, farmInputSchema, farmRecipes, getFarmRecipe, type FarmInput,
 } from "@/src/domain/farms";
 import { comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe } from "@/src/domain/farms/session";
-import affixes from "@/src/domain/farms/tablet-affixes.json";
+import affixes from "@/src/domain/farms/tablet-affixes-1-0-0.json";
 
 // Synthetic combinations of the reviewed RePoE 1.0.0.2.4 English affixes.
 // They exercise the parser and do not establish in-client copy formatting.

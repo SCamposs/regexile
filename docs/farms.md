@@ -1,6 +1,19 @@
 # Preparação e registro de farms
 
-Os quatro guias e seus filtros continuam públicos em `/farms/ritual`, `/farms/catalyst`, `/farms/abyss-rares` e `/farms/fractured-orb`. Abra **Plan a session** para usar o espaço privado. A preparação, as escolhas do Atlas e o registro de resultados dependem de dados que o jogador fornece. O aplicativo não monitora a área de transferência, controla o jogo nem importa o Atlas sozinho.
+## Arquivo
+
+`/farms` lista apenas as receitas aprovadas para a versão atual. `/farms/archive` reúne Ritual, Catalyst, Abyss Rares e Fractured Orb. A entrada principal de cada farm abre `/farms/archive/0.5.5/[slug]`, com o conteúdo, os filtros e as referências publicados na revisão `76707f9` de 28/11/2026, usando a interface refatorada. O catálogo daquele commit declarava PoE2 0.5.5 para os quatro guias. As referências de Ritual e Abyss também citam o hotfix 0.5.5d.
+
+| Guia | Revisão anterior a 1.0 | Evidência de validação no jogo |
+| --- | --- | --- |
+| Ritual | Quatro slots de cidade e estratégia de deferral com Freedom of Faith. | O guia traz atribuição geral de testes. A configuração e o patch do teste não estão registrados. |
+| Catalyst | Três Breach Tablets com os dois modificadores de quantidade em cada Tablet. | O guia traz atribuição geral de testes. A configuração e o patch do teste não estão registrados. |
+| Abyss Rares | Quatro Abyss Tablets com +2, Delirium a 200% e Jado. | O guia traz atribuição geral de testes. A configuração e o patch do teste não estão registrados. |
+| Fractured Orb | Sacred Bloom e três Ritual Tablets com +2. | O guia relata dez mapas e 100+ Divines em valor convertido. A data e o patch da execução não estão registrados. |
+
+A revisão técnica `poe2-1.0.0-en-2026-12-12.2` está em `/farms/archive/1.0.0/[slug]`. Para os quatro farms, a revisão de dados e regras é de 12/12/2026, com validação no jogo pendente e rentabilidade não testada. Os links antigos, como `/farms/catalyst`, continuam abrindo essa revisão técnica na URL original. Isso preserva os parâmetros e os índices das seções que esses links já usavam.
+
+Abra **Plan a session** na revisão técnica para retomar o espaço privado. O planner surgiu na revisão para 1.0.0 e usa o conjunto de regras dessa revisão. A preparação, as escolhas do Atlas e o registro de resultados dependem de dados que o jogador fornece.
 
 ## Percurso
 
@@ -23,7 +36,7 @@ Breach Tablet
 
 O exemplo testa o reconhecimento do tier e das linhas. O campo de slots é uma declaração manual. Antes de gastar recursos, confira no cliente os modificadores explícitos, revives, usos, restrições locais e ícones ativos. O exemplo não representa um item completo de jogo.
 
-## Recorte de evidências
+## Recorte de evidências da revisão técnica 1.0.0
 
 Revisão em 12/12/2026. O [fórum oficial](https://pathofexile2.com/community/patch-notes) apresentava [1.0.0](https://pathofexile2.com/community/post/683), [Hotfix](https://pathofexile2.com/community/post/1956), [Hotfix 2](https://pathofexile2.com/community/post/2301), [Hotfix 3](https://pathofexile2.com/community/post/2591), [Hotfix 4](https://pathofexile2.com/community/post/2895) e [Hotfix 5](https://pathofexile2.com/community/post/2941). Os hotfixes revisados não mudam as linhas usadas aqui. A versão 1.0.0 refez a árvore principal do Atlas, alterou escolhas de Jado e Doryani e retirou a obtenção de quatro Omens da série Chaotic. A revisão usa texto inglês de PoE2. Não houve validação dentro do cliente nem teste de rentabilidade.
 
@@ -59,10 +72,12 @@ O [export oficial de passivas](https://github.com/grindinggear/poe2-skilltree-ex
 
 ## Manutenção e testes
 
-A versão explícita em `src/domain/farms/recipes.ts` deve mudar a cada revisão de receita, texto que mude uma decisão, efeitos reconhecidos ou fontes. Cada sessão guarda passos, critérios, links, data e versão da receita usada. Uma edição posterior mostra a diferença antes de recalcular. Adotar a revisão mantém os textos, o histórico econômico, o número de mapas e as marcações de passos idênticos. Passos alterados voltam a pedir confirmação. Salvar aplica a troca com a revisão do espaço privado.
+Registre uma adaptação aprovada em `src/content/farms.ts` com URL `/farms/current/[slug]` e uma nova revisão de receita. Preserve as revisões existentes em seus snapshots. Os arquivos do arquivo guardam os guias, os filtros resolvidos e as fontes. O verificador de conteúdo confere a integridade dos arquivos de arte. As regras e afixos da revisão técnica ficam vinculados ao seu identificador.
+
+Cada sessão guarda passos, critérios, links, data e versão da receita usada. Uma edição posterior mostra a diferença antes de recalcular. Adotar uma revisão mantém os textos, o histórico econômico, o número de mapas e as marcações de passos idênticos. Passos alterados voltam a pedir confirmação. Salvar aplica a troca com a revisão do espaço privado.
 
 Na revisão `poe2-1.0.0-en-2026-12-12.2`, a comparação mostra a versão e descarta a seleção de opcionais cujo significado mudou ao adotar a revisão. A comparação econômica exige a mesma receita completa e os mesmos opcionais.
 
-Com os arquivos compactos `mods.min.json` e `base_items.min.json` em `.local/farms/`, execute `node --import tsx src/domain/farms/extract.ts` para conferir os hashes e a projeção de afixos. Acrescente `--write` apenas para regenerar o JSON após revisar a fonte. Os testes usam o JSON versionado e dispensam downloads.
+Com os arquivos compactos `mods.min.json` e `base_items.min.json` em `.local/farms/`, execute `node --import tsx src/domain/farms/extract.ts` para conferir os hashes e a projeção de afixos de 1.0.0. Os testes usam o JSON versionado e dispensam downloads.
 
 Execute `npm run check:content` e `node --import tsx --test tests/farms/check.test.ts`. Após o build, `npm run test:e2e -- farm.spec.ts` cobre gravação, retomada, conta de custos, taxa manual e reflow no navegador isolado. Os dados de teste são sintéticos.

@@ -322,7 +322,7 @@ test("guide body search, fragment navigation, back and short landscape",async({p
   await page.goto("/farms/ritual");
   await page.getByRole("searchbox").fill("Wombgift");
   await expect(page).toHaveURL(/q=Wombgift/);
-  const guide=page.getByRole("region",{name:"Matching farm guides"}).getByRole("link",{name:/Catalyst/});
+  const guide=page.getByRole("region",{name:"Matching archived farm guides"}).getByRole("link",{name:/Catalyst/});
   await expect(guide).toHaveAttribute("href",/catalyst#farm-section-/);
   await guide.click();
   await expect(page).toHaveURL(/catalyst#farm-section-/);
@@ -332,7 +332,7 @@ test("guide body search, fragment navigation, back and short landscape",async({p
   await page.goBack();
   await expect(page.getByRole("searchbox")).toHaveValue("Wombgift");
   await page.getByRole("searchbox").fill("Freedom of Faith");
-  await page.getByRole("region",{name:"Matching farm guides"}).getByRole("link",{name:/Ritual/}).click();
+  await page.getByRole("region",{name:"Matching archived farm guides"}).getByRole("link",{name:/Ritual/}).first().click();
   await expect(page).toHaveURL(/ritual#farm-section-/);
   await expect(page.locator(new URL(page.url()).hash)).toBeInViewport();
   await page.goto("/maps");
