@@ -2,8 +2,9 @@
 
 import { Button } from "@base-ui/react/button";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Inspector } from "./inspector";
 import {
@@ -19,6 +20,8 @@ import { RegexEntry } from "@/src/components/regex-entry";
 import { Disclosure } from "@/src/components/disclosure";
 import { WorkspaceShell } from "@/src/components/workspace-shell";
 import { farmGuides, type FarmGuide, type FarmSection, type GameAsset } from "@/src/content/farms";
+import { farmArchivePath, findArchivedFarm, getArchiveFilter, type ArchivedFarm, type FarmArchiveRevision } from "@/src/content/farm-archive";
+import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { getRegexEntry, regexSections, type RegexEntry as RegexEntryType } from "@/src/content/regex";
 import { filterEntries, filterFarmGuides } from "@/src/lib/search";
 import { GuideSearchResults } from "@/src/components/guide-search-results";
@@ -33,14 +36,16 @@ const farmTypeLabels: Record<FarmGuide["farmTypes"][number], string> = {
   boss: "Boss",
 };
 
-function resolveRegexEntries(ids: string[]): RegexEntryType[] {
-  return ids.map(getRegexEntry).filter((entry): entry is RegexEntryType => Boolean(entry));
+function resolveRegexEntries(ids: string[], revision?: FarmArchiveRevision["key"]): RegexEntryType[] {
+  return ids.map(id => revision ? getArchiveFilter(revision, id) : getRegexEntry(id))
+    .filter((entry): entry is RegexEntryType => Boolean(entry));
 }
 
-function SearchResults({ results, guides, summary, query, onClear }: {
+function SearchResults({ results, guides, archived, summary, query, onClear }: {
   query:string;
   results: ReturnType<typeof filterEntries>;
   guides: FarmGuide[];
+  archived: FarmGuide[];
   summary: string;
   onClear: () => void;
 }) {
@@ -54,13 +59,14 @@ function SearchResults({ results, guides, summary, query, onClear }: {
         </div>
       </section>
       <GuideSearchResults guides={guides} query={query} />
+      <GuideSearchResults guides={archived} query={query} archived />
       <div className="entry-list">
         {results.length ? results.map(({ entry, section }) => (
           <div key={entry.id} className="search-result-wrap">
             <span className="search-result-context">{section.navigationLabel}</span>
             <RegexEntry entry={entry} />
           </div>
-        )) : guides.length ? null : (
+        )) : guides.length || archived.length ? null : (
           <div className="empty-state">
             <h2>No matches</h2>
             <p>Try a farm, modifier or mechanic name.</p>
@@ -94,7 +100,9 @@ function SectionHeading({ id, title, description, icon, asset }: { id: string; t
   );
 }
 
-function FarmSectionContent({ section, sectionId }: { section: FarmSection; sectionId: string }) {
+function FarmSectionContent({ section, sectionId, revision }: {
+  section: FarmSection; sectionId: string; revision?: FarmArchiveRevision["key"];
+}) {
   if (section.type === "master") {
     const nodeGroups = [
       { label: "Required nodes", nodes: section.required },
@@ -255,7 +263,9 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
         {section.groups.map((group) => (
           <div className="farm-regex-group" key={group.label}>
             <h3>{group.label}</h3>
-            <div className="entry-list">{resolveRegexEntries(group.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} heading="h4" />)}</div>
+            <div className="entry-list">{resolveRegexEntries(group.entryIds, revision).map((entry) => (
+              <RegexEntry key={entry.id} entry={entry} heading="h4" farmRevision={revision} />
+            ))}</div>
           </div>
         ))}
       </section>
@@ -286,7 +296,11 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
       <section className="farm-section" aria-labelledby={sectionId}>
         <SectionHeading id={sectionId} title={section.title} description={section.description} />
         <div className="farm-link-list">
-          {section.links.map((link) => <a href={link.url} target={link.external === false ? undefined : "_blank"} rel={link.external === false ? undefined : "noreferrer"} key={link.url}><span><strong>{link.label}</strong>{link.note ? <small>{link.note}</small> : null}</span>{link.external === false ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}</a>)}
+          {section.links.map((link) => {
+            const slug = /^\/farms\/([^/]+)$/.exec(link.url)?.[1];
+            const sameRevision = link.external === false && revision === "0.5.5" && slug ? findArchivedFarm(revision, slug) : undefined;
+            return <a href={sameRevision?.path ?? link.url} target={link.external === false ? undefined : "_blank"} rel={link.external === false ? undefined : "noreferrer"} key={link.url}><span><strong>{link.label}</strong>{link.note ? <small>{link.note}</small> : null}</span>{link.external === false ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}</a>;
+          })}
         </div>
       </section>
     );
@@ -300,13 +314,14 @@ function FarmSectionContent({ section, sectionId }: { section: FarmSection; sect
   );
 }
 
-function FarmGuideContent({ guide }: { guide: FarmGuide }) {
+function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: ArchivedFarm }) {
   const [planner,setPlanner]=useState<"initial"|"open"|"hidden">("initial");
+  const revision = archived?.revision.key;
   const titleParts = guide.title.split("—");
   const displayTitle = titleParts.length > 1 ? titleParts.slice(1).join("—").trim() : guide.title;
   const featuredRegexGroup = guide.sections
     .flatMap((section) => section.type === "regex" ? section.groups : [])
-    .find((group) => group.entryIds.some((id) => getRegexEntry(id)?.category === "Maps"));
+    .find((group) => resolveRegexEntries(group.entryIds, revision).some(entry => entry.category === "Maps"));
 
   return (
     <>
@@ -331,20 +346,22 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
         ) : null}
       </section>
 
-      <div className="tool-row farm-toolbar">
+      {archived?.revision.key === "1.0.0" && <><div className="tool-row farm-toolbar">
         <button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
           <ListChecks size={16} aria-hidden="true"/>{planner==="open"?"Hide planner":"Plan a session"}
         </button>
         <span>Check items, save progress and record returns</span>
       </div>
       <section id="session" aria-label="Session planner" hidden={planner!=="open"}>
-        {planner!=="initial" && <FarmPlanner guide={guide}/>}
-      </section>
+        {planner!=="initial" && <FarmPlanner guide={guide} version={archived.revision.label}/>}
+      </section></>}
 
       {featuredRegexGroup ? (
         <section className="farm-section farm-regex-section farm-featured-regex" aria-labelledby="featured-regex-title">
           <SectionHeading id="featured-regex-title" title="Waystone regex" description={featuredRegexGroup.label} />
-          <div className="entry-list">{resolveRegexEntries(featuredRegexGroup.entryIds).map((entry) => <RegexEntry key={entry.id} entry={entry} heading="h3" />)}</div>
+          <div className="entry-list">{resolveRegexEntries(featuredRegexGroup.entryIds, revision).map((entry) => (
+            <RegexEntry key={entry.id} entry={entry} heading="h3" farmRevision={revision} />
+          ))}</div>
         </section>
       ) : null}
 
@@ -358,7 +375,7 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
           : section;
 
         if (visibleSection.type === "regex" && !visibleSection.groups.length) return null;
-        return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} />;
+        return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} revision={revision} />;
       })}
 
       {guide.sources.length ? (
@@ -368,7 +385,8 @@ function FarmGuideContent({ guide }: { guide: FarmGuide }) {
       ) : null}
 
       <footer className="legal-note">
-        <p>Original farm strategies by Ítalo Soares Campos. Patch 1.0 playtesting and profitability are still unconfirmed.</p>
+        <p>{revision === "0.5.5" ? "Farm strategies created and tested by Ítalo Soares Campos." :
+          "Original farm strategies by Ítalo Soares Campos. Patch 1.0 playtesting and profitability are still unconfirmed."}</p>
         <p>Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</p>
       </footer>
     </>
@@ -387,28 +405,46 @@ function setQuery(value:string) {
   window.history.replaceState(null,"",url);
   window.dispatchEvent(new Event("regexile-query"));
 }
-export function FarmWorkspace({ guide }: { guide: FarmGuide }) {
+export function FarmBrowseWorkspace({ activePath, children }: { activePath: string; children: ReactNode }) {
   const query=useSyncExternalStore(watchQuery,()=>new URL(window.location.href).searchParams.get("q")??"",()=>"");
   useEffect(()=>{
     if(query || !/^#farm-section-\d+$/.test(window.location.hash)) return;
     const target=document.getElementById(window.location.hash.slice(1));
     const frame=requestAnimationFrame(()=>target?.scrollIntoView({block:"start"}));
     return ()=>cancelAnimationFrame(frame);
-  },[guide.path,query]);
+  },[activePath,query]);
   const inputRef = useRef<HTMLInputElement>(null);
   const searching = Boolean(query.trim());
   const results = useMemo(() => searching ? filterEntries(regexSections, query) : [], [searching, query]);
   const guides = useMemo(() => searching ? filterFarmGuides(farmGuides, query) : [], [searching, query]);
-  const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} farm ${guides.length === 1 ? "guide" : "guides"}`;
+  const archived = useMemo(() => searching ? filterFarmGuides(archivedFarmSearchGuides, query) : [], [searching, query]);
+  const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived`;
 
   return (
-    <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={guide.path} query={query} onQueryChange={setQuery} inputRef={inputRef}>
+    <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={activePath} query={query} onQueryChange={setQuery} inputRef={inputRef}>
       <p className="sr-only" role="status">{searching ? summary : ""}</p>
-      {searching ? <SearchResults results={results} guides={guides} query={query} summary={summary} onClear={() => {
+      {searching ? <SearchResults results={results} guides={guides} archived={archived} query={query} summary={summary} onClear={() => {
         setQuery("");
         inputRef.current?.focus();
       }} /> : null}
-      <div hidden={searching}><FarmGuideContent guide={guide} /></div>
+      <div hidden={searching}>{children}</div>
     </WorkspaceShell>
+  );
+}
+
+export function FarmWorkspace({ guide, archived }: { guide: FarmGuide; archived?: ArchivedFarm }) {
+  const other = archived && findArchivedFarm(archived.revision.key === "0.5.5" ? "1.0.0" : "0.5.5", guide.slug);
+  return (
+    <FarmBrowseWorkspace activePath={archived?.path ?? guide.path}>
+      {archived && <nav className="farm-archive-nav" aria-label="Archived revision">
+        <Link href={farmArchivePath}>Archive</Link>
+        <strong>Archived · PoE2 {guide.gameVersion}</strong>
+        <span>{archived.revision.label} · <time dateTime={archived.revision.date}>{archived.revision.date}</time></span>
+        {archived.revision.key === "1.0.0" && <span>{archived.revision.dataset} · hotfix {archived.revision.hotfix} reviewed</span>}
+        <span>{archived.inGame}{archived.profitability && ` · ${archived.profitability}`}</span>
+        {other && <Link href={other.path}>{other.revision.key === "1.0.0" ? "1.0.0 technical revision & saved sessions" : "0.5.5 historical guide"}</Link>}
+      </nav>}
+      <FarmGuideContent guide={guide} archived={archived} />
+    </FarmBrowseWorkspace>
   );
 }

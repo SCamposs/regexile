@@ -13,6 +13,7 @@ import Image from "next/image";
 import { RegexEntry } from "@/src/components/regex-entry";
 import { WorkspaceShell } from "@/src/components/workspace-shell";
 import { farmGuides } from "@/src/content/farms";
+import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { regexSectionAssets } from "@/src/content/game-assets";
 import styles from "./guide-search-results.module.css";
 import type { RegexEntry as RegexEntryType, RegexSection } from "@/src/content/regex";
@@ -90,10 +91,11 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
 
   const searching = Boolean(query.trim());
   const guides = searching ? filterFarmGuides(farmGuides, query) : [];
+  const archived = searching ? filterFarmGuides(archivedFarmSearchGuides, query) : [];
   const artwork = searching || filter==="favorites" ? undefined : regexSectionAssets[selectedSection.slug];
   const title = filter==="favorites" ? "Favorites" : searching ? "Search Results" : selectedSection.title;
   const description = searching
-    ? `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} farm ${guides.length === 1 ? "guide" : "guides"}`
+    ? `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived`
     : filter==="favorites" ? "Saved filters from this browser." :
       filter==="historical" ? "Retired filters are available here for reference." : selectedSection.description;
   const retiredOnly=searching && !results.length && filter==="all" && availableFilters.includes("historical");
@@ -132,6 +134,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
               <span>{filter==="historical" ? "Retired patterns · reference only" : "English · In-game checks pending"}</span>
             </div>
             <GuideSearchResults guides={guides} query={query} />
+            <GuideSearchResults guides={archived} query={query} archived />
             {retiredOnly &&
               <button className="action" onClick={()=>setFilter("historical")}>View retired matches in History</button>}
             <div className="entry-list">
@@ -142,7 +145,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                     <RegexEntry entry={entry} />
                   </div>
                 ))
-              ) : guides.length || retiredOnly ? null : !searching ? (
+              ) : guides.length || archived.length || retiredOnly ? null : !searching ? (
                 <div className="empty-state">
                   <div className="empty-state-icon"><SearchX size={22} aria-hidden="true" /></div>
                   <h2>{filter==="favorites"?"Star a filter to find it here.":"No entries for this filter"}</h2>

@@ -5,11 +5,11 @@ import { ArrowRight } from "lucide-react";
 import type { FarmGuide } from "@/src/content/farms";
 import styles from "./guide-search-results.module.css";
 
-export function GuideSearchResults({ guides, query }: { guides: FarmGuide[]; query:string }) {
+export function GuideSearchResults({ guides, query, archived = false }: { guides: FarmGuide[]; query:string; archived?: boolean }) {
   if (!guides.length) return null;
   return (
-    <section aria-label="Matching farm guides" className={styles.guides}>
-      <h2>Farm guides</h2>
+    <section aria-label={archived ? "Matching archived farm guides" : "Matching farm guides"} className={styles.guides}>
+      <h2>{archived ? "Archived farm guides" : "Farm guides"}</h2>
       {guides.map((guide) => {
         const match=guideAnchor(guide,query);
         const href=guide.path+(match?.hash??"");
@@ -21,7 +21,7 @@ export function GuideSearchResults({ guides, query }: { guides: FarmGuide[]; que
           if(!match) window.scrollTo(0,0);
         }}>
           <Image src={(guide.heroArtwork ?? guide.artwork).src} width={40} height={40} alt="" />
-          <strong>{guide.title}{match && <small>{match.title}</small>}</strong>
+          <strong>{guide.title}{archived && <small>Archived · PoE2 {guide.gameVersion}</small>}{match && <small>{match.title}</small>}</strong>
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       })}

@@ -1,5 +1,56 @@
 import { expect, test } from "@playwright/test";
 
+test("the archive preserves guides, historical copies, legacy fragments and favorites", async ({ page }) => {
+  const preview = ".local/evidence/farm-archive/";
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/farms");
+  await expect(page.getByText("No recipes have been validated for the current game version yet.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Regexile navigation" }).locator('a[href="/farms/ritual"]')).toHaveCount(0);
+  await page.getByRole("link", { name: "Browse archive" }).click();
+  const archive = page.getByRole("list", { name: "Archived farms" });
+  await expect(archive.getByRole("listitem")).toHaveCount(4);
+  await expect(archive.getByText(/Archived · PoE2 0.5.5/)).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: preview + "archive-desktop.png" });
+  for (const slug of ["ritual", "catalyst", "abyss-rares", "fractured-orb"]) {
+    await archive.locator(`a[href="/farms/archive/0.5.5/${slug}"]`).click();
+    await expect(page.getByRole("navigation", { name: "Archived revision" })).toContainText("Archived · PoE2 0.5.5");
+    await expect(page.getByRole("group", { name: "Farm flow" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Archived revision" }).getByRole("link", { name: "Archive", exact: true }).click();
+  }
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.screenshot({ path: preview + "archive-mobile.png", fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Archive", exact: true })).toBeVisible();
+  await page.getByRole("dialog").getByRole("link", { name: "Current farms" }).click();
+  await expect(page).toHaveURL(/\/farms$/);
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => document.documentElement.setAttribute("data-test-copy", text) },
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/farms/archive/0.5.5/abyss-rares");
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: preview + "abyss-rares-0.5.5.png" });
+  const filter = page.locator("article.regex-entry").filter({ has: page.getByRole("heading", { name: "Two Additional Random Modifiers", exact: true }) });
+  await filter.getByRole("button", { name: 'Copy: "2 additional random"', exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-test-copy", '"2 additional random"');
+  await page.goto("/farms/ritual?section=setup#farm-section-0");
+  await expect(page).toHaveURL(/\/farms\/ritual\?section=setup#farm-section-0$/);
+  await expect(page.locator("#farm-section-0")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Plan a session" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Archived revision" })).toContainText("Archived · PoE2 1.0.0");
+  const favorite = page.getByRole("button", { name: /^Favorite Ritual: 25%/ });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/maps");
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+});
+
 test("prepare a Catalyst run, resolve a missing roll, save and resume a private map", async ({ page }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const field = (name: string) => /^(Tablet \d|Waystone)$/.test(name)

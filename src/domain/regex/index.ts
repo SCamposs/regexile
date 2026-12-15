@@ -21,8 +21,8 @@ function clauses(pattern: string) {
 }
 
 // For trusted catalogue/compiler output only. Neither transport accepts an arbitrary expression.
-export function matchSearch(pattern: string, text: string) {
-  if (text.length > 16384 || pattern.length > SEARCH_LIMIT)
+export function matchSearch(pattern: string, text: string, limit = SEARCH_LIMIT) {
+  if (text.length > 16384 || pattern.length > limit)
     throw new Error("Item or filter is too long.");
   return clauses(pattern).every(term => {
     const negative = term.startsWith("!");
@@ -30,22 +30,26 @@ export function matchSearch(pattern: string, text: string) {
   });
 }
 
-function splitAnd(parts: string[]) {
+function splitAnd(parts: string[], limit: number) {
   const batches: string[] = [];
   for (const part of parts) {
-    if (part.length > SEARCH_LIMIT) throw new Error("A single filter exceeds the search limit.");
+    if (part.length > limit) throw new Error("A single filter exceeds the search limit.");
     const last = batches.length - 1;
-    if (last < 0 || batches[last].length + part.length + 1 > SEARCH_LIMIT) batches.push(part);
+    if (last < 0 || batches[last].length + part.length + 1 > limit) batches.push(part);
     else batches[last] += " " + part;
   }
   return batches;
 }
 
-export function compose(input: Preset, text?: string) {
+export type FilterCatalogue = { getEntry: typeof getRegexEntry; patch: string; limit: number };
+const currentCatalogue: FilterCatalogue = { getEntry: getRegexEntry, patch: TARGET_PATCH, limit: SEARCH_LIMIT };
+
+export function compose(input: Preset, text?: string, catalogue = currentCatalogue) {
+  const { getEntry, patch, limit } = catalogue;
   if (input.entryIds.length > 20) throw new Error("Choose at most 20 catalogue entries.");
   if (input.mode !== undefined && input.mode !== "or" && input.mode !== "and") throw new Error("Select All or Any requirements.");
   const entries = [...new Set(input.entryIds)].map(id => {
-    const entry = getRegexEntry(id);
+    const entry = getEntry(id);
     if (!entry || !canonical(entry)) throw new Error("Choose an existing filter with a pattern.");
     if (entry.verification === "historical") throw new Error("This filter uses a retired Tablet modifier.");
     return entry;
@@ -81,17 +85,17 @@ export function compose(input: Preset, text?: string) {
   const terms = parts.map(clauses);
   const canCombine = !any || terms.every(group => group.length === 1 && !group[0].startsWith("!"));
   const combined = any ? '"' + terms.map(group => group[0]).join("|") + '"' : [...new Set(terms.flat())].map(term => '"' + term + '"').join(" ");
-  const fits = canCombine && combined.length <= SEARCH_LIMIT;
-  const searches = fits ? [combined] : any ? parts : splitAnd([...new Set(terms.flat())].map(term => '"' + term + '"'));
+  const fits = canCombine && combined.length <= limit;
+  const searches = fits ? [combined] : any ? parts : splitAnd([...new Set(terms.flat())].map(term => '"' + term + '"'), limit);
   const checks = parts.map(pattern => {
     const clauses = requirements.get(pattern)!.map(({value,label}) => ({
-      label, pattern:value, matches:text === undefined ? null : matchSearch(value,text),
+      label, pattern:value, matches:text === undefined ? null : matchSearch(value,text,limit),
     }));
     return {pattern, matches:text === undefined ? null : clauses.every(c=>c.matches), clauses};
   });
   const matches = text === undefined ? null : any ? checks.some(c => c.matches) : checks.every(c => c.matches);
   return {
-    patch: TARGET_PATCH, clientTested: false, limit: SEARCH_LIMIT, mode: any ? "or" : "and",
+    patch, clientTested: false, limit, mode: any ? "or" : "and",
     length: canCombine ? combined.length : null, searches, matches, checks,
     guidance: fits ? null : any
       ? "Run each search separately and keep items matching any one. A single OR cannot preserve all these clauses within the limit."

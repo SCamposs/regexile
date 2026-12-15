@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { farmGuides } from "@/src/content/farms";
+import { technicalFarmRevision, technicalFarms } from "@/src/content/farm-archive";
 
 // One paste per field. Preserve raw whitespace for the user's saved session.
 const itemText = z.string().max(8192).refine(
@@ -98,13 +98,13 @@ const definitions: Record<string, { firstRunStep: string; requirements: FarmRequ
   },
 };
 
-export const farmRecipes: FarmRecipe[] = farmGuides.map((guide) => {
+export const farmRecipes: FarmRecipe[] = technicalFarms.map(({ guide }) => {
   const { firstRunStep, requirements } = definitions[guide.slug];
   const split = guide.flow.findIndex(({ id }) => id === firstRunStep);
   if (split <= 0) throw new Error(`Missing execution step for ${guide.slug}`);
   return farmRecipeSchema.parse({
     slug: guide.slug,
-    version: "poe2-1.0.0-en-2026-12-12.2",
+    version: technicalFarmRevision,
     title: guide.title,
     sources: guide.sources,
     requirements,
@@ -112,7 +112,8 @@ export const farmRecipes: FarmRecipe[] = farmGuides.map((guide) => {
     execution: guide.flow.slice(split),
   });
 });
-export const getFarmRecipe = (slug: string) => farmRecipes.find((recipe) => recipe.slug === slug);
+export const getFarmRecipe = (slug: string, version = technicalFarmRevision) =>
+  farmRecipes.find((recipe) => recipe.slug === slug && recipe.version === version);
 
 function records(recipe: FarmRecipe) {
   const rows = new Map<string, { label: string; detail?: string }>();

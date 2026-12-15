@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import ts from "typescript";
 
 const modules = new Map();
 
 function loadContent(id) {
-  assert.match(id, /^@\/src\/(?:(?:content|config)\/[a-z-]+|domain\/regex\/waystone)$/);
+  assert.match(id, /^@\/src\/(?:(?:content|config)\/[a-z-]+|content\/farms-(?:055|100)\.json|domain\/regex\/waystone)$/);
+  if (id.endsWith(".json")) return JSON.parse(readFileSync(new URL(`../${id.slice(2)}`, import.meta.url), "utf8"));
   if (modules.has(id)) return modules.get(id);
 
   const source = readFileSync(new URL(`../${id.slice(2)}.ts`, import.meta.url), "utf8");
   const code = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   }).outputText;
   const exports = {};
   new Function("exports", "require", code)(exports, loadContent);
@@ -22,10 +24,12 @@ const { regexSections } = loadContent("@/src/content/regex");
 const { SEARCH_LIMIT, TABLET_DATA } = loadContent("@/src/config/game");
 const { targets } = loadContent("@/src/content/tablet-evidence");
 const { farmGuides } = loadContent("@/src/content/farms");
+const { archivedFarms, getArchiveFilter } = loadContent("@/src/content/farm-archive");
 const { gameAssets, mechanicIcons } = loadContent("@/src/content/game-assets");
 const ids = new Set();
 const retired = new Set();
-const routes = new Set(["/maps","/builds",...farmGuides.map(g=>g.path),...regexSections.map(s=>s.path)]);
+const routes = new Set(["/maps","/builds","/farms","/farms/archive",
+  ...archivedFarms.flatMap(({guide,path})=>[guide.path,path]), ...farmGuides.map(g=>g.path),...regexSections.map(s=>s.path)]);
 
 function compileSearch(search) {
   const clauses = [...search.matchAll(/"([^"]+)"/g)];
@@ -66,8 +70,7 @@ for (const section of regexSections) {
   }
 }
 
-for (const guide of farmGuides) {
-  assert.equal(guide.path, "/farms/"+guide.slug);
+function checkGuide(guide, getFilter) {
   assert.ok(guide.sources.length > 0, guide.slug + " needs references");
   for (const source of guide.sources) assert.equal(new URL(source.url).protocol, "https:");
   for (const section of guide.sections) {
@@ -80,10 +83,32 @@ for (const guide of farmGuides) {
     if (section.type !== "regex") continue;
     for (const group of section.groups) {
       for (const id of group.entryIds) {
-        assert.ok(ids.has(id), `${guide.slug}: missing regex ${id}`);
-        assert.ok(!retired.has(id), `${guide.slug}: active guide references retired regex ${id}`);
+        const entry = getFilter(id);
+        assert.ok(entry?.patterns.length, `${guide.slug}: missing archived or active regex ${id}`);
+        for (const pattern of [...entry.patterns.map(part=>part.value), entry.combinedPattern].filter(Boolean)) {
+          assert.doesNotThrow(() => compileSearch(pattern), `${guide.slug}: invalid regex ${id}`);
+        }
       }
     }
+  }
+}
+const entriesById = new Map(regexSections.flatMap(section => section.entries).map(entry => [entry.id, entry]));
+for (const guide of farmGuides) {
+  assert.equal(guide.path, "/farms/current/" + guide.slug);
+  checkGuide(guide, id => retired.has(id) ? undefined : entriesById.get(id));
+}
+const archivePaths = new Set();
+for (const { guide, path, revision } of archivedFarms) {
+  assert.ok(!archivePaths.has(path), "Duplicate archived URL " + path);
+  archivePaths.add(path);
+  assert.equal(path, `/farms/archive/${revision.key}/${guide.slug}`);
+  assert.equal(guide.gameVersion, revision.key);
+  checkGuide(guide, id => getArchiveFilter(revision.key, id));
+}
+for (const snapshot of ["055","100"].map(version => loadContent(`@/src/content/farms-${version}.json`))) {
+  for (const [src, digest] of Object.entries(snapshot.assets)) {
+    const bytes = readFileSync(new URL(`../public${src}`, import.meta.url));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), digest, "Archived artwork changed: " + src);
   }
 }
 
@@ -118,4 +143,4 @@ for (const { id, stat, minimum, minimumTier } of waystoneCases) {
   }
 }
 
-console.log(`Checked ${ids.size} regex entries and ${farmGuides.length} farm guides.`);
+console.log(`Checked ${ids.size} regex entries, ${farmGuides.length} current farms and ${archivedFarms.length} archived revisions.`);

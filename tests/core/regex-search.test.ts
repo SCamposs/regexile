@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { regexSections } from "../../src/content/regex";
 import { farmGuides } from "../../src/content/farms";
+import { archivedFarmSearchGuides } from "../../src/content/farm-history";
 import { filterEntries, filterFarmGuides, guideAnchor } from "../../src/lib/search";
 
 function ids(query:string) {
@@ -21,12 +22,14 @@ test("catalogue search recognizes Portuguese aliases, exact IDs and legacy rolls
 });
 
 test("guide search preserves section anchors and keeps the static index separate from queries",()=>{
-  const guide=filterFarmGuides(farmGuides,"Jado")[0];
+  assert.deepEqual(filterFarmGuides(farmGuides,"Jado"),[]);
+  const guide=filterFarmGuides(archivedFarmSearchGuides,"Jado").find(entry => entry.slug === "abyss-rares");
   assert.ok(guide);
+  assert.equal(guide.path,"/farms/archive/0.5.5/abyss-rares");
   const first=guideAnchor(guide,"Jado");
   assert.ok(first && first.hash.startsWith("#farm-section-"));
   assert.equal(guide.sections[Number(first.hash.slice(14))]?.title,first.title);
-  assert.deepEqual(filterFarmGuides(farmGuides,"unknown-local-query"),[]);
+  assert.deepEqual(filterFarmGuides(archivedFarmSearchGuides,"unknown-local-query"),[]);
   assert.deepEqual(guideAnchor(guide,"Jado"),first);
   assert.equal(guideAnchor(guide,"unknown-local-query"),undefined);
 });

@@ -1,5 +1,5 @@
 import { TARGET_PATCH } from "@/src/config/game";
-import { compose, type Preset } from "./index";
+import { compose, type FilterCatalogue, type Preset } from "./index";
 
 export const maxSaved = 20;
 export const maxPresetBytes = 32 * 1024;
@@ -11,7 +11,7 @@ function object(value:unknown, fields:string[]): value is Record<string,unknown>
 
 // Only IDs, enumerated choices and integer thresholds enter the compiler.
 // Untrusted saved searches are never copied or executed.
-function readDefinition(value:unknown):Preset {
+function readDefinition(value:unknown, catalogue?: FilterCatalogue):Preset {
   if(!object(value,["entryIds","minimums","mode"]) ||
     !Array.isArray(value.entryIds) || value.entryIds.length>20 ||
     !value.entryIds.every(id=>typeof id==="string") ||
@@ -21,11 +21,11 @@ function readDefinition(value:unknown):Preset {
     throw new Error("Use an exported Regexile preset with distinct catalogue filters.");
   }
   const preset:Preset={entryIds:value.entryIds,mode:value.mode??"and",minimums:value.minimums as Preset["minimums"]};
-  compose(preset);
+  compose(preset, undefined, catalogue);
   return preset;
 }
 
-export function readSaved(raw:string) {
+export function readSaved(raw:string, catalogue?: FilterCatalogue) {
   const saved:Preset[]=[];
   let invalid=false;
   if (raw) {
@@ -34,7 +34,7 @@ export function readSaved(raw:string) {
       const records:unknown=JSON.parse(raw);
       if(!Array.isArray(records) || records.length>maxSaved) throw new Error();
       for(const value of records) {
-        try { saved.push(readDefinition(value)); }
+        try { saved.push(readDefinition(value, catalogue)); }
         catch { invalid=true; }
       }
     } catch { invalid=true; }
@@ -46,10 +46,10 @@ export function presetKey(preset:Preset) {
   return JSON.stringify([preset.mode??"and",[...preset.entryIds].sort(),Object.entries(preset.minimums??{}).sort()]);
 }
 
-export function updateSaved(raw:string, preset:Preset, remove=false) {
-  const {saved,invalid}=readSaved(raw);
+export function updateSaved(raw:string, preset:Preset, remove=false, catalogue?: FilterCatalogue) {
+  const {saved,invalid}=readSaved(raw, catalogue);
   if (invalid) throw new Error("Some saved presets cannot be read. Export your current preset instead.");
-  const valid=readDefinition(preset);
+  const valid=readDefinition(preset, catalogue);
   const key=presetKey(valid);
   const remaining=saved.filter(p=>presetKey(p)!==key);
   if (remove) return JSON.stringify(remaining);
@@ -57,12 +57,12 @@ export function updateSaved(raw:string, preset:Preset, remove=false) {
   return JSON.stringify([valid,...remaining]);
 }
 
-export function exportPreset(preset:Preset) {
-  const definition=readDefinition(preset);
-  return JSON.stringify({version:1,targetPatch:TARGET_PATCH,preset:definition,searches:compose(definition).searches},null,2);
+export function exportPreset(preset:Preset, catalogue?: FilterCatalogue) {
+  const definition=readDefinition(preset, catalogue);
+  return JSON.stringify({version:1,targetPatch:catalogue?.patch ?? TARGET_PATCH,preset:definition,searches:compose(definition, undefined, catalogue).searches},null,2);
 }
 
-export function importPreset(text:string) {
+export function importPreset(text:string, catalogue?: FilterCatalogue) {
   if (text.length>maxPresetBytes || new TextEncoder().encode(text).length>maxPresetBytes)
     throw new Error("Preset exceeds 32 KiB.");
   let file:unknown;
@@ -72,8 +72,8 @@ export function importPreset(text:string) {
     typeof file.targetPatch!=="string" || !/^\d+(?:\.\d+){1,3}$/.test(file.targetPatch) ||
     !Array.isArray(file.searches) || !file.searches.length || !file.searches.every(value=>typeof value==="string"))
     throw new Error("Unsupported file. Select a version 1 Regexile preset.");
-  const preset=readDefinition(file.preset);
-  const current=compose(preset).searches;
-  const changed=file.targetPatch!==TARGET_PATCH || JSON.stringify(file.searches)!==JSON.stringify(current);
+  const preset=readDefinition(file.preset, catalogue);
+  const current=compose(preset, undefined, catalogue).searches;
+  const changed=file.targetPatch!==(catalogue?.patch ?? TARGET_PATCH) || JSON.stringify(file.searches)!==JSON.stringify(current);
   return {preset,changed,patch:file.targetPatch,current};
 }

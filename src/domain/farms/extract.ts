@@ -1,9 +1,10 @@
-// Offline only. Compare the projection with the reviewed RePoE files by
-// default. Regenerate it explicitly with --write after reviewing any drift.
+// Offline check for the affix projection used by the archived 1.0.0 planner.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { TABLET_DATA } from "@/src/config/game";
+import { readFileSync } from "node:fs";
+import { technicalFarmFilterEvidence } from "@/src/content/farm-archive";
+
+const TABLET_DATA = technicalFarmFilterEvidence.tablet;
 
 function snapshot<T>(name: string, hash: string): Record<string, T> {
   const bytes = readFileSync(".local/farms/" + name + ".min.json");
@@ -45,8 +46,7 @@ for (const [id, m] of Object.entries(snapshot<Mod>("mods", TABLET_DATA.sha256)))
 }
 assert.equal(rows.length, 86);
 assert.equal(new Set(rows.map(r => r.line)).size, rows.length);
-const target = "src/domain/farms/tablet-affixes.json";
+const target = "src/domain/farms/tablet-affixes-1-0-0.json";
 const json = "[\n" + rows.map(r => "  " + JSON.stringify(r)).join(",\n") + "\n]\n";
-if (process.argv.includes("--write")) writeFileSync(target, json);
 assert.equal(readFileSync(target, "utf8").replaceAll("\r\n", "\n"), json);
 console.log({ revision: TABLET_DATA.revision, bases: bases.length, affixes: rows.length });

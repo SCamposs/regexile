@@ -5,6 +5,7 @@ import { z } from "zod";
 import { TABLET_DATA, TARGET_PATCH } from "@/src/config/game";
 import { regexSections } from "@/src/content/regex";
 import { farmGuides } from "@/src/content/farms";
+import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { filterEntries, filterFarmGuides } from "@/src/lib/search";
 import { canonical, compose } from "@/src/domain/regex";
 import { compareItems, itemFacts, multipleItems } from "@/src/domain/items";
@@ -149,11 +150,13 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
     case "search": {
       const query = inputs.search.parse(input);
       const guides = filterFarmGuides(farmGuides,query.query).map(g=>({slug:g.slug,title:g.title,path:g.path}));
+      const archivedGuides = filterFarmGuides(archivedFarmSearchGuides,query.query)
+        .map(g=>({slug:g.slug,title:g.title,path:g.path,gameVersion:g.gameVersion}));
       const filters = filterEntries(regexSections,query.query).map(({entry:e,section})=>({
         id:e.id,title:e.title,path:section.path, pattern:e.verification==="historical"?null:canonical(e),
         verification:e.verification,validatedAgainst:e.validatedAgainst,clientTested:e.clientTested,
       }));
-      return { targetPatch:TARGET_PATCH, guides, filters:page(filters,query), total:filters.length };
+      return { targetPatch:TARGET_PATCH, guides, archivedGuides, filters:page(filters,query), total:filters.length };
     }
     case "regex": {
       const args = inputs.regex.parse(input);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Swords, Layers3 } from "lucide-react";
+import { Archive, Swords, Layers3 } from "lucide-react";
 
 import { Logo } from "@/src/components/logo";
 import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
@@ -80,9 +80,19 @@ export function Sidebar({ sections, farms = [], activePath, mobile = false, onNa
           ))}
         </div>
 
-        {farms.length ? (
-          <div className="nav-group">
-            <p className="nav-group-label">Farms</p>
+        <div className="nav-group">
+          <p className="nav-group-label">Farms</p>
+          <Link href="/farms" className="sidebar-link" onNavigate={onNavigate}
+            data-active={activePath === "/farms" || undefined} aria-current={activePath === "/farms" ? "page" : undefined}>
+            <span className="sidebar-game-icon"><Swords size={18} aria-hidden="true" /></span>
+            <span>Current farms</span>
+          </Link>
+          <Link href="/farms/archive" className="sidebar-link" onNavigate={onNavigate}
+            data-active={activePath.startsWith("/farms/archive") || undefined}
+            aria-current={activePath === "/farms/archive" ? "page" : undefined}>
+            <span className="sidebar-game-icon"><Archive size={18} aria-hidden="true" /></span>
+            <span>Archive</span>
+          </Link>
             {farms.map((farm) => (
               <Link
                 key={farm.id}
@@ -96,8 +106,7 @@ export function Sidebar({ sections, farms = [], activePath, mobile = false, onNa
                 <span>{farm.navigationLabel}</span>
               </Link>
             ))}
-          </div>
-        ) : null}
+        </div>
       </nav>
 
       <div className="sidebar-footer">
