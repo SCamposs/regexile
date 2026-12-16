@@ -17,7 +17,10 @@ import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { regexSectionAssets } from "@/src/content/game-assets";
 import styles from "./guide-search-results.module.css";
 import type { RegexEntry as RegexEntryType, RegexSection } from "@/src/content/regex";
-import { filterEntries, filterFarmGuides } from "@/src/lib/search";
+import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
+import { ReferenceSearchResult } from "@/src/components/reference-search-result";
+import { expeditionTopic } from "@/src/content/reference-topics";
+import Link from "next/link";
 import { GuideSearchResults } from "@/src/components/guide-search-results";
 
 const Workbench=dynamic(()=>import("./regex-workbench"));
@@ -92,10 +95,11 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
   const searching = Boolean(query.trim());
   const guides = searching ? filterFarmGuides(farmGuides, query) : [];
   const archived = searching ? filterFarmGuides(archivedFarmSearchGuides, query) : [];
+  const reference = searching ? findReferenceTopic(query) : undefined;
   const artwork = searching || filter==="favorites" ? undefined : regexSectionAssets[selectedSection.slug];
   const title = filter==="favorites" ? "Favorites" : searching ? "Search Results" : selectedSection.title;
   const description = searching
-    ? `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived`
+    ? `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived${reference ? " · 1 reference" : ""}`
     : filter==="favorites" ? "Saved filters from this browser." :
       filter==="historical" ? "Retired filters are available here for reference." : selectedSection.description;
   const retiredOnly=searching && !results.length && filter==="all" && availableFilters.includes("historical");
@@ -133,6 +137,9 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
               </Inspector>
               <span>{filter==="historical" ? "Retired patterns · reference only" : "English · In-game checks pending"}</span>
             </div>
+            {!searching && filter==="all" && selectedSection.slug==="expedition" &&
+              <p><Link className="action" href={expeditionTopic.path}>Read the Expedition &amp; Remnants reference</Link></p>}
+            <ReferenceSearchResult match={reference} />
             <GuideSearchResults guides={guides} query={query} />
             <GuideSearchResults guides={archived} query={query} archived />
             {retiredOnly &&
@@ -145,7 +152,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
                     <RegexEntry entry={entry} />
                   </div>
                 ))
-              ) : guides.length || archived.length || retiredOnly ? null : !searching ? (
+              ) : guides.length || archived.length || reference || retiredOnly ? null : !searching ? (
                 <div className="empty-state">
                   <div className="empty-state-icon"><SearchX size={22} aria-hidden="true" /></div>
                   <h2>{filter==="favorites"?"Star a filter to find it here.":"No entries for this filter"}</h2>

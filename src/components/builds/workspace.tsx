@@ -10,7 +10,8 @@ import type { Snapshot } from "@/src/server/storage";
 import { regexSections } from "@/src/content/regex";
 import { farmGuides } from "@/src/content/farms";
 import { archivedFarmSearchGuides } from "@/src/content/farm-history";
-import { filterEntries, filterFarmGuides } from "@/src/lib/search";
+import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
+import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { GuideSearchResults } from "../guide-search-results";
 import { RegexEntry } from "../regex-entry";
 import { BuildDetails, Exports, ItemDetail, equipped } from "./details";
@@ -207,9 +208,11 @@ export function BuildsWorkspace(){
   const entries=query.trim()?filterEntries(regexSections,query):[];
   const guides=query.trim()?filterFarmGuides(farmGuides,query):[];
   const archived=query.trim()?filterFarmGuides(archivedFarmSearchGuides,query):[];
+  const reference = findReferenceTopic(query);
   return <WorkspaceShell sections={regexSections} farms={farmGuides} activePath="/builds" query={query} onQueryChange={setQuery} inputRef={inputRef}>
     {query.trim() && <>
-      <div role="status">{entries.length} filters · {guides.length} current · {archived.length} archived</div>
+      <div role="status">{entries.length} filters · {guides.length} current · {archived.length} archived{reference ? " · 1 reference" : ""}</div>
+      <ReferenceSearchResult match={reference} />
       <GuideSearchResults guides={guides} query={query}/>
       <GuideSearchResults guides={archived} query={query} archived />
       <div className="entry-list">{entries.map(({entry})=><RegexEntry key={entry.id} entry={entry}/>)}</div>
