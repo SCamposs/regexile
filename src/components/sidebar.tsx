@@ -5,8 +5,9 @@ import { Archive, Swords, Layers3 } from "lucide-react";
 import { Logo } from "@/src/components/logo";
 import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
 import type { FarmGuide } from "@/src/content/farms";
-import { farmNavigationAssets, regexSectionAssets, type GameAsset } from "@/src/content/game-assets";
+import { farmNavigationAssets, mechanicIcons, regexSectionAssets, type GameAsset } from "@/src/content/game-assets";
 import type { RegexSection } from "@/src/content/regex";
+import { expeditionTopic } from "@/src/content/reference-topics";
 
 function NavigationArtwork({ asset }: { asset?: GameAsset }) {
   if (!asset) {
@@ -80,6 +81,15 @@ export function Sidebar({ sections, farms = [], activePath, mobile = false, onNa
           ))}
         </div>
 
+        <div className="nav-group">
+          <p className="nav-group-label">Reference</p>
+          <Link href={expeditionTopic.path} className="sidebar-link" onNavigate={onNavigate}
+            data-active={activePath === expeditionTopic.path || undefined}
+            aria-current={activePath === expeditionTopic.path ? "page" : undefined}>
+            <NavigationArtwork asset={mechanicIcons.expedition} />
+            <span>{expeditionTopic.title}</span>
+          </Link>
+        </div>
         <div className="nav-group">
           <p className="nav-group-label">Farms</p>
           <Link href="/farms" className="sidebar-link" onNavigate={onNavigate}

@@ -23,8 +23,10 @@ import { farmGuides, type FarmGuide, type FarmSection, type GameAsset } from "@/
 import { farmArchivePath, findArchivedFarm, getArchiveFilter, type ArchivedFarm, type FarmArchiveRevision } from "@/src/content/farm-archive";
 import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { getRegexEntry, regexSections, type RegexEntry as RegexEntryType } from "@/src/content/regex";
-import { filterEntries, filterFarmGuides } from "@/src/lib/search";
+import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
 import { GuideSearchResults } from "@/src/components/guide-search-results";
+import { ReferenceSearchResult } from "@/src/components/reference-search-result";
+import { expeditionTopic } from "@/src/content/reference-topics";
 
 const FarmPlanner = dynamic(()=>import("./farm-planner"),{loading:()=> <p role="status">Opening session planner…</p>});
 
@@ -41,11 +43,12 @@ function resolveRegexEntries(ids: string[], revision?: FarmArchiveRevision["key"
     .filter((entry): entry is RegexEntryType => Boolean(entry));
 }
 
-function SearchResults({ results, guides, archived, summary, query, onClear }: {
+function SearchResults({ results, guides, archived, reference, summary, query, onClear }: {
   query:string;
   results: ReturnType<typeof filterEntries>;
   guides: FarmGuide[];
   archived: FarmGuide[];
+  reference: ReturnType<typeof findReferenceTopic>;
   summary: string;
   onClear: () => void;
 }) {
@@ -58,6 +61,7 @@ function SearchResults({ results, guides, archived, summary, query, onClear }: {
           <p>{summary}</p>
         </div>
       </section>
+      <ReferenceSearchResult match={reference} />
       <GuideSearchResults guides={guides} query={query} />
       <GuideSearchResults guides={archived} query={query} archived />
       <div className="entry-list">
@@ -66,7 +70,7 @@ function SearchResults({ results, guides, archived, summary, query, onClear }: {
             <span className="search-result-context">{section.navigationLabel}</span>
             <RegexEntry entry={entry} />
           </div>
-        )) : guides.length || archived.length ? null : (
+        )) : guides.length || archived.length || reference ? null : (
           <div className="empty-state">
             <h2>No matches</h2>
             <p>Try a farm, modifier or mechanic name.</p>
@@ -408,8 +412,11 @@ function setQuery(value:string) {
 export function FarmBrowseWorkspace({ activePath, children }: { activePath: string; children: ReactNode }) {
   const query=useSyncExternalStore(watchQuery,()=>new URL(window.location.href).searchParams.get("q")??"",()=>"");
   useEffect(()=>{
-    if(query || !/^#farm-section-\d+$/.test(window.location.hash)) return;
-    const target=document.getElementById(window.location.hash.slice(1));
+    const hash = window.location.hash;
+    const section = hash.slice(1);
+    const referenceTarget = activePath === expeditionTopic.path && expeditionTopic.sections.some(item => item.id === section);
+    if (query || (!referenceTarget && !/^#farm-section-\d+$/.test(hash))) return;
+    const target=document.getElementById(section);
     const frame=requestAnimationFrame(()=>target?.scrollIntoView({block:"start"}));
     return ()=>cancelAnimationFrame(frame);
   },[activePath,query]);
@@ -418,12 +425,13 @@ export function FarmBrowseWorkspace({ activePath, children }: { activePath: stri
   const results = useMemo(() => searching ? filterEntries(regexSections, query) : [], [searching, query]);
   const guides = useMemo(() => searching ? filterFarmGuides(farmGuides, query) : [], [searching, query]);
   const archived = useMemo(() => searching ? filterFarmGuides(archivedFarmSearchGuides, query) : [], [searching, query]);
-  const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived`;
+  const reference = findReferenceTopic(query);
+  const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived${reference ? " · 1 reference" : ""}`;
 
   return (
     <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={activePath} query={query} onQueryChange={setQuery} inputRef={inputRef}>
       <p className="sr-only" role="status">{searching ? summary : ""}</p>
-      {searching ? <SearchResults results={results} guides={guides} archived={archived} query={query} summary={summary} onClear={() => {
+      {searching ? <SearchResults results={results} guides={guides} archived={archived} reference={reference} query={query} summary={summary} onClear={() => {
         setQuery("");
         inputRef.current?.focus();
       }} /> : null}

@@ -1,5 +1,6 @@
 import type { RegexEntry, RegexSection } from "@/src/content/regex";
 import type { FarmGuide } from "@/src/content/farms";
+import { expeditionTopic } from "@/src/content/reference-topics";
 
 const normalize = (value: string) => value.toLocaleLowerCase("en").normalize("NFD").replace(/\p{M}/gu,"").trim();
 const aliases:Record<string,string> = {
@@ -53,6 +54,17 @@ export function guideAnchor(guide: FarmGuide, query: string) {
 export function filterFarmGuides(guides: FarmGuide[], query: string) {
   const terms = keywords(query);
   return guides.filter(guide=>terms.every(term=>includes(guideText(guide).text,term)));
+}
+
+export function findReferenceTopic(query: string) {
+  const terms = keywords(query);
+  if (!terms.length) return;
+  const title = normalize(expeditionTopic.title);
+  const section = terms.every(term => includes(title, term)) && terms.length === 1 && terms[0] === "expedition"
+    ? undefined
+    : expeditionTopic.sections.find(item => terms.every(term => includes(normalize(title + " " + item.terms), term)));
+  if (!section && !terms.every(term => includes(title, term))) return;
+  return { ...expeditionTopic, section, href: expeditionTopic.path + (section ? "#" + section.id : "") };
 }
 
 const entryIndex = new WeakMap<RegexEntry,{section:RegexSection;text:string}>();
