@@ -11,7 +11,7 @@ import { canonical, compose } from "@/src/domain/regex";
 import { compareItems, itemFacts, multipleItems } from "@/src/domain/items";
 import { buildView, workspaceView } from "./projections";
 import { sessionDraftSchema } from "@/src/domain/farms/session";
-import { checkFarm, getFarmRecipe } from "@/src/domain/farms";
+import { checkFarm, getCurrentFarmRecipe, getFarmRecipe } from "@/src/domain/farms";
 import { getQuote } from "@/src/domain/economy";
 import { diffBuilds, equippedItems, exportBuild, exportPob, parsePob, selectContext } from "@/src/domain/pob";
 import { checkSecrets } from "@/src/domain/pob/xml";
@@ -162,11 +162,11 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
       const args = inputs.regex.parse(input);
       return safe(()=>compose(args,args.text));
     }
-    case "recipe": return required(getFarmRecipe(inputs.recipe.parse(input).slug));
+    case "recipe": return required(getCurrentFarmRecipe(inputs.recipe.parse(input).slug));
     case "checkFarm": {
       const a = inputs.checkFarm.parse(input);
-      required(getFarmRecipe(a.slug));
-      return safe(()=>checkFarm(a.slug,a.input));
+      const recipe = required(getCurrentFarmRecipe(a.slug));
+      return safe(()=>checkFarm(a.slug,a.input,recipe.version));
     }
     case "economy": return getQuote(inputs.economy.parse(input));
     case "previewBuild": {
@@ -198,7 +198,7 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
         const rows=contextPage(state.sessions,options);
         return {...base,...rows,data:rows.data.map(s=>({
           id:s.id,name:s.name,slug:s.slug,version:s.recipe.version,updatedAt:s.updatedAt,
-          currentRecipe:isDeepStrictEqual(s.recipe,getFarmRecipe(s.slug)),input:s.input,
+          currentRecipe:isDeepStrictEqual(s.recipe,getCurrentFarmRecipe(s.slug)),input:s.input,
           context:s.context,mode:s.mode,maps:s.maps,prepared:s.prepared,completed:s.completed,
         }))};
       }
@@ -270,7 +270,7 @@ async function dispatch(userId:string, action:string, input:unknown, signal?:Abo
     case "saveSession": {
       const {sessionId,revision,...draft} = web.saveSession.parse(input);
       const existing = sessionId ? required(state.sessions.find(s=>s.id===sessionId)) : undefined;
-      if ((existing && existing.slug !== draft.slug) || (!isDeepStrictEqual(draft.recipe,getFarmRecipe(draft.slug))
+      if ((existing && existing.slug !== draft.slug) || (!isDeepStrictEqual(draft.recipe,getFarmRecipe(draft.slug, draft.recipe.version))
         && !isDeepStrictEqual(draft.recipe,existing?.recipe))) throw new ServiceError("Review the new recipe before saving.");
       const id = sessionId ?? randomUUID();
       state.sessions = [{...draft,id,updatedAt}, ...state.sessions.filter(s=>s.id!==id)];

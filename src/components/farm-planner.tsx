@@ -7,12 +7,15 @@ import Exchange from "@/src/components/exchange";
 import { PrivateAccess } from "@/src/components/private-client";
 import type { FarmGuide } from "@/src/content/farms";
 import { getTechnicalFarmFilter } from "@/src/content/farm-archive";
+import { getRegexEntry } from "@/src/content/regex";
 import { canonical } from "@/src/domain/regex";
 import { checkFarm, compareRecipes, farmInputSchema, getFarmRecipe, type FarmRecipe, type FarmInput } from "@/src/domain/farms";
 import {
   comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe, type Session, type SessionDraft,
 } from "@/src/domain/farms/session";
 import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
+import { ritualRevision, ritualTabletRoles, ritualVariants } from "@/src/domain/farms/ritual";
+import { RitualDeferral, RitualVariantSelect } from "./ritual-setup";
 import styles from "./farm-planner.module.css";
 
 type Item = { id: string; raw: string; name?: string };
@@ -96,8 +99,8 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
         </details>
       )}
       <ul>
-        {report.checks.map((check, index) => {
-          const requirement = recipe.requirements[index];
+        {report.checks.map(check => {
+          const requirement = recipe.requirements.find(row => row.id === check.id)!;
           const Icon = marks[check.status];
           return (
             <li key={check.id}>
@@ -117,7 +120,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
                 <summary>{requirement.entryIds.length > 0 ? "Details and filters" : "Details"}</summary>
                 <p>{check.detail}</p>
                 {requirement.entryIds.map(id => {
-                  const entry = getTechnicalFarmFilter(id);
+                  const entry = recipe.version === ritualRevision ? getRegexEntry(id) : getTechnicalFarmFilter(id);
                   return entry && (
                     <div className={styles.filter} key={id}>
                       <span>{entry.title}</span>
@@ -131,6 +134,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
           );
         })}
       </ul>
+      {report.ritual && <RitualDeferral key={input.ritualVariant ?? "standard"} variant={input.ritualVariant ?? "standard"} pasted={report.ritual} />}
     </section>
   );
 }
@@ -140,9 +144,16 @@ function Preparation({ draft, current, items, edit }: {
 }) {
   const { input, recipe } = draft;
   const tablets = items.filter(i => /\bTablet\b/i.test(i.raw));
-  const slots = Array.from({ length: Math.max(3, input.tablets.length) }, (_, i) => input.tablets[i] ?? "");
+  const ritual = recipe.version === ritualRevision;
+  const variant = input.ritualVariant ?? "standard";
+  const roles = ritual ? ritualTabletRoles(variant) : [];
+  const slots = Array.from({ length: ritual ? ritualVariants[variant].slots : Math.max(3, input.tablets.length) }, (_, i) => input.tablets[i] ?? "");
   return (
     <>
+      {ritual && <RitualVariantSelect value={variant} onChange={next => edit({ input: {
+        ...input, ritualVariant: next,
+        tablets: [input.tablets[0] ?? "", input.tablets[1] ?? "", input.tablets[3] ?? "", input.tablets[2] ?? ""],
+      } })} />}
       <div className={styles.grid}>
         <label>Atlas context
           <textarea value={draft.context} rows={2} maxLength={2000} placeholder="Region, route, Atlas choices, consumables…"
@@ -153,8 +164,8 @@ function Preparation({ draft, current, items, edit }: {
             input: { ...input, slots: e.target.value === "" ? undefined : Number(e.target.value) },
           })}>
             <option value="">Check the device…</option>
-            {[0, 1, 2, 3].map(n => <option value={n} key={n}>{n}</option>)}
-            {input.slots === 4 && <option value={4}>4 · historical</option>}
+            {(ritual ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map(n => <option value={n} key={n}>{n}</option>)}
+            {!ritual && input.slots === 4 && <option value={4}>4 · historical</option>}
           </select>
         </label>
       </div>
@@ -164,8 +175,12 @@ function Preparation({ draft, current, items, edit }: {
         <Paste label="Waystone" items={items.filter(i => /\bWaystone\b/i.test(i.raw))}
           value={input.waystone} onChange={waystone => edit({ input: { ...input, waystone } })} />
         {slots.map((value, i) => (
-          <Paste key={i} label={"Tablet " + (i + 1)} items={tablets} value={value}
-            onChange={text => edit({ input: { ...input, tablets: slots.map((s, index) => i === index ? text : s) } })} />
+          <Paste key={i} label={`Tablet ${i + 1}${roles[i] ? " · " + roles[i].label : ""}`} items={tablets} value={value}
+            onChange={text => {
+              const updated = Array.from({ length: Math.max(slots.length, input.tablets.length) }, (_, index) =>
+                index === i ? text : input.tablets[index] ?? "");
+              edit({ input: { ...input, tablets: updated } });
+            }} />
         ))}
       </div>
       {current ? <Coverage recipe={recipe} input={input} onChange={next => edit({ input: next })} /> : (
@@ -406,8 +421,10 @@ function Revision({ draft, recipe, edit }: { draft: SessionDraft; recipe: FarmRe
 
 function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: FarmRecipe; save: Save }) {
   const sessions = workspace.sessions.filter(s => s.slug === recipe.slug);
-  const [id, setId] = useState(sessions[0]?.id ?? "");
-  const [original, setOriginal] = useState<SessionDraft>(() => draftFor(recipe, sessions[0]));
+  const initial = sessions.find(session => session.recipe.version === recipe.version) ??
+    (recipe.slug === "ritual" ? undefined : sessions[0]);
+  const [id, setId] = useState(initial?.id ?? "");
+  const [original, setOriginal] = useState<SessionDraft>(() => draftFor(recipe, initial));
   const [draft, setDraft] = useState(original);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");

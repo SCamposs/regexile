@@ -22,7 +22,7 @@ test("catalogue search recognizes Portuguese aliases, exact IDs and legacy rolls
 });
 
 test("guide search preserves section anchors and keeps the static index separate from queries",()=>{
-  assert.deepEqual(filterFarmGuides(farmGuides,"Jado"),[]);
+  assert.deepEqual(filterFarmGuides(farmGuides,"Jado").map(({ path }) => path),["/farms/current/ritual"]);
   const guide=filterFarmGuides(archivedFarmSearchGuides,"Jado").find(entry => entry.slug === "abyss-rares");
   assert.ok(guide);
   assert.equal(guide.path,"/farms/archive/0.5.5/abyss-rares");

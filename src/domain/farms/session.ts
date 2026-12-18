@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logSchema } from "@/src/domain/economy/log";
 import { farmInputSchema, farmRecipeSchema, type FarmRecipe } from "./recipes";
+import { ritualRevision } from "./ritual";
 
 const marks = z.array(z.string().min(1).max(96)).max(32);
 
@@ -57,7 +58,10 @@ export function repeatSetup({ recipe, name, context, input }: SessionDraft): Ses
 }
 
 export function comparableLogs(draft: SessionDraft, sessions: Session[], id: string) {
-  const options = (session: SessionDraft) => [...(session.input.extraRequirements ?? [])].sort().join(",");
+  const options = (session: SessionDraft) => JSON.stringify([
+    [...(session.input.extraRequirements ?? [])].sort(),
+    session.recipe.version === ritualRevision ? session.input.ritualVariant ?? "standard" : undefined,
+  ]);
   const selected = options(draft);
   const recipe = JSON.stringify(draft.recipe);
   return sessions.flatMap(s => s.id !== id && s.log && draft.log &&

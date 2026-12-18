@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { technicalFarmRevision, technicalFarms } from "@/src/content/farm-archive";
+import { ritualGuide } from "@/src/content/ritual";
+import { ritualEconomyFilter, ritualRevision } from "./ritual";
 
 // One paste per field. Preserve raw whitespace for the user's saved session.
 const itemText = z.string().max(8192).refine(
@@ -12,6 +14,7 @@ export const farmInputSchema = z.strictObject({
   waystone: itemText,
   slots: z.int().min(0).max(4).optional(),
   extraRequirements: z.array(identifier).max(24).optional(),
+  ritualVariant: z.enum(["standard", "city"]).optional(),
 });
 export type FarmInput = z.infer<typeof farmInputSchema>;
 
@@ -112,8 +115,26 @@ export const farmRecipes: FarmRecipe[] = technicalFarms.map(({ guide }) => {
     execution: guide.flow.slice(split),
   });
 });
+farmRecipes.push(farmRecipeSchema.parse({
+  slug: ritualGuide.slug,
+  version: ritualRevision,
+  title: ritualGuide.title,
+  sources: ritualGuide.sources,
+  requirements: [
+    tier,
+    tablet("reroll-engine", "Reroll Engine", "Rare Ritual Tablet with additional rerolls and reduced deferral cost.", ["ritual-rerolls-deferral"]),
+    tablet("omen-engine", "Omen Engine", "Rare Ritual Tablet with Omen chance and reduced deferral cost.", ["ritual-omen-deferral"]),
+    tablet("city-engine", "Additional Omen Engine", "City only. Use Omen chance with deferral reduction or, if the other two cover deferral, reduced reroll cost.", ["ritual-omen-deferral", ritualEconomyFilter]),
+    tablet("freedom", "Freedom of Faith", "Use the unique Ritual Tablet. Prefer the 10% Tribute penalty.", []),
+    { id: "density", label: "Pack Size and Monster Rarity ≥ 25% each", required: false, scope: "waystone",
+      entryIds: ["maps-ritual-pack-size-monster-rarity-25"], detail: "Optional density targets on the same Waystone." },
+  ],
+  preparation: ritualGuide.flow.slice(0, 3),
+  execution: ritualGuide.flow.slice(3),
+}));
 export const getFarmRecipe = (slug: string, version = technicalFarmRevision) =>
   farmRecipes.find((recipe) => recipe.slug === slug && recipe.version === version);
+export const getCurrentFarmRecipe = (slug: string) => getFarmRecipe(slug, slug === ritualGuide.slug ? ritualRevision : undefined);
 
 function records(recipe: FarmRecipe) {
   const rows = new Map<string, { label: string; detail?: string }>();
