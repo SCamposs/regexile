@@ -110,6 +110,14 @@ export const regexSections: RegexSection[] = [
         category: "Maps",
       }),
       catalogue({
+        id: "maps-ritual-density-shortlist",
+        title: "Ritual: Pack Size or Monster Rarity",
+        description: "Matches either Waystone property. Check the percentage on the item.",
+        patterns: [{ value: '"^(pack size|monster rarity):"', sourceText: "Pack Size: +20%" }],
+        tags: ["ritual", "density", "waystone", "or"],
+        category: "Maps",
+      }),
+      catalogue({
         id: "maps-ritual-pack-size-monster-rarity-25",
         title: "Ritual: 25%+ Pack Size + Monster Rarity",
         description: "Both properties must reach 25% on the same Waystone.",
@@ -409,6 +417,26 @@ export const regexSections: RegexSection[] = [
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-28" }],
       }),
+      catalogue({
+        id: "ritual-omen-reroll-cost",
+        title: "Omen Chance + Reduced Reroll Cost",
+        description: "Requires both suffixes on the same Tablet. A City option after confirming deferral is covered by the other Tablets.",
+        patterns: [
+          { value: '"^ritual favours.*be omens$"', label: "Omen Chance", sourceText: "Ritual Favours in Map have 35% increased chance to be Omens" },
+          { value: '"^rerolling favours.*reduced tribute$"', label: "Reduced Reroll Cost", sourceText: "Rerolling Favours at Ritual Altars in Map costs 20% reduced Tribute" },
+        ],
+        requireAllPatterns: true,
+        combinedPattern: '"^ritual favours.*be omens$" "^rerolling favours.*reduced tribute$"',
+        category: "Ritual Tablet",
+      }),
+      ...[
+        ["pack-size", "Pack Size", '"pack size in map$"', "5% increased Pack Size in Map"],
+        ["monster-rarity", "Monster Rarity", '"increased monster rarity$"', "Map has 15% increased Monster Rarity"],
+        ["rare-monsters", "Rare Monsters", '"number of rare monsters$"', "Map has 25% increased number of Rare Monsters"],
+        ["magic-monsters", "Magic Monsters", '"increased magic monsters$"', "Map has 30% increased Magic Monsters"],
+      ].map(([id, title, value, sourceText]) => catalogue({
+        id: "ritual-tablet-" + id, title: "Tablet " + title, patterns: [{ value, sourceText }], category: "Ritual Tablet",
+      })),
       catalogue({
         id: "ritual-reroll-economy",
         title: "Additional Rerolls + Reduced Reroll Cost",

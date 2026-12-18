@@ -4,7 +4,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   const preview = ".local/evidence/farm-archive/";
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/farms");
-  await expect(page.getByText("No recipes have been validated for the current game version yet.")).toBeVisible();
+  await expect(page.locator('main a[href="/farms/current/ritual"]')).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Regexile navigation" }).locator('a[href="/farms/ritual"]')).toHaveCount(0);
   await page.getByRole("link", { name: "Browse archive" }).click();
   const archive = page.getByRole("list", { name: "Archived farms" });

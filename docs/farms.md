@@ -4,6 +4,8 @@
 
 `/farms` lista apenas as receitas aprovadas para a versão atual. `/farms/archive` reúne Ritual, Catalyst, Abyss Rares e Fractured Orb. A entrada principal de cada farm abre `/farms/archive/0.5.5/[slug]`, com o conteúdo, os filtros e as referências publicados na revisão `76707f9` de 28/11/2026, usando a interface refatorada. O catálogo daquele commit declarava PoE2 0.5.5 para os quatro guias. As referências de Ritual e Abyss também citam o hotfix 0.5.5d.
 
+Ritual v2.0 está no catálogo atual em `/farms/current/ritual`, com as variantes Standard e City. A [revisão técnica da estratégia](ritual-v2.md) registra as fontes, os caminhos no Atlas e os limites da calculadora. A URL `/farms/ritual` continua abrindo o guia técnico anterior e suas seções.
+
 | Guia | Revisão anterior a 1.0 | Evidência de validação no jogo |
 | --- | --- | --- |
 | Ritual | Quatro slots de cidade e estratégia de deferral com Freedom of Faith. | O guia traz atribuição geral de testes. A configuração e o patch do teste não estão registrados. |

@@ -1,4 +1,5 @@
 import type { GameAsset } from "@/src/content/game-assets";
+import { ritualGuide } from "@/src/content/ritual";
 
 export type { GameAsset } from "@/src/content/game-assets";
 
@@ -35,6 +36,17 @@ export type FarmMasterNode = {
 };
 
 export type FarmSection =
+  | {
+      type: "ritual-setup" | "ritual-route" | "ritual-cities";
+      title: string;
+      description: string;
+    }
+  | {
+      type: "atlas-priorities";
+      title: string;
+      description: string;
+      groups: { label: string; nodes: { name: string; detail: string }[] }[];
+    }
   | {
       type: "master";
       title: string;
@@ -142,6 +154,8 @@ export type FarmGuide = {
   title: string;
   mechanic: string;
   gameVersion: string;
+  strategyVersion?: string;
+  recipeVersion?: string;
   description: string;
   difficulty?: string;
   investment?: string;
@@ -154,5 +168,5 @@ export type FarmGuide = {
 };
 
 // New, approved guides belong here. Archive each revision with its own data.
-export const farmGuides: FarmGuide[] = [];
+export const farmGuides: FarmGuide[] = [ritualGuide];
 export const getFarmGuide = (slug: string) => farmGuides.find((guide) => guide.slug === slug);

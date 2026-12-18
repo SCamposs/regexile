@@ -4,6 +4,7 @@ export const affixIds: Record<string, string> = {
   "additional random modifier$": "MapAdditionalModifier",
   "has 1 additional random modifier$": "MapAdditionalModifier",
   "number of rare monsters$": "RarePackIncrease1",
+  "increased magic monsters$": "MagicPackIncrease1",
   "pack size in map$": "PackSizeIncrease1",
   "increased monster rarity$": "MonsterRarityIncrease1",
   "rarity of items found in map$": "DroppedItemRarityIncrease1",

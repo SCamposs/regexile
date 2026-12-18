@@ -1,6 +1,7 @@
 import { getTechnicalFarmFilter, technicalFarmFilterEvidence, technicalFarmRevision, technicalFarmWaystoneRequirements } from "@/src/content/farm-archive";
 import { canonical, matchSearch } from "@/src/domain/regex";
 import { farmInputSchema, getFarmRecipe, type FarmInput, type FarmRequirement } from "./recipes";
+import { readFreedomCost, ritualRevision, ritualTabletRoles, ritualVariants } from "./ritual";
 import affixes from "./tablet-affixes-1-0-0.json";
 
 export * from "./recipes";
@@ -16,6 +17,7 @@ export type FarmCheck = {
   tablets: { item: string; base: string; prefixes: number; suffixes: number; usesRemaining: number | null }[];
   conflicts: string[];
   warnings: string[];
+  ritual?: { deferralRolls: number[]; freedomCost?: number; cityEconomy: boolean };
 };
 
 // Match a complete English line against the pinned pool. Even a roll outside
@@ -177,7 +179,16 @@ function waystoneCheck(text: string[], requirement: FarmRequirement): Pick<Check
   return answer(matchSearch(pattern, properties.join("\n"), technicalFarmFilterEvidence.limit) ? "met" : "unmet");
 }
 
-// This checker and its affix pool belong to the 1.0.0 technical recipe.
+function ritualTabletCheck(tablet: Tablet | undefined, mods: readonly string[], alternate: boolean): Status {
+  if (!tablet) return "unknown";
+  if (!tablet.active || (tablet.base && tablet.base !== "ritual")) return "unmet";
+  if (tablet.unknown || tablet.stale.size) return "unknown";
+  if (!mods.length) return tablet.freedom ? "met" : "unmet";
+  if (tablet.rarity !== "rare") return tablet.rarity ? "unmet" : "unknown";
+  return alternate || mods.every(id => tablet.matched.has(id)) ? "met" : "unmet";
+}
+
+// Keep the 1.0.0 technical recipe and its reports intact for archived sessions.
 export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmRevision): FarmCheck {
   const recipe = getFarmRecipe(slug, version);
   if (!recipe) throw new Error("Select an existing farm.");
@@ -187,8 +198,12 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
   if ([...extra].some(id => !recipe.requirements.some(r => r.id === id && !r.required))) {
     result.conflicts.push("Review the selected options. A requirement is unavailable for this recipe.");
   }
-  const tablets = input.tablets.map((s, i) => inspectTablet(s, i, result));
-  const filled = input.tablets.filter(s => s.trim()).length;
+  const isRitualV2 = recipe.version === ritualRevision;
+  const variant = input.ritualVariant ?? "standard";
+  const needed = isRitualV2 ? ritualVariants[variant].slots : 3;
+  const selected = isRitualV2 ? input.tablets.slice(0, needed) : input.tablets;
+  const tablets = selected.map((s, i) => inspectTablet(s, i, result));
+  const filled = selected.filter(s => s.trim()).length;
   const waystone = clean(input.waystone);
   const classes = waystone.filter(s => /^Item Class:/i.test(s));
   const titles = Array.from(input.waystone.matchAll(/\bWaystone[ \t]+\(Tier[ \t]+(\d+)\)/gi), m=>m[1]);
@@ -206,22 +221,60 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
   if (waystone.some(s => /^Unidentified$/i.test(s))) result.conflicts.push("Identify the Waystone before use.");
   const readableWaystone=priorConflicts===result.conflicts.length ? waystone : [];
   if (input.slots === undefined) result.warnings.push("Confirm the active slots for this map in the Map Device.");
-  else if (input.slots < 3 || filled > input.slots) result.conflicts.push("This setup needs three available slots. Check the map and Waystone.");
-  if (input.slots === 4 || input.tablets[3]?.trim()) result.conflicts.push("The old fourth City slot is outside this three-slot recipe.");
-  if (tablets.filter(t => t.freedom).length > 1) result.conflicts.push("Reserve exactly one role for Freedom of Faith. Use regular Tablets for the other two.");
+  else if (input.slots < needed || filled > input.slots) result.conflicts.push(isRitualV2
+    ? `This variant needs ${needed} active slots. Check the Map Device for inactive Tablets.`
+    : "This setup needs three available slots. Check the map and Waystone.");
+  if (!isRitualV2 && (input.slots === 4 || input.tablets[3]?.trim())) result.conflicts.push("The old fourth City slot is outside this three-slot recipe.");
+  if (tablets.filter(t => t.freedom).length > 1) result.conflicts.push(isRitualV2
+    ? "Reserve exactly one slot for Freedom of Faith."
+    : "Reserve exactly one role for Freedom of Faith. Use regular Tablets for the other two.");
   if (slug === "ritual") {
     result.warnings.push("Check the final deferral fee at the altar. Tablet percentages alone cannot establish free deferral.");
   }
   if (slug === "fractured-orb") {
     result.warnings.push("Confirm Cleansed and Healing the Land manually. Wildwood access is unverified for this league.");
   }
-  result.checks = recipe.requirements.map(r => ({
-    id: r.id, label: r.label, required: r.required || extra.has(r.id),
-    ...(r.scope === "tablet" ? tabletCheck(tablets, r) : waystoneCheck(readableWaystone, r)),
-  }));
+  if (isRitualV2) {
+    const economy = tablets[2]?.matched;
+    const cityEconomy = variant === "city" && Boolean(economy?.has(rolls.omens) && economy.has(rolls.economy));
+    const roles = ritualTabletRoles(variant);
+    const roleIndices: Record<string, number> = { "reroll-engine": 0, "omen-engine": 1, "city-engine": 2, freedom: needed - 1 };
+    const deferralRolls = tablets.slice(0, needed - 1).map(tablet => tablet.active && !tablet.unknown
+      ? Number(/\d+/.exec(tablet.matched.get(rolls.defer) ?? "")?.[0] ?? 0) : 0);
+    const unique = tablets[needed - 1];
+    const freedomCost = unique?.freedom && unique.active && !unique.unknown
+      ? readFreedomCost(clean(selected[needed - 1])) : undefined;
+    result.ritual = { deferralRolls, freedomCost, cityEconomy };
+    if (cityEconomy) result.warnings.push("Check the remaining two deferral rolls at the altar before using the reroll-cost alternative.");
+    if (freedomCost !== undefined && freedomCost > 10) result.warnings.push(`Freedom of Faith · ${freedomCost}% cost is usable. Look for 10% to improve the deferral margin.`);
+    result.checks = recipe.requirements.filter(r => variant === "city" || r.id !== "city-engine").map(r => {
+      const required = r.required || extra.has(r.id);
+      if (r.scope === "waystone") return { id: r.id, label: r.label, required, ...waystoneCheck(readableWaystone, r) };
+      const index = roleIndices[r.id];
+      const status = ritualTabletCheck(tablets[index], roles[index].mods, r.id === "city-engine" && cityEconomy);
+      if (status === "met" && r.id !== "freedom") {
+        const target = ritualVariants[variant].targetDeferral;
+        const reroller = index === 0;
+        const ideal = reroller ? 3 : 60;
+        const mainRoll = Number(/\d+/.exec(tablets[index].matched.get(reroller ? rolls.rerolls : rolls.omens) ?? "")?.[0] ?? 0);
+        const useEconomy = r.id === "city-engine" && cityEconomy;
+        if (mainRoll < ideal || (!useEconomy && deferralRolls[index] < target)) {
+          const primary = reroller ? `+${mainRoll} rerolls (target +${ideal})` : `${mainRoll}% Omen chance (target ${ideal}–70%)`;
+          const defer = useEconomy ? "" : ` and ${deferralRolls[index]}% reduced deferral (target ${target}–30%)`;
+          result.warnings.push(`Tablet ${index + 1} · Starter roll: ${primary}${defer}.`);
+        }
+      }
+      return { id: r.id, label: r.label, required, status, items: status === "met" ? [tablets[index].item] : [], detail: r.detail };
+    });
+  } else {
+    result.checks = recipe.requirements.map(r => ({
+      id: r.id, label: r.label, required: r.required || extra.has(r.id),
+      ...(r.scope === "tablet" ? tabletCheck(tablets, r) : waystoneCheck(readableWaystone, r)),
+    }));
+  }
   const required = result.checks.filter(row => row.required);
   if (result.conflicts.length || required.some(row => row.status === "unmet")) result.status = "unmet";
-  else if (filled === 3 && input.slots === 3 && tablets.every(t => !t.stale.size) &&
+  else if (filled === needed && (isRitualV2 ? (input.slots ?? 0) >= needed : input.slots === 3) && tablets.every(t => !t.stale.size) &&
     required.every(row => row.status === "met")) result.status = "met";
   return result;
 }

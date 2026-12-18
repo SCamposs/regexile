@@ -25,6 +25,7 @@ export const gameAssets = {
   irradiatedTablet: { src: "/game-assets/irradiated-tablet.webp", alt: "Irradiated Tablet" },
   hilda: { src: "/game-assets/hilda.png", alt: "Hilda" },
   jado: { src: "/game-assets/jado.png", alt: "Jado" },
+  jadoKeenAppraisal: { src: "/game-assets/jado-keen-appraisal.webp", alt: "Keen Appraisal" },
   jadoMysteriousGifts: { src: "/game-assets/jado-mysterious-gifts.webp", alt: "Mysterious Gifts" },
   jadoPartialTranslation: { src: "/game-assets/jado-partial-translation.webp", alt: "Partial Translations" },
   jadoTroveSeekers: { src: "/game-assets/jado-trove-seekers.webp", alt: "Trove Seekers" },

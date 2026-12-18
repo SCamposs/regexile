@@ -27,6 +27,9 @@ import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/s
 import { GuideSearchResults } from "@/src/components/guide-search-results";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { expeditionTopic } from "@/src/content/reference-topics";
+import { RitualSetup } from "./ritual-setup";
+import { RitualCities, RitualRoute } from "./ritual-route";
+import ritualStyles from "./ritual.module.css";
 
 const FarmPlanner = dynamic(()=>import("./farm-planner"),{loading:()=> <p role="status">Opening session planner…</p>});
 
@@ -104,12 +107,34 @@ function SectionHeading({ id, title, description, icon, asset }: { id: string; t
   );
 }
 
-function FarmSectionContent({ section, sectionId, revision }: {
-  section: FarmSection; sectionId: string; revision?: FarmArchiveRevision["key"];
+function FarmSectionContent({ section, sectionId, revision, compact }: {
+  section: FarmSection; sectionId: string; revision?: FarmArchiveRevision["key"]; compact?: boolean;
 }) {
+  if (section.type === "ritual-setup" || section.type === "ritual-route" || section.type === "ritual-cities") {
+    const Content = section.type === "ritual-setup" ? RitualSetup : section.type === "ritual-route" ? RitualRoute : RitualCities;
+    return <section className="farm-section" aria-labelledby={sectionId}>
+      <SectionHeading id={sectionId} title={section.title} description={section.description} />
+      <Content />
+    </section>;
+  }
+
+  if (section.type === "atlas-priorities") {
+    return <section className="farm-section" aria-labelledby={sectionId}>
+      <SectionHeading id={sectionId} title={section.title} description={section.description} />
+      {section.groups.map(({ label, nodes }) => <Disclosure key={label} label={label}>
+        <dl className={`farm-guidance-list ${ritualStyles.atlasNotes}`}>{nodes.map(({ name, detail }) => (
+          <div className="farm-guidance-row" key={name}>
+            <span className="guidance-marker" aria-hidden="true" />
+            <div><dt><strong>{name}</strong></dt><dd>{detail}</dd></div>
+          </div>
+        ))}</dl>
+      </Disclosure>)}
+    </section>;
+  }
+
   if (section.type === "master") {
     const nodeGroups = [
-      { label: "Required nodes", nodes: section.required },
+      { label: compact ? "Recommended choices" : "Required nodes", nodes: section.required },
       ...(section.optional?.length ? [{ label: "Optional", nodes: section.optional }] : []),
     ];
 
@@ -264,14 +289,14 @@ function FarmSectionContent({ section, sectionId, revision }: {
     return (
       <section className="farm-section farm-regex-section" aria-labelledby={sectionId}>
         <SectionHeading id={sectionId} title={section.title} description={section.description} />
-        {section.groups.map((group) => (
-          <div className="farm-regex-group" key={group.label}>
-            <h3>{group.label}</h3>
-            <div className="entry-list">{resolveRegexEntries(group.entryIds, revision).map((entry) => (
-              <RegexEntry key={entry.id} entry={entry} heading="h4" farmRevision={revision} />
-            ))}</div>
-          </div>
-        ))}
+        {section.groups.map((group) => {
+          const entries = <div className="entry-list">{resolveRegexEntries(group.entryIds, revision).map((entry) => (
+            <RegexEntry key={entry.id} entry={entry} heading={compact ? "h3" : "h4"} farmRevision={revision} />
+          ))}</div>;
+          return compact
+            ? <Disclosure key={group.label} label={group.label}>{entries}</Disclosure>
+            : <div className="farm-regex-group" key={group.label}><h3>{group.label}</h3>{entries}</div>;
+        })}
       </section>
     );
   }
@@ -310,6 +335,7 @@ function FarmSectionContent({ section, sectionId, revision }: {
     );
   }
 
+  if (section.type !== "notes") return null;
   return (
     <section className="farm-section" aria-labelledby={sectionId}>
       <SectionHeading id={sectionId} title={section.title} />
@@ -321,9 +347,10 @@ function FarmSectionContent({ section, sectionId, revision }: {
 function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: ArchivedFarm }) {
   const [planner,setPlanner]=useState<"initial"|"open"|"hidden">("initial");
   const revision = archived?.revision.key;
+  const plannerVersion = archived ? (archived.revision.key === "1.0.0" ? archived.revision.label : undefined) : guide.recipeVersion;
   const titleParts = guide.title.split("—");
   const displayTitle = titleParts.length > 1 ? titleParts.slice(1).join("—").trim() : guide.title;
-  const featuredRegexGroup = guide.sections
+  const featuredRegexGroup = guide.strategyVersion ? undefined : guide.sections
     .flatMap((section) => section.type === "regex" ? section.groups : [])
     .find((group) => resolveRegexEntries(group.entryIds, revision).some(entry => entry.category === "Maps"));
 
@@ -340,6 +367,8 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
           </div>
           <div className="farm-meta" role="group" aria-label="Farm metadata">
             <span><strong>Patch</strong> {guide.gameVersion}</span>
+            {guide.strategyVersion && <span><strong>Strategy</strong> v{guide.strategyVersion}</span>}
+            {guide.difficulty && guide.strategyVersion && <span><strong>Difficulty</strong> {guide.difficulty}</span>}
             <span><strong>Type</strong> {guide.farmTypes.map((type) => farmTypeLabels[type]).join(" / ")}</span>
           </div>
         </div>
@@ -350,14 +379,14 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
         ) : null}
       </section>
 
-      {archived?.revision.key === "1.0.0" && <><div className="tool-row farm-toolbar">
+      {plannerVersion && <><div className="tool-row farm-toolbar">
         <button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
           <ListChecks size={16} aria-hidden="true"/>{planner==="open"?"Hide planner":"Plan a session"}
         </button>
         <span>Check items, save progress and record returns</span>
       </div>
       <section id="session" aria-label="Session planner" hidden={planner!=="open"}>
-        {planner!=="initial" && <FarmPlanner guide={guide} version={archived.revision.label}/>}
+        {planner!=="initial" && <FarmPlanner guide={guide} version={plannerVersion}/>}
       </section></>}
 
       {featuredRegexGroup ? (
@@ -369,9 +398,11 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
         </section>
       ) : null}
 
-      <div className="farm-flow" role="group" aria-label="Farm flow">
+      {guide.strategyVersion ? <nav className={ritualStyles.sectionNav} aria-label="On this page">
+        {guide.sections.map((section, index) => <a key={section.title} href={`#farm-section-${index}`}>{section.title}</a>)}
+      </nav> : <div className="farm-flow" role="group" aria-label="Farm flow">
         {guide.flow.map((step, index) => <div className="farm-flow-step" key={step.id}><span>{step.label}</span>{index < guide.flow.length - 1 ? <ArrowRight size={14} aria-hidden="true" /> : null}</div>)}
-      </div>
+      </div>}
 
       {guide.sections.map((section, index) => {
         const visibleSection = section.type === "regex" && featuredRegexGroup
@@ -379,7 +410,7 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
           : section;
 
         if (visibleSection.type === "regex" && !visibleSection.groups.length) return null;
-        return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} revision={revision} />;
+        return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} revision={revision} compact={Boolean(guide.strategyVersion)} />;
       })}
 
       {guide.sources.length ? (
@@ -389,7 +420,8 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
       ) : null}
 
       <footer className="legal-note">
-        <p>{revision === "0.5.5" ? "Farm strategies created and tested by Ítalo Soares Campos." :
+        {guide.strategyVersion && <p><a href={`/farms/archive/0.5.5/${guide.slug}`}>View the PoE2 0.5.5 guide in the archive</a></p>}
+        <p>{guide.strategyVersion ? "Original farm strategy by Ítalo Soares Campos." : revision === "0.5.5" ? "Farm strategies created and tested by Ítalo Soares Campos." :
           "Original farm strategies by Ítalo Soares Campos. Patch 1.0 playtesting and profitability are still unconfirmed."}</p>
         <p>Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</p>
       </footer>

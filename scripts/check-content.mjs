@@ -6,7 +6,7 @@ import ts from "typescript";
 const modules = new Map();
 
 function loadContent(id) {
-  assert.match(id, /^@\/src\/(?:(?:content|config)\/[a-z-]+|content\/farms-(?:055|100)\.json|domain\/regex\/waystone)$/);
+  assert.match(id, /^@\/src\/(?:(?:content|config)\/[a-z-]+|content\/farms-(?:055|100)\.json|domain\/(?:regex\/waystone|farms\/ritual))$/);
   if (id.endsWith(".json")) return JSON.parse(readFileSync(new URL(`../${id.slice(2)}`, import.meta.url), "utf8"));
   if (modules.has(id)) return modules.get(id);
 

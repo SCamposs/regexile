@@ -374,8 +374,8 @@ test("public layouts and mobile navigation",async({browser})=>{
   const page=await context.newPage();
   await page.goto("/maps");
   await action(page,"Open navigation").tap();
-  await page.getByRole("dialog").getByRole("link",{name:"Ritual",exact:true}).last().tap();
-  await expect(page).toHaveURL(/farms\/ritual/);
+  await page.getByRole("dialog").locator('a[href="/farms/current/ritual"]').tap();
+  await expect(page).toHaveURL(/\/farms\/current\/ritual$/);
   await checkAxe(page);
   await page.goto("/maps");
   await checkAxe(page);
