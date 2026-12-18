@@ -1,7 +1,7 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useEffect, useRef, useState } from "react";
-import { CheckboxField, SelectField, Textarea } from "../form-controls";
+import { CheckboxField, NumericField, SelectField, Textarea } from "../form-controls";
 import { Check, Plus, Trash2 } from "lucide-react";
 import type { BuildView, SnapshotInfo } from "@/src/server/projections";
 import { stats, itemFacts, type compareItems } from "@/src/domain/items";
@@ -28,7 +28,7 @@ const statusText={met:"Met",unmet:"Unmet",unknown:"Unknown"};
 
 export function Collection({workspace,run}:{workspace:Workspace;run:Run}){
   const [raw,setRaw]=useState("");
-  const [amount,setAmount]=useState("");
+  const [amount,setAmount]=useState<number|null>(null);
   const [unit,setUnit]=useState("Exalted Orb");
   const [error,setError]=useState("");
   const [saving,setSaving]=useState(false);
@@ -37,8 +37,8 @@ export function Collection({workspace,run}:{workspace:Workspace;run:Run}){
   async function submit(){
     setError(""); setSaving(true);
     try {
-      await run("saveItem",{revision:workspace.revision,raw,price:amount?{amount:Number(amount),unit}:undefined});
-      setRaw("");setAmount("");
+      await run("saveItem",{revision:workspace.revision,raw,price:amount===null?undefined:{amount,unit}});
+      setRaw("");setAmount(null);
     } catch(e){setError(errorText(e));}
     finally {setSaving(false);}
   }
@@ -47,10 +47,10 @@ export function Collection({workspace,run}:{workspace:Workspace;run:Run}){
     <label>Copied item text<Textarea disabled={saving} rows={5} spellCheck={false} value={raw} maxLength={8192} onChange={e=>setRaw(e.target.value)} placeholder="Paste one English item, including its Rarity line…"/></label>
     {raw.trim() && <div className="tool-row"><ItemDetail raw={raw}/><span>Item level {facts.itemLevel??"unknown"} · {facts.unknown.length} unparsed lines</span></div>}
     <div className="tool-grid">
-      <label>Price paid or quoted<Input disabled={saving} type="number" min={0} step="any" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Unknown"/></label>
+      <NumericField label="Price paid or quoted" disabled={saving} min={0} step="any" value={amount} onChange={setAmount} placeholder="Unknown"/>
       <label>Currency<Input disabled={saving} value={unit} onChange={e=>setUnit(e.target.value)} maxLength={100}/></label>
     </div>
-    <div className="tool-row"><Button className="action primary" disabled={saving||!workspace.canWrite||!raw.trim()||Number(amount)<0} onClick={submit}>Save item</Button>
+    <div className="tool-row"><Button className="action primary" disabled={saving||!workspace.canWrite||!raw.trim()||(amount??0)<0} onClick={submit}>Save item</Button>
       {error && <span className="tool-error" role="alert">{error}</span>}</div>
     {!!workspace.items.length && <details><summary>Saved items ({workspace.items.length})</summary>
       {workspace.items.slice(0,limit).map(c=><div className="fact-row" key={c.id}><ItemDetail raw={c.raw} label={c.name}/><span>{c.price?c.price.amount+" "+c.price.unit:"No price"}</span></div>)}
@@ -167,15 +167,15 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
         const update=(changes:Partial<typeof c>)=>{resetResult();patch({constraints:constraints.map((v,j)=>i===j?{...v,...changes}:v)});};
         return <div className="tool-grid" key={i}>
           <SelectField label="Stat" value={c.stat} onChange={stat=>update({stat})} options={stats.map(stat=>({ value: stat, label: stat }))} />
-          <label>Current value<Input type="number" placeholder="Unknown" value={c.current??""} onChange={e=>update({current:e.target.value===""?undefined:Number(e.target.value)})}/></label>
-          <label>Minimum<Input type="number" value={c.minimum} onChange={e=>update({minimum:Number(e.target.value)})}/></label>
+          <NumericField label="Current value" placeholder="Unknown" value={c.current??null} onChange={value=>update({current:value??undefined})}/>
+          <NumericField label="Minimum" value={c.minimum} onChange={value=>update({minimum:value??0})}/>
           <SelectField label="Priority" value={String(c.required)} onChange={value=>update({required:value==="true"})}
             options={[{ value: "true", label: "Required" }, { value: "false", label: "Preferred" }]} />
           <Button className="action" onClick={()=>{resetResult();patch({constraints:constraints.filter((_,j)=>i!==j)});}}>Remove constraint</Button>
         </div>;
       })}
       <div className="tool-grid">
-        <label>Budget<Input type="number" min={0} step="any" placeholder="Optional" value={amount} onChange={e=>{resetResult();patch({amount:e.target.value});}}/></label>
+        <NumericField label="Budget" min={0} step="any" placeholder="Optional" value={amount===""?null:Number(amount)} onChange={value=>{resetResult();patch({amount:value===null?"":String(value)});}}/>
         <label>Budget currency<Input value={unit} onChange={e=>{resetResult();patch({unit:e.target.value});}}/></label>
       </div>
       </fieldset>

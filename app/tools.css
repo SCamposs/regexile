@@ -23,7 +23,7 @@
 .action svg { flex:none; }
 .tool-form { display:grid; gap:.8rem; grid-template-columns:minmax(0,1fr); }
 .tool-form label { font-size:.75rem; color:var(--text-secondary); display:grid; gap:.3rem; grid-template-columns:minmax(0,1fr); align-content:start; }
-.tool-form :is(input:not([type=checkbox],[type=radio]),textarea) {
+.tool-form :is(input:not([type=checkbox],[type=radio],[data-number-field-input]),textarea) {
   background:var(--canvas); border:1px solid var(--border-strong); border-radius:var(--radius);
   font:400 .8rem/1.5 var(--font-inter),sans-serif; color:var(--text-primary); padding:.45rem .6rem;
   width:100%; min-width:0; min-height:var(--control-height);

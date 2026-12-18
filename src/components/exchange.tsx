@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { SelectField } from "./form-controls";
+import { NumericField, SelectField } from "./form-controls";
 
 import { useId, useState } from "react";
 import { request } from "@/src/components/private-client";
@@ -24,7 +24,7 @@ export default function Exchange({ league, unit, onRate, rates = [] }: Props = {
   const [from, setFrom] = useState(unit && sameCurrency(unit, "Divine Orb") ? "Exalted Orb" : "Divine Orb");
   const [to, setTo] = useState("Exalted Orb");
   const [date, setDate] = useState("");
-  const [rate, setRate] = useState("");
+  const [rate, setRate] = useState<number | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -48,13 +48,14 @@ export default function Exchange({ league, unit, onRate, rates = [] }: Props = {
       (!manual && timestamp % 3_600_000 !== 0))) {
       return setNotice(manual ? "Choose a valid observation time." : "Set the UTC minutes to 00.");
     }
-    if (manual && (!Number.isFinite(Number(rate)) || Number(rate) <= 0 || Number(rate) > maxRate)) {
+    const quoteRate = rate ?? 0;
+    if (manual && (quoteRate <= 0 || quoteRate > maxRate)) {
       return setNotice("Enter a positive rate up to 1 trillion.");
     }
     setPending(true);
     try {
       const result = manual
-        ? manualQuote({ ...pair, rate: Number(rate), asOf: new Date(timestamp ?? Date.now()).toISOString() })
+        ? manualQuote({ ...pair, rate: quoteRate, asOf: new Date(timestamp ?? Date.now()).toISOString() })
         : await request<Quote>("economy", { ...pair, hour: timestamp === undefined ? undefined : timestamp / 1000 });
       setQuote(result);
       setNotice(result.reason ?? (result.stale ? "Older observation. Review the timestamp before using it." : ""));
@@ -111,9 +112,7 @@ export default function Exchange({ league, unit, onRate, rates = [] }: Props = {
         <label>{manual ? "Observed at (UTC)" : "Hour starting (UTC)"}
           <Input type="datetime-local" value={date} step={manual ? 60 : 3600} onChange={e => setDate(e.target.value)} />
         </label>
-        {manual && <label>Received for 1 unit
-          <Input type="number" value={rate} step="any" min={0} onChange={e => setRate(e.target.value)} />
-        </label>}
+        {manual && <NumericField label="Received for 1 unit" value={rate} step="any" min={0} onChange={setRate} />}
         <Button type="button" className="action" onClick={observe}>{pending ? "Checking…" : manual ? "Preview rate" : "Check rate"}</Button>
       </fieldset>
       <p>{manual

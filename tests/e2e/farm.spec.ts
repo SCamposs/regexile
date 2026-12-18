@@ -125,7 +125,7 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await field("Active minutes").fill("12");
   await session.getByText("Currency conversion", { exact: true }).click();
   await chooseOption(session.getByRole("combobox", { name: "Source" }), "manual");
-  await field("Received for 1 unit").fill("10");
+  await field("Received for 1 unit").fill("10.5");
   await button("Preview rate").click();
   await button("Use in log").click();
   await expect(button("Remove Divine Orb rate")).toBeVisible();
@@ -140,7 +140,7 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await field("Total sales").fill("9");
   await field("Stock price per unit").fill("4");
   await expect(session.getByText("In stock · 1", { exact: true })).toBeVisible();
-  await expect(session.getByText("Net cash", { exact: true }).locator("..").locator("dd")).toHaveText("-21");
+  await expect(session.getByText("Net cash", { exact: true }).locator("..").locator("dd")).toHaveText("-22.5");
   await save();
 
   await page.reload();

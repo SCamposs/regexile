@@ -2,19 +2,24 @@
 
 import Image from "next/image";
 import { useId, useState } from "react";
-import { Input } from "@base-ui/react/input";
 import { Meter } from "@base-ui/react/meter";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Check } from "lucide-react";
 import { Disclosure } from "./disclosure";
-import { CheckboxField, SelectField, SliderField } from "./form-controls";
+import { CheckboxField, NumericField, SelectField, SliderField } from "./form-controls";
 import { gameAssets } from "@/src/content/game-assets";
 import affixes from "@/src/domain/farms/tablet-affixes-1-0-0.json";
 import {
   estimateRitualDeferral, ritualRates, ritualTabletRoles, ritualVariants, type RitualVariant,
 } from "@/src/domain/farms/ritual";
 import styles from "./ritual.module.css";
+
+const maxTributeFee = 1_000_000;
+
+function isTributeFee(value: number | null): value is number {
+  return value !== null && Number.isInteger(value) && value >= 0 && value <= maxTributeFee;
+}
 
 export function RitualVariantSelect({ value, onChange }: { value: RitualVariant; onChange: (value: RitualVariant) => void }) {
   const name = useId();
@@ -53,8 +58,8 @@ export function RitualDeferral({ variant, pasted }: {
   const [cartography, setCartography] = useState(variant === "city");
   const [effect, setEffect] = useState(0);
   const [freedomOverride, setFreedom] = useState<number>();
-  const [baseCost, setBaseCost] = useState("");
-  const [observed, setObserved] = useState("");
+  const [baseCost, setBaseCost] = useState<number | null>(null);
+  const [observed, setObserved] = useState<number | null>(null);
   const deferralRolls = roles.map((_, index) => overrides[index] ?? (pasted
     ? pasted.deferralRolls[index] ?? 0
     : config.defaultDeferral));
@@ -64,7 +69,8 @@ export function RitualDeferral({ variant, pasted }: {
   const worst = estimateRitualDeferral({ ...options, partialTranslations: 0 });
   const best = estimateRitualDeferral({ ...options, partialTranslations: ritualRates.jadoMaximum });
   const target = result.margin >= 0 ? "Breakpoint reached" : result.margin >= -5 ? "Near the breakpoint" : "Below the breakpoint";
-  const estimatedCost = baseCost === "" ? null : Math.round(Number(baseCost) * Math.max(0, 1 - result.reduction / 100));
+  const estimatedCost = isTributeFee(baseCost) ? Math.round(baseCost * Math.max(0, 1 - result.reduction / 100)) : null;
+  const difference = estimatedCost !== null && isTributeFee(observed) ? observed - estimatedCost : null;
 
   return (
     <div className={styles.calculator}>
@@ -104,10 +110,10 @@ export function RitualDeferral({ variant, pasted }: {
       <p className={styles.modelNote}>This estimate assumes additive cost changes and scaled explicit Tablet rolls. Use the deferral cost shown at the altar to confirm the breakpoint. The purchase price is a separate value.</p>
       <Disclosure label="Compare with the altar">
         <div className={styles.observations}>
-          <label>Unmodified deferral fee (if known)<Input type="number" min={0} max={1000000} value={baseCost} onChange={e => setBaseCost(e.target.validity.valid ? e.target.value : "")} /></label>
-          <label>Observed deferral fee<Input type="number" min={0} max={1000000} value={observed} onChange={e => setObserved(e.target.validity.valid ? e.target.value : "")} /></label>
+          <NumericField label="Unmodified deferral fee (if known)" min={0} max={maxTributeFee} value={baseCost} onChange={setBaseCost} />
+          <NumericField label="Observed deferral fee" min={0} max={maxTributeFee} value={observed} onChange={setObserved} />
           <p>{estimatedCost === null ? "Enter the unmodified fee for the same Favour to estimate its cost in Tribute." :
-            `Estimated fee · ${fmt(estimatedCost)} Tribute${observed === "" ? "" : ` | Observed minus estimate · ${Number(observed) - estimatedCost > 0 ? "+" : ""}${fmt(Number(observed) - estimatedCost)} Tribute`}`}</p>
+            `Estimated fee · ${fmt(estimatedCost)} Tribute${difference === null ? "" : ` | Observed minus estimate · ${difference > 0 ? "+" : ""}${fmt(difference)} Tribute`}`}</p>
         </div>
       </Disclosure>
     </div>

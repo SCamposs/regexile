@@ -18,7 +18,7 @@ import {
 import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
 import { ritualRevision, ritualTabletRoles, ritualVariants } from "@/src/domain/farms/ritual";
 import { RitualDeferral, RitualVariantSelect } from "./ritual-setup";
-import { CheckboxField, SelectField, Textarea } from "./form-controls";
+import { CheckboxField, NumericField, SelectField, Textarea } from "./form-controls";
 import styles from "./farm-planner.module.css";
 
 type Item = { id: string; raw: string; name?: string };
@@ -249,11 +249,9 @@ function Amount({ label, value, onChange, integer = false }: {
   label: string; value?: number; onChange: (value: number) => void; integer?: boolean;
 }) {
   return (
-    <label>{label}
-      <Input type="number" min={0} step={integer ? 1 : "any"} inputMode={integer ? "numeric" : "decimal"}
-        value={value === undefined || Number.isNaN(value) ? "" : value}
-        onChange={e => onChange(e.target.valueAsNumber)} />
-    </label>
+    <NumericField label={label} min={0} step={integer ? 1 : "any"}
+      value={value !== undefined && Number.isFinite(value) ? value : null}
+      onChange={next => onChange(next ?? NaN)} />
   );
 }
 

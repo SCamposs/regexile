@@ -24,7 +24,7 @@
   font-size: .7rem;
 }
 
-.planner :where(input:not([type="checkbox"]), textarea),
+.planner :where(input:not([type="checkbox"], [data-number-field-input]), textarea),
 .action,
 .save {
   border-radius: var(--radius);
@@ -300,7 +300,7 @@
   .save,
   .tick,
   .planner summary,
-  .planner :where(input:not([type="checkbox"]), textarea) {
+  .planner :where(input:not([type="checkbox"], [data-number-field-input]), textarea) {
     min-height: 44px;
     font-size: 16px;
   }

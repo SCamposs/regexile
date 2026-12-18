@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { SelectField, Textarea } from "./form-controls";
+import { NumericField, SelectField, Textarea } from "./form-controls";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { exportPreset, importPreset, maxPresetBytes, maxSaved, presetKey, readSaved, updateSaved } from "@/src/domain/regex/presets";
@@ -148,16 +148,15 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
     {(!tablet || Object.keys(preset.minimums??{}).length>0) && <details open={!entryId}>
       <summary>Waystone minimums</summary>
       <div className="tool-grid">{(Object.keys(properties) as Property[]).map(key=>
-        <label key={key}>{properties[key]}{key==="tier"||key==="revives"?"":" %"}
-          <Input type="number" min={key==="tier"?1:0} max={key==="tier"?16:key==="revives"?6:999}
-            value={preset.minimums?.[key]??""} placeholder="Any"
-            onChange={event=>{
+        <NumericField key={key} label={properties[key]+(key==="tier"||key==="revives"?"":" %")}
+            min={key==="tier"?1:0} max={key==="tier"?16:key==="revives"?6:999}
+            value={preset.minimums?.[key]??null} placeholder="Any"
+            onChange={value=>{
               const minimums={...preset.minimums};
-              if(event.target.value==="") delete minimums[key];
-              else minimums[key]=event.target.valueAsNumber;
+              if(value===null) delete minimums[key];
+              else minimums[key]=value;
               change({...preset,minimums});
-            }}/>
-        </label>)}</div>
+            }}/>)}</div>
     </details>}
     <label>English item text<Textarea spellCheck={false} rows={3} value={text} placeholder="Paste a copied item to check these filters…" onChange={e=>setText(e.target.value)}/></label>
     {!tablet && <div className="tool-row"><span>Samples · synthetic</span>

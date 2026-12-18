@@ -208,7 +208,7 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await chooseOption(page.getByLabel("Candidate 2"), {index:1});
   await page.getByRole("checkbox",{name:/Already have candidate 1/}).check();
   await action(page,"Add constraint").click();
-  await page.getByLabel("Current value").fill("80");
+  await page.getByLabel("Current value",{exact:true}).fill("80");
   await page.getByLabel("Minimum",{exact:true}).fill("75");
   await action(page,"Compare items").click();
   await expect(page.getByText("Direct item changes")).toBeVisible();

@@ -25,8 +25,6 @@
 .calculatorHeading p { color: var(--text-secondary); font-size: .8rem; margin-top: .16rem; }
 .calculatorGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; }
 .inputs, .observations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem .75rem; align-items: end; }
-.observations label { display: grid; gap: .375rem; font-size: .77rem; }
-.observations input { width: 100%; min-width: 0; min-height: var(--control-height); padding: .375rem .625rem; background: var(--canvas); border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text-primary); }
 .choices { grid-column: 1 / -1; display: grid; gap: .375rem; padding-block-start: .5rem; }
 .estimate { padding: .7rem; border-inline-start: 1px solid var(--border-default); font-size: .78rem; }
 .estimate dl { margin: 0 0 .65rem; }
@@ -68,6 +66,8 @@
 @media (max-width: 39rem) {
   .calculatorGrid { grid-template-columns: 1fr; }
   .estimate { border-inline-start: 0; border-block-start: 1px solid var(--border-default); padding-inline: 0; }
-  .observations input { min-height: 44px; }
   .sectionNav a { min-height: 44px; }
+}
+@media (max-width: 27rem) {
+  .observations { grid-template-columns: minmax(0, 1fr); }
 }

@@ -3,6 +3,7 @@
 import { useCallback, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Input } from "@base-ui/react/input";
+import { NumberField } from "@base-ui/react/number-field";
 import { Select } from "@base-ui/react/select";
 import { Slider } from "@base-ui/react/slider";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
@@ -13,6 +14,36 @@ type Options = (Option | { label: string; items: Option[] })[];
 
 export function Textarea(props: ComponentProps<"textarea">) {
   return <Input render={<textarea {...props} />} value={props.value} defaultValue={props.defaultValue} />;
+}
+
+const numberFormat = { useGrouping: false, maximumSignificantDigits: 21 } satisfies Intl.NumberFormatOptions;
+
+export function NumericField({ label, value, onChange, min, max, step, placeholder, disabled }: {
+  label: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  min?: number;
+  max?: number;
+  step?: number | "any";
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  return <NumberField.Root id={id} className={styles.field} value={value}
+    onValueChange={onChange} min={min} max={max} step={step} allowOutOfRange disabled={disabled} format={numberFormat}>
+    <label className={styles.label} htmlFor={id}>{label}</label>
+    <NumberField.Group className={styles.numberGroup}>
+      <NumberField.Input className={styles.numberInput} data-number-field-input=""
+        inputMode={step === "any" || (step !== undefined && !Number.isInteger(step)) ? "decimal" : "numeric"}
+        placeholder={placeholder} />
+      <NumberField.Decrement className={styles.numberStep} aria-label={`Decrease ${label}`}>
+        <ChevronDown size={15} aria-hidden />
+      </NumberField.Decrement>
+      <NumberField.Increment className={styles.numberStep} aria-label={`Increase ${label}`}>
+        <ChevronUp size={15} aria-hidden />
+      </NumberField.Increment>
+    </NumberField.Group>
+  </NumberField.Root>;
 }
 
 export function SelectField({ label, hideLabel, value, options, onChange, disabled, className }: {

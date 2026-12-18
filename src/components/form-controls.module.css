@@ -1,5 +1,45 @@
 .field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .375rem; min-width: 0; }
 .label, .sliderLabel { color: var(--text-secondary); font-size: .78rem; line-height: 1.4; overflow-wrap: anywhere; }
+.numberGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: var(--control-height);
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--canvas);
+  color: var(--text-primary);
+}
+.numberGroup:is(:hover, :focus-within):not([data-disabled]) { border-color: var(--gold); }
+.numberInput {
+  width: 100%;
+  min-width: 0;
+  padding: .375rem .625rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 400 .8rem/1.4 var(--font-inter), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.numberStep {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  border: 0;
+  border-inline-start: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.numberStep:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.numberStep:is(:hover, :focus-visible):not(:is(:disabled, [data-disabled])) { background: var(--gold-tint); color: var(--gold-bright); }
+.numberStep:is(:disabled, [data-disabled]) { opacity: .5; cursor: default; }
+.numberGroup :is(.numberInput, .numberStep):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .numberInput { font-size: 1rem; }
+  .numberStep { width: 44px; min-height: 44px; }
+}
 .select {
   display: flex;
   align-items: center;
