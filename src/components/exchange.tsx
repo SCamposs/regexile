@@ -1,4 +1,7 @@
 "use client";
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { SelectField } from "./form-controls";
 
 import { useId, useState } from "react";
 import { request } from "@/src/components/private-client";
@@ -88,33 +91,30 @@ export default function Exchange({ league, unit, onRate, rates = [] }: Props = {
       <summary>Currency conversion</summary>
       <fieldset className={styles.controls} disabled={pending} onChange={clearResult}>
         <legend className="sr-only">Exchange rate</legend>
-        <label>Source
-          <select value={manual ? "manual" : "exchange"} onChange={e => setManual(e.target.value === "manual")}>
-            <option value="exchange">Hourly exchange</option>
-            <option value="manual">Manual rate</option>
-          </select>
-        </label>
+        <SelectField label="Source" value={manual ? "manual" : "exchange"} disabled={pending}
+          options={[{ value: "exchange", label: "Hourly exchange" }, { value: "manual", label: "Manual rate" }]}
+          onChange={value => { setManual(value === "manual"); clearResult(); }} />
         <label>League
-          <input value={league ?? selectedLeague} maxLength={100} readOnly={league !== undefined}
+          <Input value={league ?? selectedLeague} maxLength={100} readOnly={league !== undefined}
             onChange={e => setLeague(e.target.value)} placeholder="Exact league name" />
         </label>
         <datalist id={options}>
           {["Divine Orb", "Exalted Orb", "Chaos Orb"].map(name => <option key={name} value={name} />)}
         </datalist>
         <label>From
-          <input value={from} list={options} maxLength={100} onChange={e => setFrom(e.target.value)} />
+          <Input value={from} list={options} maxLength={100} onChange={e => setFrom(e.target.value)} />
         </label>
         <label>To
-          <input value={unit ?? to} list={options} maxLength={100} readOnly={unit !== undefined}
+          <Input value={unit ?? to} list={options} maxLength={100} readOnly={unit !== undefined}
             onChange={e => setTo(e.target.value)} />
         </label>
         <label>{manual ? "Observed at (UTC)" : "Hour starting (UTC)"}
-          <input type="datetime-local" value={date} step={manual ? 60 : 3600} onChange={e => setDate(e.target.value)} />
+          <Input type="datetime-local" value={date} step={manual ? 60 : 3600} onChange={e => setDate(e.target.value)} />
         </label>
         {manual && <label>Received for 1 unit
-          <input type="number" value={rate} step="any" min={0} onChange={e => setRate(e.target.value)} />
+          <Input type="number" value={rate} step="any" min={0} onChange={e => setRate(e.target.value)} />
         </label>}
-        <button type="button" onClick={observe}>{pending ? "Checking…" : manual ? "Preview rate" : "Check rate"}</button>
+        <Button type="button" className="action" onClick={observe}>{pending ? "Checking…" : manual ? "Preview rate" : "Check rate"}</Button>
       </fieldset>
       <p>{manual
         ? "Leave the time blank to record the current time."
@@ -134,10 +134,10 @@ export default function Exchange({ league, unit, onRate, rates = [] }: Props = {
       </div>
       {quote?.rate != null && (
         <div className={styles.actions}>
-          <button type="button" onClick={() => copy(quote.rate!)}>Copy rate</button>
-          {onRate && <button type="button" onClick={() => applyRate(quote)}>
+          <Button type="button" className="action" onClick={() => copy(quote.rate!)}>Copy rate</Button>
+          {onRate && <Button type="button" className="action" onClick={() => applyRate(quote)}>
             {existing ? "Replace rate and recalculate" : "Use in log"}
-          </button>}
+          </Button>}
           {quote.source !== "Manual" && <a href={quote.source} rel="noreferrer" target="_blank">GGG digest ↗</a>}
         </div>
       )}

@@ -1,17 +1,26 @@
 .guides { margin-block: 1rem; }
 .guides h2 { color: var(--text-secondary); font-size: .75rem; margin-bottom: .25rem; }
-.guides a {
+.farmIndex { display: grid; gap: 1rem; justify-items: start; margin-block-start: 1rem; }
+.farmList { display: grid; gap: .5rem; padding: 0; margin: 0; width: 100%; list-style: none; }
+.guideLink {
   display: grid;
-  grid-template-columns: 2rem 1fr auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
   align-items: center;
   gap: .75rem;
-  padding: .4rem .5rem;
-  border-bottom: 1px solid var(--border-default);
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: var(--surface-primary);
   font-family: var(--font-display);
+  overflow-wrap: anywhere;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
-.guides img { width: 2rem; height: 2rem; object-fit: contain; }
-.guides svg { color: var(--gold-bright); }
-.guides small {display:block;font:400 .7rem/1.5 var(--font-inter),sans-serif;color:var(--text-secondary)}
-.guides a:is(:hover, :focus-visible) { background: var(--gold-tint); color: var(--gold-bright); }
+.guides .guideLink + .guideLink { margin-top: .5rem; }
+.guideLink img { width: 2rem; height: 2rem; object-fit: contain; }
+.guideLink svg { color: var(--text-muted); }
+.guideLink small { display: block; font: 400 .7rem/1.5 var(--font-inter), sans-serif; color: var(--text-secondary); }
+.guideLink:is(:hover, :focus-visible) { border-color: var(--gold); background: var(--gold-tint); color: var(--gold-bright); }
+.guideLink:is(:hover, :focus-visible) svg { color: var(--gold-bright); }
 .title { display: flex; align-items: center; gap: .5rem; }
 .title img { width: 2.4rem; height: 2.4rem; flex: none; object-fit: contain; }

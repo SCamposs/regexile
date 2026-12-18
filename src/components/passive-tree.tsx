@@ -1,4 +1,7 @@
 "use client";
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { SelectField } from "./form-controls";
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Minus, Plus, Scan, Search, LocateFixed } from "lucide-react";
@@ -199,10 +202,10 @@ function PassiveMap({ data, selected, view, move, select }: {
       Use the searchable list to inspect each passive.
     </canvas>
     <div className={styles.toolbar}>
-      <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.5)} disabled={view.scale <= .004}><Minus size={16} /></button>
-      <button type="button" aria-label="Zoom in" onClick={() => zoom(1.5)} disabled={view.scale >= .52}><Plus size={16} /></button>
-      <button type="button" aria-label="Fit entire tree" title="Fit entire tree" onClick={fit}><Scan size={16} /></button>
-      <button type="button" aria-label="Center selected node" title="Center selected node" onClick={() => move(center(selected))}><LocateFixed size={16} /></button>
+      <Button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.5)} disabled={view.scale <= .004}><Minus size={16} /></Button>
+      <Button type="button" aria-label="Zoom in" onClick={() => zoom(1.5)} disabled={view.scale >= .52}><Plus size={16} /></Button>
+      <Button type="button" aria-label="Fit entire tree" title="Fit entire tree" onClick={fit}><Scan size={16} /></Button>
+      <Button type="button" aria-label="Center selected node" title="Center selected node" onClick={() => move(center(selected))}><LocateFixed size={16} /></Button>
     </div>
     <p id={instructions}>Drag or use arrow keys to pan. Use + and − to zoom. Press Home to center the selection.</p>
   </div>;
@@ -278,26 +281,26 @@ function Explorer({ graph, spec, other, weapon }: {
         <div className={styles.search}>
           <label>
             <Search size={15} aria-hidden="true" />
-            <input type="search" aria-label="Search passive nodes" placeholder="Name, effect or #ID" maxLength={100} value={query}
+            <Input type="search" aria-label="Search passive nodes" placeholder="Name, effect or #ID" maxLength={100} value={query}
               onChange={event => {
                 setQuery(event.target.value);
                 setLimit(30);
               }} />
           </label>
-          <select aria-label="Passive node scope" value={filter} onChange={event => { setScope(event.target.value); setLimit(30); }}>
-            <option value="all">All nodes</option>
-            <option value="allocated">Allocated</option>
-            {weapon && <option value="active">Set {weapon} + shared</option>}
-            {previous && <option value="changes">Changes</option>}
-          </select>
+          <SelectField label="Passive node scope" hideLabel className={styles.searchScope} value={filter} onChange={value => { setScope(value); setLimit(30); }}
+            options={[
+              { value: "all", label: "All nodes" }, { value: "allocated", label: "Allocated" },
+              ...(weapon ? [{ value: "active", label: `Set ${weapon} + shared` }] : []),
+              ...(previous ? [{ value: "changes", label: "Changes" }] : []),
+            ]} />
         </div>
         <p role="status">{matches.length ? `${matches.length} matching node${matches.length === 1 ? "" : "s"}` : "No matches. Try another effect or scope."}</p>
         <div className={styles.list} aria-label="Passive nodes" role="group">
-          {matches.slice(0, limit).map(node => <button type="button" key={node.id} onClick={() => select(node)} aria-pressed={node.id === selected.id}>
+          {matches.slice(0, limit).map(node => <Button type="button" key={node.id} onClick={() => select(node)} aria-pressed={node.id === selected.id}>
             <NodeIcon node={node} />
             <span>{node.name}<small>#{node.id} · {label(node)}</small></span>
-          </button>)}
-          {limit < matches.length && <button type="button" className={styles.more} onClick={() => setLimit(limit + 30)}>Show more nodes</button>}
+          </Button>)}
+          {limit < matches.length && <Button type="button" className={styles.more} onClick={() => setLimit(limit + 30)}>Show more nodes</Button>}
         </div>
       </div>
     </div>
@@ -324,7 +327,7 @@ function Loader({ spec, other, weapon }: { spec: PobTree; other?: PobTree; weapo
   if (error) return <div className={styles.tree}>
     <p role="status">The tree data could not load. Your saved passive IDs are still available.</p>
     <p>{spec.nodes.join(", ")}</p>
-    <button type="button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>Retry tree</button>
+    <Button type="button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>Retry tree</Button>
   </div>;
   if (!graph) return <p role="status">Loading passive nodes…</p>;
   return <Explorer key={`${spec.id}-${spec.nodes.join(",")}-${other?.id}`} graph={graph} spec={spec} other={other} weapon={weapon} />;

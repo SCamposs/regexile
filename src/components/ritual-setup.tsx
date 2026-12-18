@@ -2,7 +2,13 @@
 
 import Image from "next/image";
 import { useId, useState } from "react";
+import { Input } from "@base-ui/react/input";
+import { Meter } from "@base-ui/react/meter";
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
+import { Check } from "lucide-react";
 import { Disclosure } from "./disclosure";
+import { CheckboxField, SelectField, SliderField } from "./form-controls";
 import { gameAssets } from "@/src/content/game-assets";
 import affixes from "@/src/domain/farms/tablet-affixes-1-0-0.json";
 import {
@@ -13,20 +19,24 @@ import styles from "./ritual.module.css";
 export function RitualVariantSelect({ value, onChange }: { value: RitualVariant; onChange: (value: RitualVariant) => void }) {
   const name = useId();
   return (
-    <fieldset className={styles.variants}>
-      <legend>Map setup</legend>
-      {(Object.entries(ritualVariants) as [RitualVariant, (typeof ritualVariants)[RitualVariant]][]).map(([id, variant]) => (
-        <label key={id} data-selected={id === value}>
-          <input name={name} type="radio" checked={id === value} onChange={() => onChange(id)} />
-          <span><strong>{variant.label}</strong><small>{variant.slots} Tablets</small></span>
-        </label>
-      ))}
-    </fieldset>
+    <div className={styles.variants}>
+      <p id={name}>Map setup</p>
+      <RadioGroup aria-labelledby={name} className={styles.variantOptions} value={value} onValueChange={onChange}>
+        {(["standard", "city"] as const).map(id => (
+          <Radio.Root key={id} value={id} className={styles.variant} nativeButton render={<button type="button" />}>
+            <span><strong>{ritualVariants[id].label}</strong><small>{ritualVariants[id].slots} Tablets</small></span>
+            <span className={styles.radioMark} aria-hidden><Radio.Indicator><Check size={13} /></Radio.Indicator></span>
+          </Radio.Root>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
-const deferralChoices = [0, ...Array.from({ length: 11 }, (_, index) => ritualRates.deferralMinimum + index)];
-const freedomChoices = [0, ...Array.from({ length: 6 }, (_, index) => ritualRates.freedomMinimum + index)];
+const deferralChoices = [0, ...Array.from({ length: 11 }, (_, index) => ritualRates.deferralMinimum + index)]
+  .map(value => ({ value: String(value), label: value ? value + "% reduced" : "No roll" }));
+const freedomChoices = [0, ...Array.from({ length: 6 }, (_, index) => ritualRates.freedomMinimum + index)]
+  .map(value => ({ value: String(value), label: value ? value + "% increased" : "No penalty entered" }));
 const numberFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const fmt = (n: number) => numberFormat.format(n);
 const suffixes = affixes.filter(affix => affix.base === "ritual");
@@ -62,24 +72,16 @@ export function RitualDeferral({ variant, pasted }: {
         <p>{pasted ? "Uses recognized rolls from your pasted Tablets. Review the Atlas options below." : "Try a Tablet setup before crafting or buying."}</p></div>
       <div className={styles.calculatorGrid}>
         <div className={styles.inputs}>
-          {roles.map((role, index) => <label key={role.label}>{role.label} deferral
-            <select value={deferralRolls[index]} onChange={event => {
-              const value = Number(event.target.value);
-              setOverrides(previous => ({ ...previous, [index]: value }));
-            }}>
-              {deferralChoices.map(value => <option key={value} value={value}>{value ? value + "% reduced" : "No roll"}</option>)}
-            </select>
-          </label>)}
-          <label>Freedom of Faith cost
-            <select value={freedomCost} onChange={event => setFreedom(Number(event.target.value))}>
-              {freedomChoices.map(value => <option key={value} value={value}>{value ? value + "% increased" : "No penalty entered"}</option>)}
-            </select>
-          </label>
+          {roles.map((role, index) => <SelectField key={role.label} label={role.label + " deferral"}
+            value={deferralRolls[index]} options={deferralChoices}
+            onChange={value => setOverrides(previous => ({ ...previous, [index]: Number(value) }))} />)}
+          <SelectField label="Freedom of Faith cost" value={freedomCost} options={freedomChoices}
+            onChange={value => setFreedom(Number(value))} />
           <div className={styles.choices}>
-            <label><input type="checkbox" checked={patientDevotion} onChange={e => setPatient(e.target.checked)} /> Patient Devotion <small>−50% deferral cost</small></label>
-            <label><input type="checkbox" checked={matriarch} onChange={e => setMatriarch(e.target.checked)} /> Matriarch’s Power <small>+5% per active Tablet</small></label>
-            <label><input type="checkbox" checked={cartography} onChange={e => setCartography(e.target.checked)} /> Cartography <small>−25% Tablet effect</small></label>
-            <label>Partial Translations · {effect}% <input type="range" min={0} max={ritualRates.jadoMaximum} value={effect} onChange={e => setEffect(Number(e.target.value))} /></label>
+            <CheckboxField checked={patientDevotion} onChange={setPatient}>Patient Devotion <small>−50% deferral cost</small></CheckboxField>
+            <CheckboxField checked={matriarch} onChange={setMatriarch}>Matriarch’s Power <small>+5% per active Tablet</small></CheckboxField>
+            <CheckboxField checked={cartography} onChange={setCartography}>Cartography <small>−25% Tablet effect</small></CheckboxField>
+            <SliderField label="Partial Translations" value={effect} max={ritualRates.jadoMaximum} onChange={setEffect} />
           </div>
         </div>
         <div className={styles.estimate}>
@@ -89,7 +91,9 @@ export function RitualDeferral({ variant, pasted }: {
           </dl>
           <div className={styles.breakpoint} data-reached={result.margin >= 0}>
             <div role="status"><strong>{fmt(result.reduction)}%</strong> estimated deferral reduction <span>{target}</span></div>
-            <meter aria-label="Estimated progress toward 100% deferral reduction" min={0} max={100} value={Math.max(0, Math.min(100, result.reduction))} />
+            <Meter.Root aria-label="Estimated progress toward 100% deferral reduction" value={Math.max(0, Math.min(100, result.reduction))}>
+              <Meter.Track className={styles.meterTrack}><Meter.Indicator className={styles.meterFill} /></Meter.Track>
+            </Meter.Root>
             <p>{result.margin === 0 ? "Exactly at 100%" : fmt(Math.abs(result.margin)) + " percentage points " + (result.margin >= 0 ? "above" : "below") + " 100%"}</p>
           </div>
           <p>Partial Translations at 0% or 40% · {fmt(worst.reduction)}% / {fmt(best.reduction)}% reduction.</p>
@@ -100,8 +104,8 @@ export function RitualDeferral({ variant, pasted }: {
       <p className={styles.modelNote}>This estimate assumes additive cost changes and scaled explicit Tablet rolls. Use the deferral cost shown at the altar to confirm the breakpoint. The purchase price is a separate value.</p>
       <Disclosure label="Compare with the altar">
         <div className={styles.observations}>
-          <label>Unmodified deferral fee (if known)<input type="number" min={0} max={1000000} value={baseCost} onChange={e => setBaseCost(e.target.validity.valid ? e.target.value : "")} /></label>
-          <label>Observed deferral fee<input type="number" min={0} max={1000000} value={observed} onChange={e => setObserved(e.target.validity.valid ? e.target.value : "")} /></label>
+          <label>Unmodified deferral fee (if known)<Input type="number" min={0} max={1000000} value={baseCost} onChange={e => setBaseCost(e.target.validity.valid ? e.target.value : "")} /></label>
+          <label>Observed deferral fee<Input type="number" min={0} max={1000000} value={observed} onChange={e => setObserved(e.target.validity.valid ? e.target.value : "")} /></label>
           <p>{estimatedCost === null ? "Enter the unmodified fee for the same Favour to estimate its cost in Tribute." :
             `Estimated fee · ${fmt(estimatedCost)} Tribute${observed === "" ? "" : ` | Observed minus estimate · ${Number(observed) - estimatedCost > 0 ? "+" : ""}${fmt(Number(observed) - estimatedCost)} Tribute`}`}</p>
         </div>
@@ -135,7 +139,7 @@ export function RitualSetup() {
         ? "The third Rare Tablet can use Omen Chance + Reduced Reroll Cost once the other two cover deferral at the altar."
         : "Patient Devotion and Tablet effect help close the gap to free deferral with two Rare Tablets."}</p>
       <RitualDeferral key={variant} variant={variant} />
-      <Disclosure label="Ritual suffixes and useful prefixes">
+      <Disclosure className={styles.detailsControl} label="Ritual suffixes and useful prefixes">
         <p className={styles.modelNote}>On rare Tablets use up to two prefixes and two suffixes within the unlocked total modifier cap. A modifier family can appear once per Tablet. Rare crafting and higher total caps come from Environment of the Exceptional and Divine Power.</p>
         <ul className={styles.affixes}>
           {suffixes.map(({ id, line, min, max }) => <li key={id}>{line.replace(/^./, character => character.toUpperCase()).replace("#", `${min}–${max}`)}</li>)}

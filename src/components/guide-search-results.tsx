@@ -13,7 +13,7 @@ export function GuideSearchResults({ guides, query, archived = false }: { guides
       {guides.map((guide) => {
         const match=guideAnchor(guide,query);
         const href=guide.path+(match?.hash??"");
-        return <Link key={guide.id} href={href} onNavigate={event=>{
+        return <Link key={guide.id} href={href} className={styles.guideLink} onNavigate={event=>{
           if(window.location.pathname!==guide.path) return;
           event.preventDefault();
           window.history.pushState(null,"",href);

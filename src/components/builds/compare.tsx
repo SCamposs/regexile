@@ -1,4 +1,7 @@
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import { useEffect, useRef, useState } from "react";
+import { CheckboxField, SelectField, Textarea } from "../form-controls";
 import { Check, Plus, Trash2 } from "lucide-react";
 import type { BuildView, SnapshotInfo } from "@/src/server/projections";
 import { stats, itemFacts, type compareItems } from "@/src/domain/items";
@@ -41,17 +44,17 @@ export function Collection({workspace,run}:{workspace:Workspace;run:Run}){
   }
   return <section className="tool-form">
     <h2>Candidate items</h2>
-    <label>Copied item text<textarea disabled={saving} rows={5} spellCheck={false} value={raw} maxLength={8192} onChange={e=>setRaw(e.target.value)} placeholder="Paste one English item, including its Rarity line…"/></label>
+    <label>Copied item text<Textarea disabled={saving} rows={5} spellCheck={false} value={raw} maxLength={8192} onChange={e=>setRaw(e.target.value)} placeholder="Paste one English item, including its Rarity line…"/></label>
     {raw.trim() && <div className="tool-row"><ItemDetail raw={raw}/><span>Item level {facts.itemLevel??"unknown"} · {facts.unknown.length} unparsed lines</span></div>}
     <div className="tool-grid">
-      <label>Price paid or quoted<input disabled={saving} type="number" min={0} step="any" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Unknown"/></label>
-      <label>Currency<input disabled={saving} value={unit} onChange={e=>setUnit(e.target.value)} maxLength={100}/></label>
+      <label>Price paid or quoted<Input disabled={saving} type="number" min={0} step="any" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Unknown"/></label>
+      <label>Currency<Input disabled={saving} value={unit} onChange={e=>setUnit(e.target.value)} maxLength={100}/></label>
     </div>
-    <div className="tool-row"><button className="action primary" disabled={saving||!workspace.canWrite||!raw.trim()||Number(amount)<0} onClick={submit}>Save item</button>
+    <div className="tool-row"><Button className="action primary" disabled={saving||!workspace.canWrite||!raw.trim()||Number(amount)<0} onClick={submit}>Save item</Button>
       {error && <span className="tool-error" role="alert">{error}</span>}</div>
     {!!workspace.items.length && <details><summary>Saved items ({workspace.items.length})</summary>
       {workspace.items.slice(0,limit).map(c=><div className="fact-row" key={c.id}><ItemDetail raw={c.raw} label={c.name}/><span>{c.price?c.price.amount+" "+c.price.unit:"No price"}</span></div>)}
-      {workspace.items.length>limit && <button className="action" onClick={()=>setLimit(n=>n+20)}>More items</button>}
+      {workspace.items.length>limit && <Button className="action" onClick={()=>setLimit(n=>n+20)}>More items</Button>}
     </details>}
   </section>;
 }
@@ -132,49 +135,54 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
       {conflict && <div className="tool-form">
         <p className="tool-error" role="alert">This plan changed elsewhere. Your draft is still here. Review the latest plan below or keep your version separately.</p>
         <div className="tool-row">
-          <button className="action" onClick={()=>{patch({editing:undefined,status:"proposed"});setError("");}}>Keep as new proposal</button>
-          {latest && <button className="action" onClick={()=>load(latest,false)}>Discard draft and load latest</button>}
+          <Button className="action" onClick={()=>{patch({editing:undefined,status:"proposed"});setError("");}}>Keep as new proposal</Button>
+          {latest && <Button className="action" onClick={()=>load(latest,false)}>Discard draft and load latest</Button>}
         </div>
       </div>}
       <fieldset disabled={pending==="savePlan"} className="tool-form swap-inputs">
       <p>Replace equipped items together on {snapshot.name}. The source snapshot stays unchanged.</p>
       {!slots.length && <p>No equipped slots in this selection. Save a snapshot with an active item set.</p>}
       {swaps.map((swap,i)=><div className="swap-row" key={i}>
-        <label>Equipped slot {i+1}<select value={swap.slot} onChange={e=>{resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,slot:e.target.value})});}}>
-          <option value="">Choose slot…</option>{slots.map(s=><option disabled={swaps.some((x,j)=>j!==i&&x.slot===s.slot)} key={s.slot} value={s.slot}>{s.slot} · {itemFacts(s.raw).name}</option>)}
-        </select></label>
-        <label>Candidate {i+1}<select value={swap.itemId} onChange={e=>{resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,itemId:e.target.value,owned:false})});}}>
-          <option value="">Choose saved item…</option>{workspace.items.map(c=><option disabled={swaps.some((x,j)=>j!==i&&x.itemId===c.id)} key={c.id} value={c.id}>{c.name} · {c.id.slice(0,5)}</option>)}
-        </select></label>
-        <button className="action" aria-label={"Remove swap "+(i+1)} disabled={swaps.length===1} onClick={()=>{resetResult();patch({swaps:swaps.filter((_,j)=>j!==i)});}}><Trash2 size={15}/></button>
-        {swap.itemId && <label className="owned"><input type="checkbox" checked={!!swap.owned} onChange={e=>{
-          resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,owned:e.target.checked})});
-        }}/> Already have candidate {i+1} · exclude from shopping cost</label>}
+        <SelectField label={`Equipped slot ${i+1}`} value={swap.slot}
+          onChange={slot=>{resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,slot})});}}
+          options={[{ value: "", label: "Choose slot…" }, ...slots.map(s=>({
+            value: s.slot, label: `${s.slot} · ${itemFacts(s.raw).name}`, disabled: swaps.some((x,j)=>j!==i&&x.slot===s.slot),
+          }))]} />
+        <SelectField label={`Candidate ${i+1}`} value={swap.itemId}
+          onChange={itemId=>{resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,itemId,owned:false})});}}
+          options={[{ value: "", label: "Choose saved item…" }, ...workspace.items.map(c=>({
+            value: c.id, label: `${c.name} · ${c.id.slice(0,5)}`, disabled: swaps.some((x,j)=>j!==i&&x.itemId===c.id),
+          }))]} />
+        <Button className="action" aria-label={"Remove swap "+(i+1)} disabled={swaps.length===1} onClick={()=>{resetResult();patch({swaps:swaps.filter((_,j)=>j!==i)});}}><Trash2 size={15}/></Button>
+        {swap.itemId && <CheckboxField className="owned" checked={!!swap.owned} onChange={owned=>{
+          resetResult();patch({swaps:swaps.map((s,j)=>j!==i?s:{...s,owned})});
+        }}>Already have candidate {i+1} · exclude from shopping cost</CheckboxField>}
       </div>)}
       <div className="tool-row">
-        <button className="action" disabled={swaps.length>=slots.length} onClick={()=>{resetResult();patch({swaps:[...swaps,{slot:"",itemId:""}]});}}><Plus size={15}/> Add swap</button>
-        <button className="action" disabled={constraints.length>=32} onClick={()=>{resetResult();patch({constraints:[...constraints,{stat:stats[0],minimum:0,required:true}]});}}>Add constraint</button>
+        <Button className="action" disabled={swaps.length>=slots.length} onClick={()=>{resetResult();patch({swaps:[...swaps,{slot:"",itemId:""}]});}}><Plus size={15}/> Add swap</Button>
+        <Button className="action" disabled={constraints.length>=32} onClick={()=>{resetResult();patch({constraints:[...constraints,{stat:stats[0],minimum:0,required:true}]});}}>Add constraint</Button>
       </div>
       {constraints.length>0 && <p>Enter a current uncapped value in the same units as the item lines. Projections include only known additive contributions.</p>}
       {constraints.map((c,i)=>{
         const update=(changes:Partial<typeof c>)=>{resetResult();patch({constraints:constraints.map((v,j)=>i===j?{...v,...changes}:v)});};
         return <div className="tool-grid" key={i}>
-          <label>Stat<select value={c.stat} onChange={e=>update({stat:e.target.value})}>{stats.map(s=><option key={s}>{s}</option>)}</select></label>
-          <label>Current value<input type="number" placeholder="Unknown" value={c.current??""} onChange={e=>update({current:e.target.value===""?undefined:Number(e.target.value)})}/></label>
-          <label>Minimum<input type="number" value={c.minimum} onChange={e=>update({minimum:Number(e.target.value)})}/></label>
-          <label>Priority<select value={String(c.required)} onChange={e=>update({required:e.target.value==="true"})}><option value="true">Required</option><option value="false">Preferred</option></select></label>
-          <button className="action" onClick={()=>{resetResult();patch({constraints:constraints.filter((_,j)=>i!==j)});}}>Remove constraint</button>
+          <SelectField label="Stat" value={c.stat} onChange={stat=>update({stat})} options={stats.map(stat=>({ value: stat, label: stat }))} />
+          <label>Current value<Input type="number" placeholder="Unknown" value={c.current??""} onChange={e=>update({current:e.target.value===""?undefined:Number(e.target.value)})}/></label>
+          <label>Minimum<Input type="number" value={c.minimum} onChange={e=>update({minimum:Number(e.target.value)})}/></label>
+          <SelectField label="Priority" value={String(c.required)} onChange={value=>update({required:value==="true"})}
+            options={[{ value: "true", label: "Required" }, { value: "false", label: "Preferred" }]} />
+          <Button className="action" onClick={()=>{resetResult();patch({constraints:constraints.filter((_,j)=>i!==j)});}}>Remove constraint</Button>
         </div>;
       })}
       <div className="tool-grid">
-        <label>Budget<input type="number" min={0} step="any" placeholder="Optional" value={amount} onChange={e=>{resetResult();patch({amount:e.target.value});}}/></label>
-        <label>Budget currency<input value={unit} onChange={e=>{resetResult();patch({unit:e.target.value});}}/></label>
+        <label>Budget<Input type="number" min={0} step="any" placeholder="Optional" value={amount} onChange={e=>{resetResult();patch({amount:e.target.value});}}/></label>
+        <label>Budget currency<Input value={unit} onChange={e=>{resetResult();patch({unit:e.target.value});}}/></label>
       </div>
       </fieldset>
       <div className="tool-row">
-        <button className="action primary" disabled={!ready} onClick={()=>act("compare")}>Compare items</button>
-        {result && <button className="action" disabled={!ready} onClick={()=>act("simulate")}>Calculate with PoB2</button>}
-        {pending==="simulate" && <button className="action" onClick={()=>controller.current?.abort()}>Cancel</button>}
+        <Button className="action primary" disabled={!ready} onClick={()=>act("compare")}>Compare items</Button>
+        {result && <Button className="action" disabled={!ready} onClick={()=>act("simulate")}>Calculate with PoB2</Button>}
+        {pending==="simulate" && <Button className="action" onClick={()=>controller.current?.abort()}>Cancel</Button>}
         {pending && <span role="status">{pending==="simulate"?"Calculating both contexts…":"Working…"}</span>}
       </div>
       {error && <p className="tool-error" role="alert">{error}</p>}
@@ -197,14 +205,13 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
         <fieldset className="tool-form swap-inputs" disabled={pending==="savePlan"}>
         <h3>{editing?"Review plan":"Create a plan"}</h3>
         <div className="tool-grid">
-          <label>Plan title<input maxLength={100} value={title} onChange={e=>patch({title:e.target.value})}/></label>
-          <label>Plan status<select value={status} onChange={e=>patch({status:e.target.value as Plan["status"]})}>
-            <option value="proposed">Proposed</option><option value="accepted">Accepted</option><option value="done">Completed manually</option>
-          </select></label>
+          <label>Plan title<Input maxLength={100} value={title} onChange={e=>patch({title:e.target.value})}/></label>
+          <SelectField label="Plan status" value={status} onChange={value=>patch({status:value as Plan["status"]})}
+            options={[{ value: "proposed", label: "Proposed" }, { value: "accepted", label: "Accepted" }, { value: "done", label: "Completed manually" }]} />
         </div>
-        <label>Why this upgrade?<textarea rows={2} maxLength={2000} value={reason} onChange={e=>patch({reason:e.target.value})}/></label>
-        <label>Dependencies · one per line<textarea rows={2} value={deps} onChange={e=>patch({deps:e.target.value})}/></label>
-        <div className="tool-row"><button className="action primary" disabled={!ready||!workspace.canWrite||!title.trim()||conflict||result.changes.some(c=>!c.recognized)} onClick={()=>act("savePlan")}><Check size={16}/> {editing?"Update plan":"Save plan"}</button><span>Nothing is purchased or equipped.</span></div>
+        <label>Why this upgrade?<Textarea rows={2} maxLength={2000} value={reason} onChange={e=>patch({reason:e.target.value})}/></label>
+        <label>Dependencies · one per line<Textarea rows={2} value={deps} onChange={e=>patch({deps:e.target.value})}/></label>
+        <div className="tool-row"><Button className="action primary" disabled={!ready||!workspace.canWrite||!title.trim()||conflict||result.changes.some(c=>!c.recognized)} onClick={()=>act("savePlan")}><Check size={16}/> {editing?"Update plan":"Save plan"}</Button><span>Nothing is purchased or equipped.</span></div>
         </fieldset>
       </>}
     </section>
@@ -233,8 +240,8 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
         })}
         {p.dependencies?.map((d,i)=><p key={i}>{d}</p>)}
         <div className="tool-row">
-          {p.snapshotId===snapshot.id && <button className="action" disabled={!!pending} onClick={()=>load(p,false)}>Review &amp; edit</button>}
-          <button className="action" disabled={!!pending} onClick={()=>load(p,true)}>Duplicate scenario</button>
+          {p.snapshotId===snapshot.id && <Button className="action" disabled={!!pending} onClick={()=>load(p,false)}>Review &amp; edit</Button>}
+          <Button className="action" disabled={!!pending} onClick={()=>load(p,true)}>Duplicate scenario</Button>
         </div>
         <Exports key={workspace.revision} snapshotId={p.snapshotId} planId={p.id}/>
       </article>)}

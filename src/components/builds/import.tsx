@@ -1,4 +1,7 @@
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import { useState } from "react";
+import { SelectField, Textarea } from "../form-controls";
 import type { PobContext, PobBuild } from "@/src/domain/pob";
 import type { Snapshot } from "@/src/server/storage";
 import { errorText, request, type Run, type Workspace } from "../private-client";
@@ -53,7 +56,7 @@ export function ImportBuild({workspace,run,done,copy}:{
   return <section className="tool-form">
     <h2>{copy && copy.source===source?"New snapshot from "+copy.name:"Import from Path of Building 2"}</h2>
     <p>Upload XML or paste a share code or public https://pobb.in/ link. Your server checks the code before saving. Only saving creates a snapshot.</p>
-    <label>PoB2 file · up to 1 MiB<input type="file" disabled={pending} accept=".xml,.txt" onChange={async e=>{
+    <label>PoB2 file · up to 1 MiB<Input type="file" disabled={pending} accept=".xml,.txt" onChange={async e=>{
       const file=e.target.files?.[0]; if (!file) return;
       e.target.value="";setPreview(undefined);setOriginal(undefined);
       if(file.size>1048576){setError("File too large. Previous text kept. Export a smaller build or use a share code.");return;}
@@ -62,9 +65,9 @@ export function ImportBuild({workspace,run,done,copy}:{
       catch {setError("Unable to read this file. Paste its contents instead.");}
       finally {setPending(false);}
     }}/></label>
-    <label>PoB2 XML or share code<textarea disabled={pending} spellCheck={false} value={source} rows={preview?3:5} onChange={e=>replace(e.target.value)}/></label>
-    <div className="tool-row"><button type="button" className="action primary" disabled={!source.trim()||pending}
-      onClick={()=>inspect(copy?.source===source ? copy.selection : undefined)}>Preview build</button>
+    <label>PoB2 XML or share code<Textarea disabled={pending} spellCheck={false} value={source} rows={preview?3:5} onChange={e=>replace(e.target.value)}/></label>
+    <div className="tool-row"><Button type="button" className="action primary" disabled={!source.trim()||pending}
+      onClick={()=>inspect(copy?.source===source ? copy.selection : undefined)}>Preview build</Button>
       {pending && <span role="status">Checking build…</span>}
     </div>
     {error && <p role="alert" className="tool-error">{error}</p>}
@@ -72,36 +75,38 @@ export function ImportBuild({workspace,run,done,copy}:{
       <h3>{preview.className ?? "Unknown class"} · {preview.ascendancy ?? "No ascendancy"} · Level {preview.level??"unknown"} · {preview.itemCount} items</h3>
       {preview.warnings.map((w,i)=><p key={i}>{w}</p>)}
       <div className="tool-grid">
-        {slots.map(([key,label,field])=><label key={key}>{label}
-          <select value={a[key]??""} disabled={pending || !preview[field].length} onChange={e=>{
-            const id=e.target.value||null;
+        {slots.map(([key,label,field])=><SelectField key={key} label={label}
+          value={a[key]??""} disabled={pending || !preview[field].length} onChange={value=>{
+            const id=value||null;
             if(key==="loadoutId") return void inspect(id?{loadoutId:id}:{...a,loadoutId:null});
             const next:Partial<PobContext>={...a,loadoutId:null,[key]:id};
             if(key==="skillSetId") delete next.mainSkillId;
             if(key==="itemSetId") delete next.weaponSet;
             void inspect(next);
-          }}>
-            <option value="">{key==="loadoutId"?"Individual sets":preview[field].length?"Choose…":"Unavailable"}</option>
-            {preview[field].map(s=><option value={s.id} key={s.id}>{s.title||label} · #{s.id}</option>)}
-          </select>
-        </label>)}
-        <label>Main skill group<select disabled={pending || !group?.length} value={a.mainSkillId??""} onChange={e=>inspect({...a,mainSkillId:e.target.value||null})}>
-          <option value="">Unselected</option>{group?.map(g=><option key={g.id} value={g.id}>{g.label||"Skill group"} · #{g.id}</option>)}
-        </select></label>
-        <label>Weapon set<select value={a.weaponSet??""} disabled={pending} onChange={e=>inspect({...a,weaponSet:(Number(e.target.value)||null) as PobContext["weaponSet"]})}>
-          <option value="">Unselected</option>{[1,2,3].map(n=><option key={n} value={n}>{n}</option>)}
-        </select></label>
+          }} options={[
+            { value: "", label: key==="loadoutId"?"Individual sets":preview[field].length?"Choose…":"Unavailable" },
+            ...preview[field].map(s=>({ value: s.id, label: `${s.title||label} · #${s.id}` })),
+          ]} />)}
+        <SelectField label="Main skill group" disabled={pending || !group?.length} value={a.mainSkillId??""}
+          onChange={value=>inspect({...a,mainSkillId:value||null})} options={[
+            { value: "", label: "Unselected" },
+            ...(group ?? []).map(g=>({ value: g.id, label: `${g.label||"Skill group"} · #${g.id}` })),
+          ]} />
+        <SelectField label="Weapon set" value={a.weaponSet??""} disabled={pending}
+          onChange={value=>inspect({...a,weaponSet:(Number(value)||null) as PobContext["weaponSet"]})}
+          options={[{ value: "", label: "Unselected" }, ...[1,2,3].map(n=>({ value: String(n), label: String(n) }))]} />
       </div>
       <p>Weapon set availability depends on your character. Unselected skills cannot be simulated.</p>
       {unresolved && <p role="status">Choose each available set and tree before saving.</p>}
-      {original && <button className="action" disabled={pending} onClick={()=>inspect()}>Restore imported selection</button>}
+      {original && <Button className="action" disabled={pending} onClick={()=>inspect()}>Restore imported selection</Button>}
       <div className="tool-grid">
-        <label>Snapshot name<input disabled={pending} value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder="Campaign · Act 3"/></label>
-        <label>Build role<select disabled={pending} value={kind} onChange={e=>setKind(e.target.value as Snapshot["kind"])}><option value="character">My character</option><option value="reference">Reference build</option></select></label>
+        <label>Snapshot name<Input disabled={pending} value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder="Campaign · Act 3"/></label>
+        <SelectField label="Build role" disabled={pending} value={kind} onChange={value=>setKind(value as Snapshot["kind"])}
+          options={[{ value: "character", label: "My character" }, { value: "reference", label: "Reference build" }]} />
       </div>
-      <label>Notes<textarea disabled={pending} value={notes} maxLength={2000} rows={2} onChange={e=>setNotes(e.target.value)}/></label>
+      <label>Notes<Textarea disabled={pending} value={notes} maxLength={2000} rows={2} onChange={e=>setNotes(e.target.value)}/></label>
       <div className="tool-row">
-        <button className="action primary" disabled={pending||!name.trim()||!workspace.canWrite||unresolved} onClick={save}>Save snapshot</button>
+        <Button className="action primary" disabled={pending||!name.trim()||!workspace.canWrite||unresolved} onClick={save}>Save snapshot</Button>
         <span>Immutable · {kind==="character"?"becomes active":"saved separately"}</span>
       </div>
     </>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@base-ui/react/button";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Inspector } from "./inspector";
@@ -79,9 +80,9 @@ export function RegexEntry({ entry, heading: Heading = "h2", farmRevision }: {
           <Inspector title={entry.title} trigger={<><ScanSearch size={15} aria-hidden="true"/> Test &amp; edit</>}>
             <RegexWorkbench entryId={entry.id} archived={farmRevision === "1.0.0"}/>
           </Inspector>
-          <button className="action" aria-pressed={favorites.includes(entry.id)} aria-label={"Favorite " + entry.title} onClick={()=>setStorageError(!toggleFavorite(entry.id))}>
+          <Button className="action" aria-pressed={favorites.includes(entry.id)} aria-label={"Favorite " + entry.title} onClick={()=>setStorageError(!toggleFavorite(entry.id))}>
             <Star size={16} fill={favorites.includes(entry.id)?"currentColor":"none"} aria-hidden="true"/>
-          </button>
+          </Button>
         </div>}
       </div>
 

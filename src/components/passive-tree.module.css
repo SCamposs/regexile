@@ -74,7 +74,6 @@
 .detail,
 .list,
 .search label,
-.search select,
 .toolbar button {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -115,7 +114,6 @@
 
 .toolbar button,
 .search label,
-.search select,
 .tree > button,
 .list button {
   min-height: 2.2rem;
@@ -212,15 +210,13 @@
 }
 
 .search label:focus-within,
-.tree :is(button, canvas, select, a, summary):focus-visible {
+.tree :is(button, canvas, a, summary):focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
-.search select {
+.searchScope {
   flex: 1 1 5.5rem;
-  padding: .3rem;
-  font: inherit;
 }
 
 .list {
@@ -303,7 +299,7 @@
   }
 
   .search label,
-  .search select {
+  .searchScope {
     min-width: 0;
     flex-basis: 100%;
   }

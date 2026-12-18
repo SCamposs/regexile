@@ -1,4 +1,7 @@
 "use client";
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { SelectField, Textarea } from "./form-controls";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { exportPreset, importPreset, maxPresetBytes, maxSaved, presetKey, readSaved, updateSaved } from "@/src/domain/regex/presets";
@@ -122,29 +125,31 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
   return <div className="tool-form workbench">
     {entries.map(entry=><div className="workbench-line" key={entry.id}>
       <div className="tool-row"><strong>{entry.title}</strong>
-        <button className="action" aria-label={"Remove "+entry.title} onClick={()=>change({...preset,entryIds:preset.entryIds.filter(id=>id!==entry.id)})}>Remove</button>
+        <Button className="action" aria-label={"Remove "+entry.title} onClick={()=>change({...preset,entryIds:preset.entryIds.filter(id=>id!==entry.id)})}>Remove</Button>
       </div>
       {entry.description && <p>{entry.description}</p>}
       {entry.patterns.map(p=><p key={p.value}><code>{p.sourceText}</code></p>)}
       <small>{entry.validatedAgainst ? "English examples checked against " + tabletData.revision : "English Waystone properties · " + patch + " client check pending"}</small>
     </div>)}
     <div className="tool-grid">
-      <label>Add a filter<select disabled={entries.length>=20} value="" onChange={e=>{
-        if (e.target.value) change({...preset,entryIds:[...preset.entryIds,e.target.value]});
-      }}><option value="">{entries.length>=20?"20 filters selected":"Choose a requirement…"}</option>{sections.filter(section=>
-        section.group==="maps" ? !tablet : !hasWaystone).map(section=>
-        <optgroup label={section.navigationLabel} key={section.slug}>
-          {section.entries.filter(e=>e.verification!=="historical" && !preset.entryIds.includes(e.id))
-            .map(e=><option key={e.id} value={e.id}>{e.title}</option>)}
-        </optgroup>)}</select></label>
-      <label>Match<select value={preset.mode} onChange={e=>change({...preset,mode:e.target.value as Preset["mode"]})}>
-        <option value="and">All requirements</option><option value="or">Any requirement</option></select></label>
+      <SelectField label="Add a filter" disabled={entries.length>=20} value="" onChange={value=>{
+        if (value) change({...preset,entryIds:[...preset.entryIds,value]});
+      }} options={[
+        { value: "", label: entries.length>=20?"20 filters selected":"Choose a requirement…" },
+        ...sections.filter(section=>section.group==="maps" ? !tablet : !hasWaystone).map(section=>({
+          label: section.navigationLabel,
+          items: section.entries.filter(e=>e.verification!=="historical" && !preset.entryIds.includes(e.id))
+            .map(e=>({ value: e.id, label: e.title })),
+        })).filter(group=>group.items.length),
+      ]} />
+      <SelectField label="Match" value={preset.mode ?? "and"} onChange={value=>change({...preset,mode:value as Preset["mode"]})}
+        options={[{ value: "and", label: "All requirements" }, { value: "or", label: "Any requirement" }]} />
     </div>
     {(!tablet || Object.keys(preset.minimums??{}).length>0) && <details open={!entryId}>
       <summary>Waystone minimums</summary>
       <div className="tool-grid">{(Object.keys(properties) as Property[]).map(key=>
         <label key={key}>{properties[key]}{key==="tier"||key==="revives"?"":" %"}
-          <input type="number" min={key==="tier"?1:0} max={key==="tier"?16:key==="revives"?6:999}
+          <Input type="number" min={key==="tier"?1:0} max={key==="tier"?16:key==="revives"?6:999}
             value={preset.minimums?.[key]??""} placeholder="Any"
             onChange={event=>{
               const minimums={...preset.minimums};
@@ -154,15 +159,15 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
             }}/>
         </label>)}</div>
     </details>}
-    <label>English item text<textarea spellCheck={false} rows={3} value={text} placeholder="Paste a copied item to check these filters…" onChange={e=>setText(e.target.value)}/></label>
+    <label>English item text<Textarea spellCheck={false} rows={3} value={text} placeholder="Paste a copied item to check these filters…" onChange={e=>setText(e.target.value)}/></label>
     {!tablet && <div className="tool-row"><span>Samples · synthetic</span>
       {waystoneExamples(entries,preset.minimums).map(example=>
-        <button className="action" key={example.label} onClick={()=>setText(example.text)}>{example.label}</button>)}
-      <button className="action" onClick={()=>setText("Item Class: Waystones\nRarity: Rare")}>Try header only</button>
+        <Button className="action" key={example.label} onClick={()=>setText(example.text)}>{example.label}</Button>)}
+      <Button className="action" onClick={()=>setText("Item Class: Waystones\nRarity: Rare")}>Try header only</Button>
     </div>}
     {tablet && <div className="tool-row"><span>Samples · synthetic</span>
-      <button className="action" onClick={()=>setText(["Rarity: Rare",...entries.flatMap(entry=>entry.patterns.map(p=>p.sourceText))].join("\n"))}>Try example lines</button>
-      <button className="action" onClick={()=>setText("Item Class: Tablets\nRarity: Rare\nPrecursor Tablet")}>Try header only</button>
+      <Button className="action" onClick={()=>setText(["Rarity: Rare",...entries.flatMap(entry=>entry.patterns.map(p=>p.sourceText))].join("\n"))}>Try example lines</Button>
+      <Button className="action" onClick={()=>setText("Item Class: Tablets\nRarity: Rare\nPrecursor Tablet")}>Try header only</Button>
     </div>}
     <div role="status">{issue || (result && <>
       <strong className={result.matches===false?"tool-error":"tool-success"}>{result.matches==null?"Ready to test":result.matches?"Match":"No match"}</strong>
@@ -182,18 +187,15 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
       </p>)}
     </div>)}
     <div className="tool-row">
-      <button className="action" disabled={!result || invalid} onClick={()=>save()}>Save preset</button>
+      <Button className="action" disabled={!result || invalid} onClick={()=>save()}>Save preset</Button>
       {result && <a className="action" href={"data:application/json;charset=utf-8,"+encodeURIComponent(exportPreset(preset,catalogue))} download="regexile-preset.json">Export preset</a>}
-      {saved.some(p=>presetKey(p)===presetKey(preset)) && <button className="action" disabled={invalid} onClick={()=>save(true)}>Remove saved preset</button>}
+      {saved.some(p=>presetKey(p)===presetKey(preset)) && <Button className="action" disabled={invalid} onClick={()=>save(true)}>Remove saved preset</Button>}
     </div>
-    {!!saved.length && <label>Saved in this browser ({saved.length}/{maxSaved})<select aria-label="Saved in this browser" value="" onChange={e=>{
-      if(e.target.value!=="") change(saved[Number(e.target.value)],"Loaded with current catalogue filters.");
-    }}>
-      <option value="">Load a preset…</option>
-      {saved.map((p,i)=><option key={i} value={i}>{describe(p,getEntry)}</option>)}
-    </select></label>}
+    {!!saved.length && <SelectField label={`Saved in this browser (${saved.length}/${maxSaved})`} value="" onChange={value=>{
+      if(value!=="") change(saved[Number(value)],"Loaded with current catalogue filters.");
+    }} options={[{ value: "", label: "Load a preset…" }, ...saved.map((p,i)=>({ value: String(i), label: describe(p,getEntry) }))]} />}
     {invalid && <p role="alert">Some saved presets cannot be read. Your stored data was left intact. Use Export preset to keep your changes.</p>}
-    <label>Import preset<input type="file" accept=".json,application/json" onChange={e=>{
+    <label>Import preset<Input type="file" accept=".json,application/json" onChange={e=>{
       const file=e.target.files?.[0];
       e.target.value="";
       if(file) void load(file);
@@ -204,8 +206,8 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
       <strong>{describe(review.preset,getEntry)}</strong>
       {review.current.map(s=><p key={s}><code>{s}</code></p>)}
       <div className="tool-row">
-        <button className="action" onClick={()=>change(review.preset,"Updated preset loaded. Save to keep it in this browser.")}>Use updated preset</button>
-        <button className="action" onClick={()=>setReview(undefined)}>Cancel</button>
+        <Button className="action" onClick={()=>change(review.preset,"Updated preset loaded. Save to keep it in this browser.")}>Use updated preset</Button>
+        <Button className="action" onClick={()=>setReview(undefined)}>Cancel</Button>
       </div>
     </div>}
     <details><summary>Sources and limits</summary>

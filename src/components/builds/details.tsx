@@ -1,3 +1,5 @@
+import { Button } from "@base-ui/react/button";
+import { Textarea } from "@/src/components/form-controls";
 import { useState } from "react";
 import type { BuildView, SnapshotInfo } from "@/src/server/projections";
 import { CopyButton } from "../copy-button";
@@ -98,20 +100,20 @@ export function Exports({snapshotId,planId}:{snapshotId:string;planId?:string}) 
   }
   return <div className="tool-form export-tools">
     <div className="tool-row">
-      {planId ? <button disabled={pending} className="action" onClick={()=>get("plan")}>Export plan</button>
-        : <button disabled={pending} className="action" onClick={()=>get("build")}>Export .build</button>}
-      <button disabled={pending} className="action" onClick={()=>get("pob")}>{planId?"PoB2 with swaps":"PoB2 XML"}</button>
-      <button disabled={pending} className="action" onClick={()=>get("summary")}>Chat summary</button>
-      <button disabled={pending} className="action" onClick={()=>get("sheet")}>GPT sheet · PT-BR</button>
+      {planId ? <Button disabled={pending} className="action" onClick={()=>get("plan")}>Export plan</Button>
+        : <Button disabled={pending} className="action" onClick={()=>get("build")}>Export .build</Button>}
+      <Button disabled={pending} className="action" onClick={()=>get("pob")}>{planId?"PoB2 with swaps":"PoB2 XML"}</Button>
+      <Button disabled={pending} className="action" onClick={()=>get("summary")}>Chat summary</Button>
+      <Button disabled={pending} className="action" onClick={()=>get("sheet")}>GPT sheet · PT-BR</Button>
     </div>
     {!planId && <p>The official .build file contains the supported planner fields only. For a full copy use Backup.</p>}
     {(pending || message) && <p role="status">{pending?"Preparing export…":message}</p>}
     {summary && <>
-      <label>Review before sharing<textarea lang={isSheet?"pt-BR":undefined} rows={isSheet?12:6} readOnly value={summary} onFocus={e=>e.target.select()}/></label>
+      <label>Review before sharing<Textarea lang={isSheet?"pt-BR":undefined} rows={isSheet?12:6} readOnly value={summary} onFocus={e=>e.target.select()}/></label>
       <div className="tool-row">
         <CopyButton value={summary} label={isSheet?"Copy sheet":"Copy summary"} privateText/>
-        {isSheet && <button className="action" onClick={()=>download("regexile.md",summary,"text/markdown;charset=utf-8")}>Download .md</button>}
-        <button className="action" onClick={()=>{setSummary("");setMessage("");}}>Close preview</button>
+        {isSheet && <Button className="action" onClick={()=>download("regexile.md",summary,"text/markdown;charset=utf-8")}>Download .md</Button>}
+        <Button className="action" onClick={()=>{setSummary("");setMessage("");}}>Close preview</Button>
       </div>
     </>}
   </div>;

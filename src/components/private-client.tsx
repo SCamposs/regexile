@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LockKeyhole, RefreshCw } from "lucide-react";
 import type { WorkspaceView } from "@/src/server/projections";
@@ -99,19 +101,19 @@ export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:
     }}>
       <h2><LockKeyhole size={19} aria-hidden="true"/> Private workspace</h2>
       <p>Builds, plans and sessions are shared with authorized MCP clients on this server. Use your Regexile key. Never enter a game password or cookie.</p>
-      <label>Workspace key<input type="password" name="key" autoComplete="off" required maxLength={512}/></label>
-      <button className="action primary" disabled={pending}>Unlock workspace</button>
+      <label>Workspace key<Input type="password" name="key" autoComplete="off" required maxLength={512}/></label>
+      <Button type="submit" className="action primary" disabled={pending}>Unlock workspace</Button>
       <details><summary>First time on this computer?</summary>
         <p>In the project folder run <code>npm run workspace:init</code> and restart the web server. Open <code>.local/workspace-key.txt</code> privately to get your key.</p>
       </details>
     </form> : workspace ? <div className="tool-row access-line">
       <span><LockKeyhole size={14} aria-hidden="true"/> Private · {workspace.canWrite ? "Web + MCP" : "Read only"} · Rev. {workspace.revision}</span>
-      <button className="action" disabled={pending} onClick={reload}><RefreshCw size={14} aria-hidden="true"/> Refresh</button>
-      <button className="action" disabled={pending} onClick={async()=>{
+      <Button className="action" disabled={pending} onClick={reload}><RefreshCw size={14} aria-hidden="true"/> Refresh</Button>
+      <Button className="action" disabled={pending} onClick={async()=>{
         try {await request("logout"); setWorkspace(undefined); setLocked(true); setError("");}
         catch (e) {setError(errorText(e));}
-      }}>Lock</button>
-    </div> : !error ? <p role="status">Opening private workspace…</p> : <button className="action" onClick={reload}>Retry</button>}
+      }}>Lock</Button>
+    </div> : !error ? <p role="status">Opening private workspace…</p> : <Button className="action" onClick={reload}>Retry</Button>}
     {error && <p className="tool-error" role="alert">{error}</p>}
     {workspace && <div key={workspace.sessionId} hidden={locked} aria-busy={pending}>{children(workspace,run)}</div>}
   </div>;

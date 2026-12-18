@@ -1,6 +1,9 @@
 "use client";
 
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import dynamic from "next/dynamic";
+import { SelectField } from "../form-controls";
 import { useEffect, useRef, useState } from "react";
 import { WorkspaceShell } from "../workspace-shell";
 import { PrivateAccess, download, errorText, request, type Run, type Workspace } from "../private-client";
@@ -35,10 +38,10 @@ function Backup({workspace,run}:{workspace:Workspace;run:Run}){
   return <section className="tool-form">
     <h2>Private backup</h2>
     <p>Includes original build imports, notes, candidates, plans, session logs and saved recipes. No access keys. Favorites and filter presets stay in your browser. Keep this file private.</p>
-    <div><button className="action primary" onClick={backup}>Download backup</button></div>
+    <div><Button className="action primary" onClick={backup}>Download backup</Button></div>
     <h3>Restore from JSON</h3>
     <p>Only new records are added. The current active selection is preserved. Conflicting records block the import.</p>
-    <label>Workspace backup<input type="file" accept=".json" disabled={busy} onChange={async e=>{
+    <label>Workspace backup<Input type="file" accept=".json" disabled={busy} onChange={async e=>{
       const upload=e.target.files?.[0];if(!upload)return;
       setPreview(undefined);setMessage("");setBusy(true);
       try {
@@ -52,12 +55,12 @@ function Backup({workspace,run}:{workspace:Workspace;run:Run}){
     {preview && <>
       <p>{preview.added} new records · {preview.conflicts.length} conflicts</p>
       {preview.conflicts.map(c=><code key={c}>{c}</code>)}
-      <div><button className="action" disabled={!workspace.canWrite||!!preview.conflicts.length||!preview.added||busy} onClick={async()=>{
+      <div><Button className="action" disabled={!workspace.canWrite||!!preview.conflicts.length||!preview.added||busy} onClick={async()=>{
         setBusy(true);
         try {await run("restore",{backup:file,revision:preview.base,confirm:true});setPreview(undefined);setMessage("Backup restored.");}
         catch(e){setMessage(errorText(e));}
         finally {setBusy(false);}
-      }}>Confirm restore</button></div>
+      }}>Confirm restore</Button></div>
     </>}
     <span role="status">{busy?"Checking backup…":message}</span>
   </section>;
@@ -152,8 +155,8 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
     </section>}
     <div className="desk" hidden={!!query.trim()}>
     <div className="tool-row desk-tabs" role="group" aria-label="Workspace views">
-      {(Object.keys(tabs) as Tab[]).map(k=><button key={k} className="action" aria-pressed={tab===k} disabled={loadingCopy||(!active&&k==="tree")}
-        onClick={()=>{if(k==="compare")setOpened(true);setTab(k);}}>{tabs[k]}</button>)}
+      {(Object.keys(tabs) as Tab[]).map(k=><Button key={k} className="action" aria-pressed={tab===k} disabled={loadingCopy||(!active&&k==="tree")}
+        onClick={()=>{if(k==="compare")setOpened(true);setTab(k);}}>{tabs[k]}</Button>)}
     </div>
     {notice && <p role="alert" className="tool-error">{notice}</p>}
     {(loaded?.error||comparison?.error) && <p role="alert" className="tool-error">{loaded?.error||comparison?.error}</p>}
@@ -162,17 +165,17 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
     {tab==="backup" && <Backup workspace={w} run={run}/>}
     <div hidden={tab==="import"||tab==="backup"} className="desk-current">
       {active && <div className="tool-grid tool-form history">
-        <label>Viewing snapshot{active.id===w.activeId?" · Active":""}<select value={active.id} disabled={loadingCopy} onChange={e=>select(e.target.value)}>
-          {w.snapshots.map(s=><option value={s.id} key={s.id}>{snapshotLabel(s)}</option>)}
-        </select></label>
-        <label>Compare with<select value={other} onChange={e=>{setOther(e.target.value);setDiff(undefined);setDiffError("");}}>
-          <option value="">Choose another snapshot…</option>
-          {w.snapshots.filter(s=>s.id!==active.id).map(s=><option key={s.id} value={s.id}>{snapshotLabel(s)}</option>)}
-        </select></label>
+        <SelectField label={"Viewing snapshot" + (active.id===w.activeId?" · Active":"")} value={active.id} disabled={loadingCopy}
+          onChange={select} options={w.snapshots.map(s=>({ value: s.id, label: snapshotLabel(s) }))} />
+        <SelectField label="Compare with" value={other} onChange={value=>{setOther(value);setDiff(undefined);setDiffError("");}}
+          options={[
+            { value: "", label: "Choose another snapshot…" },
+            ...w.snapshots.filter(s=>s.id!==active.id).map(s=>({ value: s.id, label: snapshotLabel(s) })),
+          ]} />
       </div>}
       {active && active.id!==w.activeId && <div className="tool-row view-warning">
         <span>Viewing {active.name} · Active for MCP is {w.snapshots.find(s=>s.id===w.activeId)?.name??"unselected"}.</span>
-        {w.canWrite && <button className="action" onClick={()=>void run("activate",{snapshotId:active.id,revision:w.revision}).catch(()=>{})}>Make active</button>}
+        {w.canWrite && <Button className="action" onClick={()=>void run("activate",{snapshotId:active.id,revision:w.revision}).catch(()=>{})}>Make active</Button>}
       </div>}
       {diffError && <p className="tool-error" role="alert">{diffError}</p>}
       {other && !diff && !diffError && <p role="status">Comparing snapshots…</p>}
@@ -182,7 +185,7 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
       {active && build && <>
         <section hidden={tab!=="overview"} className="tool-form overview">
           <BuildDetails build={build} snapshot={active}/>
-          {w.canWrite && <div><button className="action" disabled={loadingCopy} onClick={()=>duplicate(active.id)}>{loadingCopy?"Loading original…":"Duplicate & change sets"}</button></div>}
+          {w.canWrite && <div><Button className="action" disabled={loadingCopy} onClick={()=>duplicate(active.id)}>{loadingCopy?"Loading original…":"Duplicate & change sets"}</Button></div>}
           {diff && <>
             <h3>Changes from {w.snapshots.find(s=>s.id===other)?.name} to {active.name}</h3>
             {comparison?.data && <SideBySide left={comparison.data} right={build}/>}

@@ -1,12 +1,30 @@
+import { chooseOption } from "./select-field";
 import { expect, test } from "@playwright/test";
 
 test("the archive preserves guides, historical copies, legacy fragments and favorites", async ({ page }) => {
   const preview = ".local/evidence/farm-archive/";
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/farms");
-  await expect(page.locator('main a[href="/farms/current/ritual"]')).toBeVisible();
+  const list = page.getByRole("list", { name: "Current farm guides" });
+  const current = list.getByRole("link", { name: /Head of the King Omen Farm/ });
+  const archiveAction = page.getByRole("link", { name: "Browse archive" });
+  await expect(current).toBeVisible();
+  const background = await current.evaluate(el => getComputedStyle(el).backgroundColor);
+  await current.hover();
+  await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(background);
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect.poll(() => list.evaluate(el => {
+      const header = document.getElementById("page-title")?.closest("section");
+      const action = el.parentElement?.querySelector('a[href="/farms/archive"]');
+      if (!header || !action) return 0;
+      const { top, bottom } = el.getBoundingClientRect();
+      return Math.min(top - header.getBoundingClientRect().bottom, action.getBoundingClientRect().top - bottom);
+    })).toBeGreaterThanOrEqual(12);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.getByRole("navigation", { name: "Regexile navigation" }).locator('a[href="/farms/ritual"]')).toHaveCount(0);
-  await page.getByRole("link", { name: "Browse archive" }).click();
+  await archiveAction.click();
   const archive = page.getByRole("list", { name: "Archived farms" });
   await expect(archive.getByRole("listitem")).toHaveCount(4);
   await expect(archive.getByText(/Archived · PoE2 0.5.5/)).toHaveCount(4);
@@ -75,7 +93,7 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await button("New session").click();
   await field("Session name").fill("City transit E2E");
   await field("Atlas context").fill("Synthetic test region, route east");
-  await session.getByRole("combobox", { name: "Active Tablet slots" }).selectOption("3");
+  await chooseOption(session.getByRole("combobox", { name: "Active Tablet slots" }), "3");
   // Synthetic pastes. The game itself is never opened.
   await field("Waystone").fill("Rarity: Rare\nWaystone (Tier 15)");
   const single = "Breach Tablet\n30% increased Quantity of Hiveblood found in Map";
@@ -106,7 +124,7 @@ test("prepare a Catalyst run, resolve a missing roll, save and resume a private 
   await field("League").first().fill("Synthetic test league");
   await field("Active minutes").fill("12");
   await session.getByText("Currency conversion", { exact: true }).click();
-  await session.getByRole("combobox", { name: "Source" }).selectOption("manual");
+  await chooseOption(session.getByRole("combobox", { name: "Source" }), "manual");
   await field("Received for 1 unit").fill("10");
   await button("Preview rate").click();
   await button("Use in log").click();

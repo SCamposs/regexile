@@ -121,7 +121,7 @@ function FarmSectionContent({ section, sectionId, revision, compact }: {
   if (section.type === "atlas-priorities") {
     return <section className="farm-section" aria-labelledby={sectionId}>
       <SectionHeading id={sectionId} title={section.title} description={section.description} />
-      {section.groups.map(({ label, nodes }) => <Disclosure key={label} label={label}>
+      {section.groups.map(({ label, nodes }) => <Disclosure key={label} label={label} className={ritualStyles.detailsControl}>
         <dl className={`farm-guidance-list ${ritualStyles.atlasNotes}`}>{nodes.map(({ name, detail }) => (
           <div className="farm-guidance-row" key={name}>
             <span className="guidance-marker" aria-hidden="true" />
@@ -294,7 +294,7 @@ function FarmSectionContent({ section, sectionId, revision, compact }: {
             <RegexEntry key={entry.id} entry={entry} heading={compact ? "h3" : "h4"} farmRevision={revision} />
           ))}</div>;
           return compact
-            ? <Disclosure key={group.label} label={group.label}>{entries}</Disclosure>
+            ? <Disclosure key={group.label} label={group.label} className={ritualStyles.detailsControl}>{entries}</Disclosure>
             : <div className="farm-regex-group" key={group.label}><h3>{group.label}</h3>{entries}</div>;
         })}
       </section>
@@ -380,9 +380,9 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
       </section>
 
       {plannerVersion && <><div className="tool-row farm-toolbar">
-        <button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
+        <Button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
           <ListChecks size={16} aria-hidden="true"/>{planner==="open"?"Hide planner":"Plan a session"}
-        </button>
+        </Button>
         <span>Check items, save progress and record returns</span>
       </div>
       <section id="session" aria-label="Session planner" hidden={planner!=="open"}>

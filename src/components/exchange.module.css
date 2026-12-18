@@ -33,10 +33,11 @@
   min-width: 0;
 }
 
-.exchange input, .exchange select, .exchange button {
+.controls label input {
   min-width: 0;
-  padding: .3rem .5rem;
-  min-height: 2.2rem;
+  width: 100%;
+  padding: .375rem .625rem;
+  min-height: var(--control-height);
   background: var(--canvas);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -44,21 +45,8 @@
   font: inherit;
 }
 
-.controls input, .controls select {
-  width: 100%;
-}
-
 .controls input:read-only {
   color: var(--text-secondary);
-}
-
-.exchange button {
-  cursor: pointer;
-  background: var(--surface-elevated);
-}
-
-.exchange button:hover, .exchange button:focus-visible {
-  border-color: var(--gold-bright);
 }
 
 .exchange :focus-visible {

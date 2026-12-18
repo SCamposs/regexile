@@ -1,5 +1,5 @@
 /* Shared controls for the companion, including on-demand inspectors. */
-.tool-row, .action, .access-line span, .tool-form h2 { display:flex; align-items:center; gap:.45rem; }
+.tool-row, .action, .access-line span, .tool-form h2 { display:flex; align-items:center; gap:.5rem; }
 .tool-row { flex-wrap:wrap; }
 .tool-row > *, .tool-grid > *, .workbench-line, .tool-form, .entry-list > *, .entry-topline > * { min-width:0; }
 .action {
@@ -10,10 +10,11 @@
   border-radius:var(--radius);
   background:var(--surface-primary);
   color:var(--text-primary);
-  padding:.34rem .58rem;
-  min-height:1.9rem;
+  padding:.375rem .625rem;
+  min-height:var(--control-height);
   font:500 .72rem/1.35 var(--font-inter),sans-serif;
   text-decoration:none;
+  transition:background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .action:hover:not(:disabled), .action[aria-pressed=true], .action[aria-expanded=true] { background:var(--gold-tint); color:var(--gold-bright); border-color:var(--gold); }
 .action:disabled { cursor:not-allowed; opacity:.6; }
@@ -22,12 +23,15 @@
 .action svg { flex:none; }
 .tool-form { display:grid; gap:.8rem; grid-template-columns:minmax(0,1fr); }
 .tool-form label { font-size:.75rem; color:var(--text-secondary); display:grid; gap:.3rem; grid-template-columns:minmax(0,1fr); align-content:start; }
-.tool-form :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+.tool-form :is(input:not([type=checkbox],[type=radio]),textarea) {
   background:var(--canvas); border:1px solid var(--border-strong); border-radius:var(--radius);
   font:400 .8rem/1.5 var(--font-inter),sans-serif; color:var(--text-primary); padding:.45rem .6rem;
-  width:100%; min-width:0; min-height:2.15rem;
+  width:100%; min-width:0; min-height:var(--control-height);
 }
 .tool-form textarea { resize:vertical; font-family:var(--font-jetbrains-mono),monospace; font-size:.72rem; }
+.tool-form input::file-selector-button { margin-inline-end:.625rem; padding:.375rem .625rem; border:1px solid var(--border-strong); border-radius:var(--radius); background:var(--surface-elevated); color:var(--text-primary); cursor:pointer; }
+.tool-form input:hover:not(:disabled)::file-selector-button { border-color:var(--gold); color:var(--gold-bright); }
+.tool-form :is(input,textarea):focus-visible { outline:2px solid var(--gold-bright); outline-offset:2px; }
 .tool-grid { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); }
 .tool-form details, .inspector-body, .private-tools, .tool-row, .workbench-line { font-size:.8rem; line-height:1.55; color:var(--text-secondary); overflow-wrap:anywhere; }
 .tool-form h2, .inspector h2, .private-tools h2 { font:600 1.25rem/1.3 var(--font-display),serif; color:var(--text-primary); }
@@ -51,7 +55,7 @@ body:has(.inspector[open]) { overflow:hidden; }
 .workbench-line button { margin-left:auto; }
 .workbench-line code, .clause code, .regex-entry details code { font-size:.72rem; color:var(--gold-bright); overflow-wrap:anywhere; white-space:pre-wrap; }
 .workbench-line small { font-size:.68rem; }
-.catalogue-toolbar, .farm-toolbar, .access-line { padding:.6rem 0; border-bottom:1px solid var(--border-default); font-size:.7rem; gap:.65rem; }
+.catalogue-toolbar, .farm-toolbar, .access-line { padding:.75rem 0; border-bottom:1px solid var(--border-default); font-size:.7rem; gap:.75rem; }
 .access-line > span, .catalogue-toolbar > span { margin-right:auto; }
 .row-actions { flex:none; gap:.25rem; }
 .row-actions > .action { color:var(--text-secondary); border-color:transparent; background:transparent; min-width:1.85rem; }
@@ -75,7 +79,8 @@ body:has(.inspector[open]) { overflow:hidden; }
 .private-tools .unlock { max-width:27rem; padding:1rem 0; }
 .unlock p { margin:0; }
 .private-tools .unlock > .action { justify-self:start; }
-.farm-master-node .inspect { padding:0; background:none; border-color:transparent; color:var(--gold-bright); font-size:.85rem; justify-content:start; text-align:left; }
+.farm-master-node .inspect { padding:.375rem .625rem; background:transparent; border-color:transparent; color:var(--gold-bright); font-size:.85rem; justify-content:start; text-align:left; }
+.farm-master-node .inspect:is(:hover, :focus-visible) { border-color:var(--gold); background:var(--gold-tint); }
 @media(max-width:54.6875rem) {
   .row-actions {align-self:flex-start;}
   .entry-topline { align-items:flex-start; }

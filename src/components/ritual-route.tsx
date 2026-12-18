@@ -1,14 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Coins, Gift, Hourglass, Repeat2, Route, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, Coins, Gift, Hourglass, Repeat2, Route, ShoppingBag } from "lucide-react";
 import { ritualCities, ritualProliferations } from "@/src/content/ritual";
+import { CheckboxField } from "./form-controls";
 import styles from "./ritual.module.css";
+
+function OmenIcon() {
+  return <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+    <path d="m12 2.5 7.5 5v9l-7.5 5-7.5-5v-9zM4.5 12c4.5-5.5 10.5-5.5 15 0-4.5 5.5-10.5 5.5-15 0Z" />
+    <path d="M12 9.5v5" />
+  </svg>;
+}
 
 const economy = [
   { label: "Earn Tribute", detail: "Clear every altar.", Icon: Coins },
   { label: "Reroll Favours", detail: "Spend on fresh boards.", Icon: Repeat2 },
-  { label: "Find Omens", detail: "See more chances to find one.", Icon: Sparkles },
+  { label: "Find Omens", detail: "See more chances to find one.", Icon: OmenIcon },
   { label: "Defer", detail: "Preserve unaffordable rewards.", Icon: Hourglass },
   { label: "Buy later", detail: "Redeem when affordable.", Icon: ShoppingBag },
 ];
@@ -23,7 +31,7 @@ export function RitualRoute() {
       </ol>
       <div className={styles.routeHeader}>
         <h3>How bonuses build across the Rite</h3>
-        <label><input type="checkbox" checked={extended} onChange={e => setExtended(e.target.checked)} /> Ongoing Chants</label>
+        <CheckboxField checked={extended} onChange={setExtended}>Ongoing Chants</CheckboxField>
       </div>
       <p className={styles.modelNote}>Example route with {maps} maps. Proliferations stay active on subsequent Rite maps. Check the available choices before committing.</p>
       <ol className={styles.route} aria-label="Example Rite maps">

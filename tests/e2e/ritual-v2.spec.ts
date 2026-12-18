@@ -1,3 +1,4 @@
+import { chooseOption } from "./select-field";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -19,11 +20,17 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   const loadout = page.getByRole("list", { name: "Tablet loadout" });
   const meter = page.getByRole("meter");
   await expect(loadout.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) })).toHaveCount(3);
-  await expect(meter).toHaveAttribute("value", "100");
+  await expect(meter).toHaveAttribute("aria-valuenow", "100");
   await page.getByRole("radio", { name: /City Maps/ }).check();
   await expect(loadout.getByRole("heading", { name: "Additional Omen Engine" })).toBeVisible();
-  await page.getByLabel("Additional Omen Engine deferral").selectOption("0");
-  await expect(meter).toHaveAttribute("value", "91.8");
+  await chooseOption(page.getByLabel("Additional Omen Engine deferral"), "0");
+  await expect(meter).toHaveAttribute("aria-valuenow", "91.8");
+  const partial = page.getByRole("slider", { name: "Partial Translations" });
+  await partial.focus();
+  await partial.press("ArrowRight");
+  await expect(partial).toHaveAttribute("aria-valuetext", "1%");
+  await partial.press("ArrowLeft");
+  await expect(meter).toHaveAttribute("aria-valuenow", "91.8");
   await page.getByRole("button", { name: "Compare with the altar" }).click();
   await page.getByLabel("Unmodified deferral fee").fill("100");
   await page.getByLabel("Observed deferral fee").fill("10");
@@ -33,6 +40,9 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   await page.getByRole("checkbox", { name: "Ongoing Chants" }).check();
   await expect(route.getByRole("listitem")).toHaveCount(6);
   await expect(route.getByText("Carries 4 prior bonuses")).toBeVisible();
+  const jado = page.getByRole("button", { name: /T1 · Trove Seekers/ });
+  await jado.hover();
+  expect(await jado.evaluate(el => Number.parseFloat(getComputedStyle(el).paddingInlineStart))).toBeGreaterThanOrEqual(8);
   const filters = page.getByRole("button", { name: "Tablet roles", exact: true });
   await filters.click();
   const combination = page.locator("article.regex-entry").filter({ has: page.getByRole("heading", { name: "Omen Chance + Reduced Reroll Cost", exact: true }) });
@@ -66,14 +76,14 @@ test("Ritual v2 planner keeps each variant's pastes and saves the selected setup
   await session.getByRole("button", { name: "New session" }).click();
   await session.getByLabel("Session name").fill("Ritual v2 City coverage");
   await session.getByRole("textbox", { name: "Waystone", exact: true }).fill("Waystone (Tier 15)");
-  await session.getByRole("combobox", { name: "Active Tablet slots" }).selectOption("3");
+  await chooseOption(session.getByRole("combobox", { name: "Active Tablet slots" }), "3");
   await session.getByRole("textbox", { name: "Tablet 1 · Reroll Engine" }).fill(reroll);
   await session.getByRole("textbox", { name: "Tablet 2 · Omen Engine" }).fill(omen);
   await session.getByRole("textbox", { name: "Tablet 3 · Freedom of Faith" }).fill(freedom);
   await expect(session.getByText("Item requirements met", { exact: true })).toBeVisible();
   await session.getByRole("radio", { name: /City Maps/ }).check();
   await expect(session.getByText("Item requirements unmet", { exact: true })).toBeVisible();
-  await session.getByRole("combobox", { name: "Active Tablet slots" }).selectOption("4");
+  await chooseOption(session.getByRole("combobox", { name: "Active Tablet slots" }), "4");
   const third = session.getByRole("textbox", { name: "Tablet 3 · Additional Omen Engine" });
   await third.fill(alternative);
   await expect(session.getByRole("textbox", { name: "Tablet 4 · Freedom of Faith" })).toHaveValue(freedom);

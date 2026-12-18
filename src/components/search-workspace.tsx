@@ -143,7 +143,7 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
             <GuideSearchResults guides={guides} query={query} />
             <GuideSearchResults guides={archived} query={query} archived />
             {retiredOnly &&
-              <button className="action" onClick={()=>setFilter("historical")}>View retired matches in History</button>}
+              <Button className="action" onClick={()=>setFilter("historical")}>View retired matches in History</Button>}
             <div className="entry-list">
               {results.length ? (
                 results.map(({ entry, section }) => (

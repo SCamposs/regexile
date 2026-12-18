@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import { useEffect, useId, useState } from "react";
 import { Check, CircleHelp, CircleX } from "lucide-react";
 import { CopyButton } from "@/src/components/copy-button";
@@ -16,6 +18,7 @@ import {
 import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
 import { ritualRevision, ritualTabletRoles, ritualVariants } from "@/src/domain/farms/ritual";
 import { RitualDeferral, RitualVariantSelect } from "./ritual-setup";
+import { CheckboxField, SelectField, Textarea } from "./form-controls";
 import styles from "./farm-planner.module.css";
 
 type Item = { id: string; raw: string; name?: string };
@@ -41,10 +44,8 @@ function Checklist({ title, steps, checked, onChange }: {
       <legend>{title} · {checked.length}/{steps.length}</legend>
       <div className={styles.grid}>
         {steps.map(step => (
-          <label key={step.id} className={styles.tick}>
-            <input type="checkbox" checked={checked.includes(step.id)} onChange={() => onChange(toggle(checked, step.id))} />
-            {step.label}
-          </label>
+          <CheckboxField key={step.id} className={styles.tick} checked={checked.includes(step.id)}
+            onChange={() => onChange(toggle(checked, step.id))}>{step.label}</CheckboxField>
         ))}
       </div>
     </fieldset>
@@ -57,17 +58,14 @@ function Paste({ label, value, items, onChange }: {
   return (
     <div className={styles.paste}>
       <label>{label}
-        <textarea rows={3} spellCheck={false} value={value} placeholder="Paste English item text"
+        <Textarea rows={3} spellCheck={false} value={value} placeholder="Paste English item text"
           onChange={e => onChange(e.target.value)} />
       </label>
       {items.length > 0 && (
-        <select aria-label={"Use saved item for " + label} value="" onChange={e => {
-          const item = items.find(i => i.id === e.target.value);
+        <SelectField label={"Use saved item for " + label} hideLabel value="" onChange={value => {
+          const item = items.find(i => i.id === value);
           if (item) onChange(item.raw);
-        }}>
-          <option value="">Select a saved item…</option>
-          {items.map(i => <option key={i.id} value={i.id}>{i.name || i.raw.split("\n")[0]}</option>)}
-        </select>
+        }} options={[{ value: "", label: "Select a saved item…" }, ...items.map(i => ({ value: i.id, label: i.name || i.raw.split("\n")[0] }))]} />
       )}
     </div>
   );
@@ -107,11 +105,10 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
               <div className={styles.row}>
                 <span className={styles.status} data-status={check.status}><Icon size={15} aria-hidden />{labels[check.status]}</span>
                 {requirement.required ? <span>{check.label}</span> : (
-                  <label className={styles.tick}>
-                    <input type="checkbox" checked={check.required}
-                      onChange={() => onChange({ ...input, extraRequirements: toggle(extras, check.id) })} />
+                  <CheckboxField className={styles.tick} checked={check.required}
+                    onChange={() => onChange({ ...input, extraRequirements: toggle(extras, check.id) })}>
                     Require {check.label}
-                  </label>
+                  </CheckboxField>
                 )}
                 <span className={styles.assigned}>{check.items.join(" · ") || (check.required ? "Check input" : "Optional")}</span>
               </div>
@@ -156,18 +153,16 @@ function Preparation({ draft, current, items, edit }: {
       } })} />}
       <div className={styles.grid}>
         <label>Atlas context
-          <textarea value={draft.context} rows={2} maxLength={2000} placeholder="Region, route, Atlas choices, consumables…"
+          <Textarea value={draft.context} rows={2} maxLength={2000} placeholder="Region, route, Atlas choices, consumables…"
             onChange={e => edit({ context: e.target.value })} />
         </label>
-        <label>Active Tablet slots
-          <select value={input.slots ?? ""} onChange={e => edit({
-            input: { ...input, slots: e.target.value === "" ? undefined : Number(e.target.value) },
-          })}>
-            <option value="">Check the device…</option>
-            {(ritual ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map(n => <option value={n} key={n}>{n}</option>)}
-            {!ritual && input.slots === 4 && <option value={4}>4 · historical</option>}
-          </select>
-        </label>
+        <SelectField label="Active Tablet slots" value={input.slots ?? ""} onChange={value => edit({
+          input: { ...input, slots: value === "" ? undefined : Number(value) },
+        })} options={[
+          { value: "", label: "Check the device…" },
+          ...(ritual ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map(n => ({ value: String(n), label: String(n) })),
+          ...(!ritual && input.slots === 4 ? [{ value: "4", label: "4 · historical" }] : []),
+        ]} />
       </div>
       <Checklist title="Preparation" steps={recipe.preparation} checked={draft.prepared}
         onChange={prepared => edit({ prepared })} />
@@ -207,10 +202,10 @@ function Execution({ draft, current, edit }: { draft: SessionDraft; current: boo
       <p className={styles.next} role="status">{next ? "Next · " + next.label : "All steps checked. Count this map once you finish it."}</p>
       <Checklist title="Map checklist" steps={steps} checked={draft.completed} onChange={completed => edit({ completed })} />
       <div className={styles.actions}>
-        <button type="button" className={styles.action} disabled={draft.maps >= 1e7}
-          onClick={() => edit({ maps: draft.maps + 1, completed: [] })}>Finish map</button>
-        <button type="button" className={styles.action} disabled={!draft.maps}
-          onClick={() => edit({ maps: draft.maps - 1 })}>Subtract one map</button>
+        <Button type="button" className={styles.action} disabled={draft.maps >= 1e7}
+          onClick={() => edit({ maps: draft.maps + 1, completed: [] })}>Finish map</Button>
+        <Button type="button" className={styles.action} disabled={!draft.maps}
+          onClick={() => edit({ maps: draft.maps - 1 })}>Subtract one map</Button>
         <span>Finishing clears map steps and keeps preparation.</span>
       </div>
     </section>
@@ -255,7 +250,7 @@ function Amount({ label, value, onChange, integer = false }: {
 }) {
   return (
     <label>{label}
-      <input type="number" min={0} step={integer ? 1 : "any"} inputMode={integer ? "numeric" : "decimal"}
+      <Input type="number" min={0} step={integer ? 1 : "any"} inputMode={integer ? "numeric" : "decimal"}
         value={value === undefined || Number.isNaN(value) ? "" : value}
         onChange={e => onChange(e.target.valueAsNumber)} />
     </label>
@@ -285,7 +280,7 @@ function PrivateLog({ log, others, setLog }: {
   function currency(value: string | undefined, change: (value?: string) => void) {
     return (
       <label>Currency
-        <input list={currencies} maxLength={100} placeholder={log.unit || "Session unit"} value={value ?? ""}
+        <Input list={currencies} maxLength={100} placeholder={log.unit || "Session unit"} value={value ?? ""}
           onChange={e => change(e.target.value || undefined)} />
       </label>
     );
@@ -296,11 +291,11 @@ function PrivateLog({ log, others, setLog }: {
       <p>Map totals follow the run checklist. Use one league per session. Enter totals for paid costs and sales, then price remaining stock per item.</p>
       <div className={styles.grid}>
         <label>League
-          <input maxLength={100} placeholder="Exact league name" readOnly={locked} value={log.league}
+          <Input maxLength={100} placeholder="Exact league name" readOnly={locked} value={log.league}
             onChange={e => patch({ league: e.target.value })} />
         </label>
         <label>Accounting unit
-          <input maxLength={100} readOnly={locked} value={log.unit}
+          <Input maxLength={100} readOnly={locked} value={log.unit}
             onChange={e => patch({ unit: e.target.value })} />
         </label>
         <Amount label="Active minutes" value={log.minutes} onChange={minutes => patch({ minutes: optional(minutes) })} />
@@ -327,9 +322,9 @@ function PrivateLog({ log, others, setLog }: {
               </details>
             ) : <p>Older record. No observation details were saved.</p>}
           </div>
-          <button type="button" className={styles.action} onClick={() => patch({ rates: rates.filter(r => r.from !== rate.from) })}>
+          <Button type="button" className={styles.action} onClick={() => patch({ rates: rates.filter(r => r.from !== rate.from) })}>
             Remove {rate.from} rate
-          </button>
+          </Button>
         </div>
       ))}
       {log.league.trim() && log.unit.trim() && (
@@ -342,13 +337,13 @@ function PrivateLog({ log, others, setLog }: {
           <fieldset key={i} className={styles.entry}>
             <legend>Cost {i + 1}</legend>
             <div className={styles.grid}>
-              <label>Resource<input maxLength={100} value={row.name} onChange={e => update({ name: e.target.value })} /></label>
+              <label>Resource<Input maxLength={100} value={row.name} onChange={e => update({ name: e.target.value })} /></label>
               <Amount label="Total paid" value={row.paid} onChange={paid => update({ paid })} />
               <Amount label="Opportunity cost" value={row.opportunity} onChange={amount => update({ opportunity: optional(amount) })} />
               {currency(row.currency, currency => update({ currency }))}
-              <button type="button" className={styles.action} onClick={() => patch({ costs: log.costs.filter((_, j) => j !== i) })}>
+              <Button type="button" className={styles.action} onClick={() => patch({ costs: log.costs.filter((_, j) => j !== i) })}>
                 Remove cost {i + 1}
-              </button>
+              </Button>
             </div>
           </fieldset>
         );
@@ -359,29 +354,29 @@ function PrivateLog({ log, others, setLog }: {
           <fieldset key={i} className={styles.entry}>
             <legend>Loot {i + 1}</legend>
             <div className={styles.grid}>
-              <label>Drop<input maxLength={100} value={row.name} onChange={e => update({ name: e.target.value })} /></label>
+              <label>Drop<Input maxLength={100} value={row.name} onChange={e => update({ name: e.target.value })} /></label>
               <Amount label="Collected" integer value={row.quantity} onChange={quantity => update({ quantity })} />
               <Amount label="Units sold" integer value={row.sold} onChange={sold => update({ sold })} />
               <Amount label="Total sales" value={row.revenue} onChange={revenue => update({ revenue })} />
               <Amount label="Stock price per unit" value={row.stockUnitPrice} onChange={amount => update({ stockUnitPrice: optional(amount) })} />
               {currency(row.currency, currency => update({ currency }))}
-              <label className={styles.tick}><input type="checkbox" checked={row.jackpot} onChange={e => update({ jackpot: e.target.checked })} />Jackpot</label>
+              <CheckboxField className={styles.tick} checked={row.jackpot} onChange={jackpot => update({ jackpot })}>Jackpot</CheckboxField>
               <span>In stock · {Number.isInteger(row.quantity - row.sold) && row.quantity >= row.sold ? row.quantity - row.sold : "—"}</span>
-              <button type="button" className={styles.action} onClick={() => patch({ loot: log.loot.filter((_, j) => j !== i) })}>
+              <Button type="button" className={styles.action} onClick={() => patch({ loot: log.loot.filter((_, j) => j !== i) })}>
                 Remove loot {i + 1}
-              </button>
+              </Button>
             </div>
           </fieldset>
         );
       })}
       <div className={styles.actions}>
-        <button type="button" className={styles.action} disabled={!ready || log.costs.length >= 128}
-          onClick={() => patch({ costs: [...log.costs, { name: "", paid: 0 }] })}>Add cost</button>
-        <button type="button" className={styles.action} disabled={!ready || log.loot.length >= 512}
-          onClick={() => patch({ loot: [...log.loot, { name: "", quantity: 1, sold: 0, revenue: 0, jackpot: false }] })}>Add loot</button>
+        <Button type="button" className={styles.action} disabled={!ready || log.costs.length >= 128}
+          onClick={() => patch({ costs: [...log.costs, { name: "", paid: 0 }] })}>Add cost</Button>
+        <Button type="button" className={styles.action} disabled={!ready || log.loot.length >= 512}
+          onClick={() => patch({ loot: [...log.loot, { name: "", quantity: 1, sold: 0, revenue: 0, jackpot: false }] })}>Add loot</Button>
       </div>
       <label>Session notes
-        <textarea rows={2} maxLength={2000} value={log.notes ?? ""} onChange={e => patch({ notes: e.target.value })} />
+        <Textarea rows={2} maxLength={2000} value={log.notes ?? ""} onChange={e => patch({ notes: e.target.value })} />
       </label>
       {checked.success ? (
         <>
@@ -414,7 +409,7 @@ function Revision({ draft, recipe, edit }: { draft: SessionDraft; recipe: FarmRe
         <p key={group}><strong>{group}</strong> · {rows.join(", ")}</p>
       ))}
       <p>Review the guide before adopting this version. Your pastes, accounting and unchanged steps stay. Recheck changed steps and optional requirements. Save to keep your choice.</p>
-      <button type="button" className={styles.action} onClick={() => edit(updateRecipe(draft, recipe))}>Use this revision</button>
+      <Button type="button" className={styles.action} onClick={() => edit(updateRecipe(draft, recipe))}>Use this revision</Button>
     </details>
   );
 }
@@ -490,49 +485,45 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
     <fieldset className={styles.planner} disabled={pending}>
       <legend className="sr-only">Farm session</legend>
       <div className={styles.toolbar}>
-        <label>Saved sessions
-          <select value={id} onChange={e => select(e.target.value)}>
-            <option value="">New session</option>
-            {sessions.map(row => (
-              <option key={row.id} value={row.id}>{row.name} · {row.updatedAt.slice(0, 16).replace("T", " ")} UTC</option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className={styles.action} onClick={() => select("")}>New session</button>
+        <SelectField label="Saved sessions" value={id} onChange={select} disabled={pending} options={[
+          { value: "", label: "New session" },
+          ...sessions.map(row => ({ value: row.id, label: `${row.name} · ${row.updatedAt.slice(0, 16).replace("T", " ")} UTC` })),
+        ]} />
+        <Button type="button" className={styles.action} onClick={() => select("")}>New session</Button>
         {saved && current && !conflict && (
-          <button type="button" className={styles.action} disabled={dirty} onClick={() => {
+          <Button type="button" className={styles.action} disabled={dirty} onClick={() => {
             open("");
             setDraft(repeatSetup(draft));
             setNotice("New draft with your context and pastes. Recheck items and remaining uses, then save.");
-          }}>Repeat setup</button>
+          }}>Repeat setup</Button>
         )}
       </div>
       {switchTo !== null && (
         <div className={styles.actions} role="alert">
           <span>Switching discards unsaved changes.</span>
-          <button type="button" className={styles.action} onClick={() => setSwitchTo(null)}>Keep editing</button>
-          <button type="button" className={styles.action} onClick={() => open(switchTo)}>Discard and switch</button>
+          <Button type="button" className={styles.action} onClick={() => setSwitchTo(null)}>Keep editing</Button>
+          <Button type="button" className={styles.action} onClick={() => open(switchTo)}>Discard and switch</Button>
         </div>
       )}
       {conflict && (
         <div className={styles.actions} role="alert">
           <span>This session changed elsewhere. Review the latest version or save your draft as a separate session.</span>
-          <button type="button" className={styles.action} onClick={() => select(id)}>Load latest</button>
+          <Button type="button" className={styles.action} onClick={() => select(id)}>Load latest</Button>
           {workspace.canWrite && current &&
-            <button type="button" className={styles.action} onClick={() => store(true)}>Save as new session</button>}
+            <Button type="button" className={styles.action} onClick={() => store(true)}>Save as new session</Button>}
         </div>
       )}
       <div className={styles.toolbar}>
         <label>Session name
-          <input maxLength={100} value={draft.name} onChange={e => edit({ name: e.target.value })} />
+          <Input maxLength={100} value={draft.name} onChange={e => edit({ name: e.target.value })} />
         </label>
         <strong>Maps completed · {draft.maps}</strong>
       </div>
       <div className={styles.actions}>
-        <button type="button" className={styles.action} aria-pressed={preparing}
-          onClick={() => !preparing && edit({ mode: "prepare" })}>Prepare</button>
-        <button type="button" className={styles.action} aria-pressed={!preparing}
-          onClick={() => preparing && edit({ mode: "run" })}>Run map</button>
+        <Button type="button" className={styles.action} aria-pressed={preparing}
+          onClick={() => !preparing && edit({ mode: "prepare" })}>Prepare</Button>
+        <Button type="button" className={styles.action} aria-pressed={!preparing}
+          onClick={() => preparing && edit({ mode: "run" })}>Run map</Button>
         <details>
           <summary>Recipe · {draft.recipe.version}</summary>
           <ul className={styles.sources}>
@@ -553,20 +544,20 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
           {removeLog ? (
             <div className={styles.actions}>
               <span>This clears all log entries from the current draft.</span>
-              <button type="button" className={styles.action} onClick={() => setRemoveLog(false)}>Keep log</button>
-              <button type="button" className={styles.action} onClick={() => {
+              <Button type="button" className={styles.action} onClick={() => setRemoveLog(false)}>Keep log</Button>
+              <Button type="button" className={styles.action} onClick={() => {
                 edit({ log: undefined });
                 setRemoveLog(false);
-              }}>Clear log</button>
+              }}>Clear log</Button>
             </div>
-          ) : <button type="button" className={styles.action} onClick={() => setRemoveLog(true)}>Remove private log</button>}
+          ) : <Button type="button" className={styles.action} onClick={() => setRemoveLog(true)}>Remove private log</Button>}
         </>
-      ) : <button type="button" className={styles.action} onClick={() => edit({
+      ) : <Button type="button" className={styles.action} onClick={() => edit({
         log: { league: "", unit: "Exalted Orb", maps: draft.maps, costs: [], loot: [] },
-      })}>Add private log</button>}
+      })}>Add private log</Button>}
       <div className={styles.footer}>
-        <button type="button" className={styles.save} disabled={!workspace.canWrite || Boolean(conflict)}
-          onClick={() => store()}>{pending ? "Saving…" : "Save session"}</button>
+        <Button type="button" className={styles.save} disabled={!workspace.canWrite || Boolean(conflict)}
+          onClick={() => store()}>{pending ? "Saving…" : "Save session"}</Button>
         <span role="status">{!workspace.canWrite ? "Read-only access" : notice || (dirty ? "Unsaved changes" : "Private workspace")}</span>
       </div>
       {failure && <p role="alert" className={styles.warn}>{failure}</p>}

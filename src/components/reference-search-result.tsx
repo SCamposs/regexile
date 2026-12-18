@@ -12,7 +12,7 @@ export function ReferenceSearchResult({ match }: { match: ReturnType<typeof find
   return (
     <section className={styles.guides} aria-label="Reference topics">
       <h2>Reference</h2>
-      <Link href={match.href} onNavigate={event => {
+      <Link href={match.href} className={styles.guideLink} onNavigate={event => {
         if (window.location.pathname !== match.path) return;
         event.preventDefault();
         window.history.pushState(null, "", match.href);
