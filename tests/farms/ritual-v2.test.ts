@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getRegexEntry } from "@/src/content/regex";
+import { ritualCraftSearches } from "@/src/content/ritual-crafting";
 import { checkFarm, getCurrentFarmRecipe, getFarmRecipe, type FarmInput } from "@/src/domain/farms";
 import { estimateRitualDeferral, readFreedomCost, ritualRevision } from "@/src/domain/farms/ritual";
 import { comparableLogs, createSession, sessionDraftSchema, updateRecipe, type Session } from "@/src/domain/farms/session";
@@ -63,6 +64,48 @@ test("new filter grouping distinguishes AND from OR against English text", () =>
   assert.equal(matchSearch(either, "Pack Size: +20%"), true);
   assert.equal(matchSearch(either, "Monster Rarity: +20%"), true);
   assert.equal(matchSearch(either, "Item Rarity: +20%"), false);
+});
+
+test("contextual Ritual crafting searches keep exact clipboard syntax and cover legal affix rolls", () => {
+  const bulk = ritualCraftSearches.bulk.value;
+  const rerollEngine = ritualCraftSearches["ritual-rerolls-deferral"].value;
+  const omenEngine = ritualCraftSearches["ritual-omen-deferral"].value;
+  assert.equal(bulk, String.raw`"favours \d+ add|deferring favours|be omens"`);
+  assert.equal(rerollEngine, String.raw`"favours \d+ add" "deferring favours"`);
+  assert.equal(omenEngine, '"be omens" "deferring favours"');
+  assert.equal(ritualCraftSearches.freedom.value, '"freedom of faith"');
+
+  const rerolls = (roll: number) => `Ritual Altars in Map allow rerolling Favours ${roll} additional ${roll === 1 ? "time" : "times"}`;
+  const omenChance = (roll: number) => `Ritual Favours in Map have ${roll}% increased chance to be Omens`;
+  for (const roll of [1, 2, 3]) {
+    assert.ok(matchSearch(bulk, rare(rerolls(roll))));
+    assert.ok(!matchSearch(rerollEngine, rare(rerolls(roll))));
+    for (let cost = 20; cost <= 30; cost++) {
+      assert.ok(matchSearch(bulk, rare(defer(cost))));
+      assert.ok(matchSearch(bulk, rare(rerolls(roll), defer(cost))));
+      assert.ok(matchSearch(rerollEngine, rare(rerolls(roll), defer(cost))));
+      assert.ok(!matchSearch(omenEngine, rare(rerolls(roll), defer(cost))));
+    }
+  }
+  for (let roll = 35; roll <= 70; roll++) {
+    assert.ok(matchSearch(bulk, rare(omenChance(roll))));
+    assert.ok(!matchSearch(omenEngine, rare(omenChance(roll))));
+    for (let cost = 20; cost <= 30; cost++) {
+      assert.ok(matchSearch(bulk, rare(omenChance(roll), defer(cost))));
+      assert.ok(matchSearch(omenEngine, rare(omenChance(roll), defer(cost))));
+      assert.ok(!matchSearch(rerollEngine, rare(omenChance(roll), defer(cost))));
+    }
+  }
+  for (const item of [rare(rerolls(3), omenChance(70)), rare(rerollCost, omenChance(55)), rare(defer(28), rerollCost)]) {
+    assert.ok(matchSearch(bulk, item));
+    assert.ok(!matchSearch(rerollEngine, item));
+    assert.ok(!matchSearch(omenEngine, item));
+  }
+  assert.ok(!matchSearch(bulk, rare(rerollCost, "Players in Map gain 25% increased Experience")));
+  for (let cost = 10; cost <= 15; cost++) {
+    assert.ok(matchSearch(ritualCraftSearches.freedom.value, freedom.replace("10%", `${cost}%`)));
+  }
+  assert.ok(!matchSearch(ritualCraftSearches.freedom.value, reroll));
 });
 
 test("explicit recipe upgrades preserve old drafts, while variant cohorts stay separate", () => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
+import brand from "../src/brand.json";
 
 import "./globals.css";
 import "./tools.css";
@@ -24,7 +25,8 @@ const displayFallback = Cormorant_Garamond({
 });
 
 const siteDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "regexile-pi.vercel.app";
-const socialImage = { url: "/brand/regexile-share-v1.png", width: 1200, height: 630, alt: "Regexile" };
+const { share, symbol } = brand;
+const socialImage = { url: `/brand/${share.file}`, width: share.width, height: share.height, alt: "Regexile" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(`https://${siteDomain}`),
@@ -36,7 +38,7 @@ export const metadata: Metadata = {
     "Ready-to-copy Path of Exile 2 regex patterns and operational farming guides for maps, tablets, Ritual, Expedition, Delirium, Breach and more.",
   applicationName: "Regexile",
   icons: {
-    icon: { url: "/brand/regexile-symbol-v1.svg", type: "image/svg+xml", sizes: "any" },
+    icon: { url: `/brand/${symbol.file}`, type: "image/svg+xml", sizes: "any" },
     apple: { url: "/brand/regexile-apple-touch-180-v1.png", type: "image/png", sizes: "180x180" },
   },
   appleWebApp: {

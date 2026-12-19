@@ -7,7 +7,10 @@ import { Activity, ArrowUpRight, Check, CircleAlert, Copy, Expand, Minus, Pin, S
 import { request, sendWindowAction, subscribe, type Capture, type CharacterState, type Hotkey, type WindowState } from "./protocol";
 import { CaptureGuide, CharacterDetails, Equipment, Keys, Pending, ProfilePicker, Setup, type Act } from "./sections";
 import { fieldLabel, timeLabel } from "./fields";
+import brand from "../../src/brand.json";
 import "./styles.css";
+
+const { lockup, symbol } = brand;
 
 const initialWindow: WindowState = { maximized: false, pinned: false, compact: false };
 const initialState: CharacterState = { profiles: [], activeId: null, active: null, accessEnabled: false };
@@ -18,8 +21,9 @@ function Titlebar({ state }: { state: WindowState }) {
       if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
     }} onDoubleClick={() => sendWindowAction("window.maximize")}>
       <picture>
-        <source media="(max-width: 400px)" srcSet="./regexile-symbol-v1.svg" width="27" height="27" />
-        <img src="./regexile-lockup-v1.svg" width="116" height="28" alt="Regexile" draggable={false} />
+        <source media="(max-width: 400px)" srcSet={`./${symbol.file}`} width="27" height="27" />
+        <img src={`./${lockup.file}`} width={116} height={Math.round(116 * lockup.height / lockup.width)}
+          alt="Regexile" draggable={false} />
       </picture>
       <small>Companion</small>
     </div>

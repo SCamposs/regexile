@@ -4,10 +4,10 @@ test("Regexile uses the new mark in desktop and mobile navigation and resolves i
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/maps");
   const logo = page.getByRole("complementary").getByRole("img", { name: "Regexile", exact: true });
-  await expect(logo).toHaveAttribute("src", "/brand/regexile-lockup-v1.svg");
+  await expect(logo).toHaveAttribute("src", "/brand/regexile-lockup-v1.1.svg");
   await logo.evaluate((image: HTMLImageElement) => image.decode());
   const rendered = await logo.boundingBox();
-  expect(rendered!.width / rendered!.height).toBeCloseTo(462.58 / 112, 2);
+  expect(rendered!.width / rendered!.height).toBeCloseTo(439.46 / 112, 2);
 
   const svgIcon = page.locator('link[rel="icon"][type="image/svg+xml"]');
   await expect(svgIcon).toHaveAttribute("href", "/brand/regexile-symbol-v1.svg");
@@ -45,7 +45,7 @@ test("Regexile uses the new mark in desktop and mobile navigation and resolves i
 
   const sharing = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
   expect(sharing.protocol).toBe("https:");
-  expect(sharing.pathname).toBe("/brand/regexile-share-v1.png");
+  expect(sharing.pathname).toBe("/brand/regexile-share-v1.1.png");
   await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", sharing.href);
   await expectPng(sharing.pathname, "1200x630");
 
@@ -54,7 +54,7 @@ test("Regexile uses the new mark in desktop and mobile navigation and resolves i
   const mobile = page.getByRole("dialog", { name: "Regexile navigation" });
   const mobileLogo = mobile.getByRole("img", { name: "Regexile", exact: true });
   await expect(mobileLogo).toBeVisible();
-  await expect(mobileLogo).toHaveAttribute("src", "/brand/regexile-lockup-v1.svg");
+  await expect(mobileLogo).toHaveAttribute("src", "/brand/regexile-lockup-v1.1.svg");
   await mobileLogo.evaluate((image: HTMLImageElement) => image.decode());
   const mobileBrandBox = await mobileLogo.boundingBox();
   const closeBox = await mobile.getByRole("button", { name: "Close navigation" }).boundingBox();

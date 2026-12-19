@@ -9,6 +9,9 @@ import { Check } from "lucide-react";
 import { Disclosure } from "./disclosure";
 import { CheckboxField, NumericField, SelectField, SliderField } from "./form-controls";
 import { gameAssets } from "@/src/content/game-assets";
+import { ritualCraftSearches } from "@/src/content/ritual-crafting";
+import { RecipeRegex } from "./recipe-regex";
+import { RitualCrafting } from "./ritual-crafting";
 import affixes from "@/src/domain/farms/tablet-affixes-1-0-0.json";
 import {
   estimateRitualDeferral, ritualRates, ritualTabletRoles, ritualVariants, type RitualVariant,
@@ -126,13 +129,16 @@ export function RitualSetup() {
   return (
     <>
       <RitualVariantSelect value={variant} onChange={setVariant} />
-      <ol className={styles.loadout} aria-label="Tablet loadout">
+      <ol id="ritual-tablet-loadout" className={styles.loadout} aria-label="Tablet loadout">
         {ritualTabletRoles(variant).map((role, i) => {
           const art = role.filter ? gameAssets.ritualTablet : gameAssets.freedomOfFaith;
           return <li key={role.label}>
             <Image src={art.src} alt="" width={44} height={44} />
             <div><small>Slot {i + 1} · {role.filter ? "Rare Ritual Tablet" : "Unique Ritual Tablet"}</small>
-              <h3>{role.label}</h3>
+              <div className={styles.tabletTitle}>
+                <h3>{role.label}</h3>
+                <RecipeRegex title={role.label} searches={[ritualCraftSearches[role.filter ?? "freedom"]]} />
+              </div>
               {role.filter ? <ul>
                 <li>{i === 0 ? "+3 additional Favour rerolls" : "60–70% increased Omen chance"}</li>
                 <li>{targetDeferral}–30% reduced Deferral Cost</li>
@@ -144,6 +150,7 @@ export function RitualSetup() {
       <p className={styles.modelNote}>These are target rolls. Start with legal rolls that cover the same roles. {variant === "city"
         ? "The third Rare Tablet can use Omen Chance + Reduced Reroll Cost once the other two cover deferral at the altar."
         : "Patient Devotion and Tablet effect help close the gap to free deferral with two Rare Tablets."}</p>
+      <RitualCrafting />
       <RitualDeferral key={variant} variant={variant} />
       <Disclosure className={styles.detailsControl} label="Ritual suffixes and useful prefixes">
         <p className={styles.modelNote}>On rare Tablets use up to two prefixes and two suffixes within the unlocked total modifier cap. A modifier family can appear once per Tablet. Rare crafting and higher total caps come from Environment of the Exceptional and Divine Power.</p>
