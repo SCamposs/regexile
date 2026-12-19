@@ -1,4 +1,5 @@
 import type { FarmGuide, FarmSource } from "./farms";
+import { ritualAtlas } from "@/src/content/ritual-atlas";
 import { gameAssets } from "@/src/content/game-assets";
 import { ritualEconomyFilter, ritualRevision } from "@/src/domain/farms/ritual";
 
@@ -102,28 +103,13 @@ export const ritualGuide: FarmGuide = {
         { name: "Civil Turmoil", detail: "Burning Monolith, area level 75+. City pack size and additional rare packs, with a chance for an Abandoned City. It connects to History of the Precursors." },
       ] },
     ] },
-    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: "Start at Tempting Offers and follow Increased Tribute to Patient Devotion. Unlock the Bodach-gated options as they become available.", groups: [
-      { label: "Core economy and the Rite", nodes: [
-        { name: "Patient Devotion", detail: "50% reduced deferral cost and deferred Favours reappear 50% sooner. Connects through Increased Tribute from Tempting Offers." },
-        { name: "Tempting Offers", detail: "Adds one Favour reroll. Nearby Tribute passives are part of the route." },
-        { name: "Magnanimous Offerings", detail: "20% chance of a free reroll. Requires defeating the Ritual Pinnacle Boss." },
-        { name: "Mysterious Rites", detail: "8% chance for the Queen’s Ritual, with extra choices, 10 extra Omens on the first board and an additional Idol. Requires defeating the Ritual Pinnacle Boss." },
-        { name: "Ongoing Chants", detail: "Adds a sixth map to the Rite." },
-        { name: "Umbral Gathering", detail: "Rite map choices have a 20% chance of an additional modifier." },
-      ] },
-      { label: "Tribute and density", nodes: [
-        { name: "Reborn in Shadow", detail: "Revived monsters have 40% increased chance to be Magic and 40% increased chance to be Rare." },
-        { name: "From the Mists", detail: "An additional Wildwood pack in Rituals." },
-        { name: "Bring Forth the Unseen", detail: "15% chance for an altar to sit on a Summoning Circle and summon an additional boss." },
-        { name: "Between Two Worlds", detail: "Ritual Altars spawn a Wildwood Wisp." },
-        { name: "Ancient Enmities", detail: "Spirit-Influenced or Possessed sacrifices grant 25% increased Tribute, and Azmeri Spirits prefer Ritual circles." },
-        { name: "Increased Tribute", detail: "Each small passive adds 5% Tribute from sacrifices. Pick up the connected nodes while routing to notables." },
-      ] },
-      { label: "Chase rewards and deferral recovery", nodes: [
-        { name: "Hour of the Nameless", detail: "The Rite can rarely offer specific high-value uniques. Examples worth looking for include Headhunter and Mageblood." },
-        { name: "Spreading Darkness", detail: "Unique Favours have a 50% chance to come from the category set by the Ritual type. Item availability remains random." },
-        { name: "Traveller’s Woe · Tainted", detail: "Weights Tainted Rituals, which favour Belts, Charms and Flasks with Spreading Darkness. It connects to Spreading Darkness through Increased Tribute." },
-        { name: "Royal Lenience", detail: "Recover a deferral using Tribute already offered to the King. This route costs 500% more Offered Tribute." },
+    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: "Use the same Ritual tree for Standard and City maps.", tree: ritualAtlas, groups: [
+      { label: "Which passives matter most?", nodes: [
+        { name: "Tempting Offers → Patient Devotion", detail: "Take this branch first. It gives you another board and lets you protect expensive Favours before committing Tribute to rerolls." },
+        { name: "Ongoing Chants", detail: "Prioritise it after starting the Rite if your build can clear the longer chain. The last map carries the most prior bonuses." },
+        { name: "Magnanimous Offerings and Mysterious Rites", detail: "After The Bodach, take these for more boards per Tribute budget and a chance at the Queen’s Omen board." },
+        { name: "Traveller’s Woe · Tainted and Spreading Darkness", detail: "Use this branch when chasing belts, charms or flasks alongside Omens. Spreading Darkness requires The Bodach." },
+        { name: "Royal Lenience", detail: "Spend the extra points only if you need a fallback for a deferral you would otherwise lose." },
       ] },
     ] },
     { type: "master", title: "Jado and Cryptic Keys", name: "Jado", portrait: gameAssets.jado, required: [

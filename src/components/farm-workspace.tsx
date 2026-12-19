@@ -29,6 +29,7 @@ import { ReferenceSearchResult } from "@/src/components/reference-search-result"
 import { expeditionTopic } from "@/src/content/reference-topics";
 import { RitualSetup } from "./ritual-setup";
 import { RitualCities, RitualRoute } from "./ritual-route";
+import { MechanicTree } from "./mechanic-tree";
 import ritualStyles from "./ritual.module.css";
 
 const FarmPlanner = dynamic(()=>import("./farm-planner"),{loading:()=> <p role="status">Opening session planner…</p>});
@@ -121,7 +122,8 @@ function FarmSectionContent({ section, sectionId, revision, compact }: {
   if (section.type === "atlas-priorities") {
     return <section className="farm-section" aria-labelledby={sectionId}>
       <SectionHeading id={sectionId} title={section.title} description={section.description} />
-      {section.groups.map(({ label, nodes }) => <Disclosure key={label} label={label} className={ritualStyles.detailsControl}>
+      {section.tree && <MechanicTree key={section.tree.name} data={section.tree} />}
+      {section.groups.map(({ label, nodes }) => <Disclosure key={label} label={label} className={section.tree ? ritualStyles.treeNotes : ritualStyles.detailsControl}>
         <dl className={`farm-guidance-list ${ritualStyles.atlasNotes}`}>{nodes.map(({ name, detail }) => (
           <div className="farm-guidance-row" key={name}>
             <span className="guidance-marker" aria-hidden="true" />

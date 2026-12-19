@@ -1,5 +1,6 @@
 import type { GameAsset } from "@/src/content/game-assets";
 import { ritualGuide } from "@/src/content/ritual";
+import type { MechanicTreeData } from "@/src/domain/mechanic-tree";
 
 export type { GameAsset } from "@/src/content/game-assets";
 
@@ -46,6 +47,7 @@ export type FarmSection =
       title: string;
       description: string;
       groups: { label: string; nodes: { name: string; detail: string }[] }[];
+      tree?: MechanicTreeData;
     }
   | {
       type: "master";

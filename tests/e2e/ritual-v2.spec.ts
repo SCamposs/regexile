@@ -8,6 +8,63 @@ const omen = "Rarity: Rare\nRitual Tablet\nRitual Favours in Map have 65% increa
 const alternative = omen.replace("Deferring", "Rerolling");
 const freedom = "Rarity: Unique\nFreedom of Faith\nRitual Tablet\nCan Reroll Favours at Ritual Altars in your Maps twice as many times\nFavours at Ritual Altars in Area costs 10% increased Tribute";
 
+test("Ritual Atlas shows connected routes and lets players inspect nodes with mouse, keyboard and touch", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(url);
+  const tree = page.getByRole("region", { name: "Ritual Atlas tree", exact: true });
+  const graph = tree.getByRole("group", { name: "Atlas nodes" });
+  await expect(graph.getByRole("button")).toHaveCount(37);
+  await tree.getByRole("radio", { name: "Deferral first" }).click();
+  await expect(tree.getByRole("status")).toHaveText("4 highlighted");
+  await tree.getByRole("radio", { name: "Full farm" }).click();
+  await expect(tree.getByRole("status")).toHaveText("30 highlighted");
+
+  const queen = graph.getByRole("button", { name: "Mysterious Rites" });
+  await expect(queen).toHaveAccessibleDescription(/ten extra Omens.*Defeat The Bodach/);
+  await queen.hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toContainText("ten extra Omens");
+  await expect(tooltip).toContainText("Defeat The Bodach");
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+
+  const start = graph.getByRole("button", { name: "Ritual start" });
+  await start.focus();
+  await expect(tooltip).toContainText("The root is free");
+  await start.press("ArrowUp");
+  const focused = page.locator(":focus");
+  await expect(focused).toHaveAccessibleName("Increased Tribute");
+  await expect(tooltip).toContainText("5% increased Tribute");
+  await focused.press("Home");
+  await expect(start).toBeFocused();
+
+  const choice = graph.getByRole("button", { name: "Traveller’s Woe" });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await expect(tree.getByText("Farm choice")).toContainText("Tainted");
+  await tree.getByRole("radio", { name: "Deferral first" }).click();
+  await expect(tree.getByRole("status")).toHaveText("4 highlighted");
+  await expect(choice).toHaveAttribute("data-status", "other");
+  const patient = graph.getByRole("button", { name: "Patient Devotion" });
+  await expect(patient).toHaveAttribute("data-status", "recommended");
+  await patient.click();
+  await tree.getByRole("radio", { name: "Full farm" }).click();
+  await tree.screenshot({ path: ".local/evidence/ritual-v2/atlas-desktop.png", animations: "disabled" });
+
+  const touch = await browser.newPage({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
+  try {
+    await touch.goto(new URL(url, baseURL).href);
+    const mobileTree = touch.getByRole("region", { name: "Ritual Atlas tree", exact: true });
+    await mobileTree.getByRole("button", { name: "Royal Lenience" }).tap();
+    await expect(mobileTree.getByRole("heading", { name: "Royal Lenience", exact: true })).toBeVisible();
+    await expect(mobileTree.getByRole("paragraph").filter({ hasText: "500% more Offered Tribute" })).toBeVisible();
+    await expect.poll(() => touch.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await mobileTree.screenshot({ path: ".local/evidence/ritual-v2/atlas-mobile.png", animations: "disabled" });
+  } finally {
+    await touch.close();
+  }
+});
+
 test("Ritual v2 compares setups, models deferral and changes the Rite sequence", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.addInitScript(() => {

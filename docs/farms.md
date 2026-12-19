@@ -17,6 +17,12 @@ A revisão técnica `poe2-1.0.0-en-2026-12-12.2` está em `/farms/archive/1.0.0/
 
 Abra **Plan a session** na revisão técnica para retomar o espaço privado. O planner surgiu na revisão para 1.0.0 e usa o conjunto de regras dessa revisão. A preparação, as escolhas do Atlas e o registro de resultados dependem de dados que o jogador fornece.
 
+## Revisão das árvores a cada patch
+
+1. A cada patch de PoE2, compare as árvores exibidas no catálogo atual com o export do patch e confira as notas oficiais. Verifique IDs, posições, ligações, efeitos, requisitos de desbloqueio e opções internas. A árvore publicada do Ritual é definida em [ritual-atlas.ts](../src/content/ritual-atlas.ts).
+2. Se houver mudanças, atualize os dados e confira se as rotas recomendadas continuam conectadas, viáveis e coerentes com o farm. Revise o texto do guia quando a estratégia depender dos nós afetados. Se o export ainda não estiver disponível, mantenha o último patch comprovado e registre a checagem como pendente.
+3. Registre o patch conferido e a revisão do export na documentação do guia, inclusive quando a árvore estiver igual. Preserve as revisões arquivadas. Rode a checagem de conteúdo e os testes de navegador do guia depois de alterar a árvore.
+
 ## Percurso
 
 1. Abra Catalyst, desbloqueie o espaço, nomeie a sessão e registre a região e o destino em **Atlas context**. Informe a quantidade de slots efetivamente ativos no dispositivo. Cole uma Waystone e um Tablet por campo ou selecione itens já salvos.

@@ -20,6 +20,7 @@
 .calculator { margin-block: 1rem .5rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-primary); }
 .detailsControl { margin-top: .75rem; }
 .detailsControl + .detailsControl { margin-top: .375rem; }
+.treeNotes { margin-top: .875rem; }
 .calculatorHeading { margin-block-end: .75rem; }
 .calculatorHeading h3, .routeHeader h3, .routeNotes h3 { font-size: 1rem; font-weight: 650; }
 .calculatorHeading p { color: var(--text-secondary); font-size: .8rem; margin-top: .16rem; }

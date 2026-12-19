@@ -37,6 +37,8 @@ Foram verificadas as arestas do export atual com busca a partir das raízes. As 
 - Cartography é uma opção de History of the Precursors. Após o Burning Monolith, aplica-se a áreas City elegíveis de nível 75+ e reduz o efeito explícito dos Tablets em 25%. Verifique o slot ativo no dispositivo ao entrar em Citadels e áreas especiais. O efeito dos Tablets sobre Increased Waystones Found deixou de escalar Crisis Fragments na 1.0. O Waystone Drop Chance da Waystone continua aplicável.
 - Jado usa um nó por tier. Mysterious Gifts tem chance de 5% em Rare Strongbox Monsters e 1% em Unique Monsters. Nenhuma projeção de Cryptic Keys inclui monstros revividos no altar.
 
+O componente de árvore do guia atual projeta as 37 posições e as 36 conexões da subárvore Ritual do export acima. Os tooltips incluem os requisitos cruzados com [PoE2DB](https://poe2db.tw/us/Ritual) e as opções de [Invigorated Sacrifices](https://poe2k.com/db/passives/atlas-invigorated-sacrifices). A rota **Deferral first** destaca quatro nós sem contar a raiz. **Full farm** destaca 30 nós, com Tainted como opção de Traveller’s Woe. Royal Lenience e seu nó de passagem aparecem como opcionais. O contador mede nós destacados e a árvore ilustra a recomendação do guia, sem importar ou aplicar alocações no jogo.
+
 ## Deferral e validação
 
 - Patient Devotion e o sufixo de deferral têm o stat `map_ritual_defer_reward_tribute_cost_+%`. Freedom of Faith tem `map_ritual_offered_and_defer_rewards_tribute_cost_+%`, com roll de 10–15%. Reduced Reroll Cost usa outro stat.
