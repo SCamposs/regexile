@@ -17,9 +17,11 @@ function Titlebar({ state }: { state: WindowState }) {
     <div className="title-drag" onMouseDown={event => {
       if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
     }} onDoubleClick={() => sendWindowAction("window.maximize")}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- This package uses bundled local images in WebView2. */}
-      <img src="./regexile-symbol.svg" width="27" height="27" alt="" draggable={false} />
-      <span>Regexile <small>Companion</small></span>
+      <picture>
+        <source media="(max-width: 400px)" srcSet="./regexile-symbol-v1.svg" width="27" height="27" />
+        <img src="./regexile-lockup-v1.svg" width="116" height="28" alt="Regexile" draggable={false} />
+      </picture>
+      <small>Companion</small>
     </div>
     <div className="window-actions" role="group" aria-label="Controles da janela">
       <Button className="window-button pin" aria-label="Fixar janela" aria-pressed={state.pinned}

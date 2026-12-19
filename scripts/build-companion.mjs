@@ -24,7 +24,8 @@ await build({
   external:["./fonts/*"],
 });
 copyFileSync("desktop/ui/index.html",join(ui,"index.html"));
-copyFileSync("public/brand/regexile-symbol.svg",join(ui,"regexile-symbol.svg"));
+for (const name of ["regexile-lockup-v1.svg","regexile-symbol-v1.svg"])
+  copyFileSync(join("public/brand",name),join(ui,name));
 for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE.txt"])
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 

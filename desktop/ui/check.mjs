@@ -16,7 +16,8 @@ const resources = {
   "/": ["desktop/ui/index.html", "text/html"],
   "/app.js": [resolve(out, "app.js"), "text/javascript"],
   "/app.css": [resolve(out, "app.css"), "text/css"],
-  "/regexile-symbol.svg": ["public/brand/regexile-symbol.svg", "image/svg+xml"],
+  "/regexile-lockup-v1.svg": ["public/brand/regexile-lockup-v1.svg", "image/svg+xml"],
+  "/regexile-symbol-v1.svg": ["public/brand/regexile-symbol-v1.svg", "image/svg+xml"],
   "/fonts/dignitary-grandeur-regular.ttf": ["public/fonts/dignitary-grandeur-regular.ttf", "font/ttf"],
 };
 
@@ -113,7 +114,9 @@ try {
     };
   });
   await page.goto("http://companion.test/");
-  await page.locator('.title-drag img[src="./regexile-symbol.svg"]').evaluate(image => image.decode());
+  const brand = page.locator(".title-drag img");
+  await brand.evaluate(image => image.decode());
+  assert.match(await brand.evaluate(image => image.currentSrc), /\/regexile-lockup-v1\.svg$/);
   const settings = page.getByRole("button", { name: "Configurar atalho" });
   await settings.click().catch(async error => {
     throw new Error([error.message, await page.locator("body").innerText(), ...issues].join("\n"));
@@ -215,6 +218,8 @@ try {
   assert.deepEqual(desktopAxe.violations.map(issue => issue.id), []);
   await page.getByRole("button", { name: /Campos sem leitura/ }).click();
   await page.setViewportSize({ width: 330, height: 390 });
+  await page.waitForFunction(() => document.querySelector(".title-drag img").currentSrc.endsWith("/regexile-symbol-v1.svg"));
+  await brand.evaluate(image => image.decode());
   await page.screenshot({ path: resolve(out, "small.png") });
   assert.equal(await page.locator("body").evaluate(body => body.scrollWidth <= body.clientWidth), true);
   assert.equal(await page.locator(".scroll-viewport").evaluate(view => view.scrollHeight > view.clientHeight), true);
