@@ -1,29 +1,77 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import brand from "../src/brand.json" with { type: "json" };
 import { prepareWebView2 } from "./webview2-sdk.mjs";
-import { buildPanelCapture } from "./build-panel-capture.mjs";
 
 if (process.platform!=="win32" || process.arch!=="x64") throw new Error("Build on Windows x64.");
-const out=resolve(process.argv[2]??"build/companion-v2");
+const out=resolve(process.argv[2]??"build/companion-managed");
 const ui=join(out,"ui");
+const engineSource=resolve(".local/engine-desktop");
+const engine=join(out,"engine");
+const engineFiles=["host.exe","LICENSE.md","runtime.json","src/HeadlessWrapper.lua","runtime/lua51.dll","runtime/lua-utf8.dll"];
+if(engineFiles.some(name=>!existsSync(join(engineSource,name))))
+  throw new Error("Prepare the pinned PoB2 engine with powershell -File scripts/engine/setup.ps1 -Desktop before building the Companion.");
 mkdirSync(join(ui,"fonts"),{recursive:true});
+mkdirSync(join(ui,"game-assets"),{recursive:true});
 mkdirSync(join(out,"pob"),{recursive:true});
+mkdirSync(engine,{recursive:true});
+for(const name of ["src","runtime","host.exe","LICENSE.md","runtime.json"]) cpSync(join(engineSource,name),join(engine,name),{recursive:true});
+copyFileSync("scripts/engine/calculate.lua",join(engine,"calculate.lua"));
+for(const name of ["poe2-tree-1-0.json","poe2-passives-1-0.webp"])
+  copyFileSync(join("public/game-assets",name),join(ui,"game-assets",name));
+const treeLayout=execFileSync(join(engine,"host.exe"),[resolve("scripts/engine/export-tree.lua")],{
+  cwd:join(engine,"src"),encoding:"utf8",windowsHide:true,maxBuffer:16*1024*1024,
+});
+const parsedTreeLayout=JSON.parse(treeLayout);
+if(parsedTreeLayout.source!=="pob2" || parsedTreeLayout.version!=="1.0.0")
+  throw new Error("Unexpected layout from the pinned PoB2 passive tree.");
+writeFileSync(join(ui,"game-assets","poe2-pob-tree-1-0.json"),treeLayout);
 copyFileSync("desktop/pob/regexile-link.lua",join(out,"pob","regexile-link.lua"));
+execFileSync("gcc",["-O2","-Wall","-Werror","-municode","-o",join(out,"pob","background.exe"),"desktop/pob/background.c","-luser32"],
+  {windowsHide:true,stdio:"inherit"});
 const framework=join(process.env.SystemRoot,"Microsoft.NET/Framework64/v4.0.30319");
 
-const bundle={bundle:true,tsconfig:"tsconfig.json",legalComments:"eof",logLevel:"warning"};
-await build({
+const bundle={bundle:true,tsconfig:"tsconfig.json",legalComments:"eof",logLevel:"warning",metafile:true};
+const services=await build({
   ...bundle,entryPoints:{bridge:"src/companion/desktop-bridge.ts",mcp:"src/companion/stdio.ts"},
   outdir:out,outExtension:{".js":".cjs"},platform:"node",format:"cjs",target:"node22",
 });
-await build({
+const renderer=await build({
   ...bundle,entryPoints:["desktop/ui/index.tsx"],outfile:join(ui,"app.js"),platform:"browser",
   target:"chrome120",format:"iife",jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'},
   external:["./fonts/*"],
 });
+const packageRoots=new Set();
+for(const {metafile} of [services,renderer]) {
+  for(const {inputs} of Object.values(metafile.outputs)) {
+    for(const [input,{bytesInOutput}] of Object.entries(inputs)) {
+      if(!bytesInOutput) continue;
+      const root=input.match(/^(.*\bnode_modules\/(?:@[^/]+\/)?[^/]+)/)?.[1];
+      if(root) packageRoots.add(root);
+    }
+  }
+}
+const notices=[
+  "Regexile Companion — Third-party notices",
+  "",
+  "Path of Building and its bundled dependencies: engine/LICENSE.md",
+  "Microsoft WebView2 SDK: WebView2-LICENSE.txt",
+  "Dignitary Grandeur: ui/fonts/dignitary-grandeur-LICENSE.txt",
+  "Passive skill tree data and artwork: Grinding Gear Games. See the packaged provenance notes.",
+];
+for(const root of [...packageRoots].sort()) {
+  const {name,version}=JSON.parse(readFileSync(join(root,"package.json"),"utf8"));
+  const licenses=readdirSync(root).filter(file=>/^(?:licen[cs]e|notice|copying|copyright)(?:[.-]|$)/i.test(file)).sort()
+    .map(file=>join(root,file));
+  // The saxes npm tarball omits LICENSE even though the tagged source includes it.
+  if(!licenses.length && name==="saxes" && version==="6.0.0") licenses.push("desktop/licenses/saxes-6.0.0.txt");
+  if(!licenses.length) throw new Error(`No third-party notice available for ${name}@${version}.`);
+  notices.push("",`### ${name}@${version}`,...licenses.map(path=>readFileSync(path,"utf8").trim()));
+}
+writeFileSync(join(out,"THIRD-PARTY-NOTICES.txt"),notices.join("\n")+"\n");
+copyFileSync("public/game-assets/SOURCES.md",join(out,"GAME-ASSET-SOURCES.md"));
 copyFileSync("desktop/ui/index.html",join(ui,"index.html"));
 for (const { file: name } of [brand.lockup, brand.symbol])
   copyFileSync(join("public/brand",name),join(ui,name));
@@ -31,7 +79,6 @@ for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 
 const webview=prepareWebView2(out);
-await buildPanelCapture(out);
 const systemRefs=["System","System.Core","System.Web.Extensions","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
 const exe=join(out,"Regexile Companion.exe");
 execFileSync(join(framework,"csc.exe"),[
@@ -39,6 +86,6 @@ execFileSync(join(framework,"csc.exe"),[
   "/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),
   ...systemRefs.map(name=>"/reference:"+join(framework,name+".dll")),
   ...webview.map(path=>"/reference:"+path),
-  resolve("desktop/Host.cs"),resolve("desktop/Capture.cs"),
+  resolve("desktop/Host.cs"),
 ],{stdio:"inherit",windowsHide:true});
 console.log(exe);

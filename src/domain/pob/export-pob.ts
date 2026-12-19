@@ -49,6 +49,18 @@ function omitAnnotations(node: Xml) {
   for (const nested of elements(node)) omitAnnotations(nested);
 }
 
+const calculationSections = new Set(["Build", "Items", "Skills", "Tree", "Calcs", "Config", "Party"]);
+
+/** Keep the data needed by the desktop calculations, including loadout selection. */
+export function buildSnapshotCode(build: PobBuild) {
+  const { root } = readPob(build.original);
+  root.content = elements(root).filter(node=>calculationSections.has(node.name)||node.name==="Loadouts");
+  omitAnnotations(root);
+  const code=deflateSync(serialize(root)).toString("base64url");
+  if(code.length>POB_INPUT_BYTES) throw new Error("Build snapshot exceeds 1 MiB.");
+  return code;
+}
+
 function setAttr(el: Xml | undefined, name: string, value: string | number | null) {
   if (!el) return;
   if (value !== null) el.attrs[name] = String(value);
@@ -93,8 +105,7 @@ function project(build: PobBuild, swaps: readonly PobSwap[], worker: boolean) {
   if (worker) {
     // The local recalculation only needs game state. Omit notes, import metadata,
     // provider URLs, UI state and extension sections from the process input.
-    const sections = new Set(["Build", "Items", "Skills", "Tree", "Calcs", "Config", "Party"]);
-    root.content = elements(root).filter(node => sections.has(node.name));
+    root.content = elements(root).filter(node => calculationSections.has(node.name));
     metadata.attrs.viewMode = "TREE";
     omitAnnotations(root);
     for (const spec of elements(child(root, "Tree"), "Spec")) {

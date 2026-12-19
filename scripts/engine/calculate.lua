@@ -3,6 +3,11 @@ arg = {}
 package.path = "./?.lua;../runtime/lua/?.lua;../runtime/lua/?/init.lua"
 package.cpath = "../runtime/?.dll"
 local xml = io.read("*a")
+local budget, objective, body = xml:match("^REGEXILE_PASSIVES:([1-5]):(%a+)\n(.*)$")
+if budget then
+  assert(objective == "damage" or objective == "defence", "objective")
+  xml, budget = body, tonumber(budget)
+end
 assert(#xml <= 4194304, "input too large")
 os.execute, os.remove, os.rename, io.popen = nil, nil, nil, nil
 local open = io.open
@@ -122,7 +127,105 @@ for name, slot in pairs(build.itemsTab.slots) do
     end
   end
 end
-for _, key in ipairs({"Life","EnergyShield","Spirit","FireResist","ColdResist","LightningResist","ChaosResist","AverageHit","TotalDPS","Str","Dex","Int"}) do
-  if type(out[key]) == "number" then result.metrics[key] = out[key] end
+local metrics = {"Life","EnergyShield","Spirit","FireResist","ColdResist","LightningResist","ChaosResist","AverageHit","TotalDPS","TotalEHP","Str","Dex","Int"}
+local function finite(number)
+  return type(number) == "number" and number == number and number < math.huge and number > -math.huge
+end
+for _, key in ipairs(metrics) do
+  if finite(out[key]) then result.metrics[key] = out[key] end
+end
+
+if budget then
+  -- Use the engine's path graph and the same temporary-node calculator used by
+  -- its tree view. Only simulate ordinary shared points, without changing the build.
+  local function regular(node)
+    return node.type == "Normal" or node.type == "Notable" or node.type == "Keystone"
+  end
+  local function eligible(node)
+    return regular(node) and not (node.alloc or node.ascendancyName or node.isGrantedPassive
+      or node.isMultipleChoiceVariant or node.isSwitchable or node.isMastery or node.containJewelSocket
+      or node.conqueredBy or (node.intuitiveLeapLikesAffecting and next(node.intuitiveLeapLikesAffecting)))
+      and spec.tree.nodes[node.id]
+  end
+  local attributeVariants = {}
+  local function allocation(node)
+    if not node.isAttribute then return node end
+    if attributeVariants[node.id] ~= nil then return attributeVariants[node.id] end
+    -- Model Strength consistently. The engine's variant resolver attaches the
+    -- chosen modifiers without allocating the node or changing the live build.
+    local before = spec.hashOverrides[node.id]
+    local index = spec:GetAttributeIndexForNodeId(node.id, "Strength")
+    spec.hashOverrides[node.id] = nil
+    spec:SwitchAttributeNode(node.id, index)
+    local variant = spec.hashOverrides[node.id]
+    spec.hashOverrides[node.id] = before
+    attributeVariants[node.id] = variant or false
+    return variant
+  end
+  local function linked(a, b)
+    for _, neighbour in ipairs(a.linked) do if neighbour == b then return true end end
+    return false
+  end
+  local routes = {}
+  for id, node in pairs(spec.nodes) do
+    local root = node.pathRoot
+    if eligible(node) and node.path and node.pathDist and node.pathDist > 0 and node.pathDist <= budget
+        and root and root.alloc and (root.allocMode or 0) == 0 and not root.ascendancyName
+        and not root.isGrantedPassive and spec.tree.nodes[root.id] then
+      local path, additions, attributes, previous = {root.id}, {}, {}, root
+      local valid = #node.path == node.pathDist
+      for index = #node.path, 1, -1 do
+        local step = node.path[index]
+        if not eligible(step) or not linked(previous, step) then valid = false break end
+        local variant = allocation(step)
+        if not variant then valid = false break end
+        table.insert(path, step.id)
+        if step.isAttribute then table.insert(attributes, step.id) end
+        additions[variant] = true
+        previous = step
+      end
+      if valid and previous == node then
+        table.insert(routes, { nodeId = id, path = path, points = #path - 1, additions = additions, attributes = attributes,
+          priority = node.type == "Normal" and 1 or 0 })
+      end
+    end
+  end
+  table.sort(routes, function(a, b)
+    if a.points ~= b.points then return a.points < b.points end
+    if a.priority ~= b.priority then return a.priority < b.priority end
+    return a.nodeId < b.nodeId
+  end)
+  local maximum = 96
+  local calculate, base = build.calcsTab:GetMiscCalculator()
+  local ranked = {}
+  local examined = math.min(#routes, maximum)
+  local metric = objective == "defence" and "TotalEHP" or "TotalDPS"
+  if not finite(base[metric]) or base[metric] <= 0 then
+    metric = objective == "defence" and "Life" or "AverageHit"
+  end
+  for index = 1, examined do
+    local route = routes[index]
+    local after = calculate({ addNodes = route.additions }, false)
+    local changes = {}
+    for _, key in ipairs(metrics) do
+      if finite(base[key]) and finite(after[key]) and finite(after[key] - base[key]) then
+        changes[key] = after[key] - base[key]
+      end
+    end
+    if finite(base[metric]) and base[metric] > 0 and changes[metric] and changes[metric] > 1e-6 then
+      local percent = changes[metric] / base[metric] * 100
+      local dps = finite(base.TotalDPS) and base.TotalDPS > 0 and changes.TotalDPS and changes.TotalDPS / base.TotalDPS * 100 or nil
+      table.insert(ranked, { nodeId = route.nodeId, path = route.path, points = route.points,
+        changes = changes, metric = metric, percent = percent, percentPerPoint = percent / route.points, attributes = route.attributes,
+        dpsPercent = dps, dpsPercentPerPoint = dps and dps / route.points })
+    end
+  end
+  table.sort(ranked, function(a, b)
+    if a.percentPerPoint ~= b.percentPerPoint then return a.percentPerPoint > b.percentPerPoint end
+    if a.points ~= b.points then return a.points < b.points end
+    return a.nodeId < b.nodeId
+  end)
+  while #ranked > 8 do table.remove(ranked) end
+  result.recommendations = { examined = examined, eligible = #routes, paths = ranked }
 end
 write(json.encode(result))

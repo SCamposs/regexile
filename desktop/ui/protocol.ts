@@ -1,47 +1,52 @@
-export type Observation = {
-  value: number | string;
-  unit?: "percent" | "points";
-};
-
-export type Observed = Observation & {
-  source: string;
-  capturedAt: string;
-};
+import type { BuildFocus } from "../../src/companion/build-focus";
+import type { PobTree } from "../../src/domain/pob/types";
 
 export type Profile = { id: string; label: string };
 export type Character = Profile & {
   pobCharacter?: string;
-  observations: Record<string, Observed>;
-  lastCaptureAt: string | null;
-  unknownFields: string[];
   reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
-  candidates: { id: string; label: string; capturedAt: string; description: string }[];
-  session: { text: string; capturedAt: string }[];
+  focus?: BuildFocus;
 };
-export type PendingCapture = {
-  observedLabel: string | null;
-  fields: Record<string, Observation>;
-  conflicts: string[];
-};
-
-export type Hotkey = "off" | "alt-shift-c" | "alt-shift-i" | "ctrl-shift-j";
 
 export type CharacterState = {
   profiles: Profile[];
   activeId: string | null;
   active: Character | null;
   accessEnabled: boolean;
+  analysisEnabled?: boolean;
   notice?: string;
-  pendingCapture?: PendingCapture;
-  updatedFields?: string[];
   mcpCommand?: string;
-  referenceReloadAvailable?: boolean;
   pobNotice?: string;
-  hotkey?: Hotkey;
+  pobConfigured?: boolean;
 };
 
-export type Capture = { status: "working" | "done" | "error"; message: string };
-export type WindowState = { maximized: boolean; pinned: boolean; compact: boolean };
+export type WindowState = { maximized: boolean; pinned: boolean };
+
+export type BuildMetrics = Record<string, number>;
+export type BuildAnalysis = {
+  profileId:string;
+  importedAt:string;
+  version:string;
+  engineAvailable:boolean;
+  level:number|null;
+  skill:string|null;
+  gear:{ slot:string; description:string }[];
+  skills:{ id:string; label:string }[];
+  skillKey:string|null;
+  tree:PobTree|null;
+  weaponSet:number|null;
+  metrics:BuildMetrics|null;
+  metricsError?:string;
+  unmodelledSlots?:string[];
+  limitations?:string;
+};
+export type BuildComparison = { before:BuildMetrics; after:BuildMetrics; delta:BuildMetrics; limitations:string };
+export type BuildTreeAnalysis =
+  | { status:"calculated"; paths:{
+      nodeId:number; path:number[]; points:number; changes:Record<string,number|undefined>; attributes:number[];
+      metric:string; percent:number; percentPerPoint:number; dpsPercent?:number; dpsPercentPerPoint?:number;
+    }[]; examined:number; eligible:number; limitations:string; unmodelledSlots?:string[] }
+  | { status:"unavailable"; reason:string };
 
 type Response =
   | { id: string; ok: true; data: unknown }
@@ -49,7 +54,6 @@ type Response =
 
 export type HostEvent =
   | { event: "state"; data: CharacterState }
-  | { event: "capture"; data: Capture }
   | { event: "window"; data: WindowState };
 
 type Request = { id: string; action: string; payload?: object };

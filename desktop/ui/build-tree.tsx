@@ -1,0 +1,489 @@
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { LocateFixed, Minus, Plus, Scan, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+  allocations, effectiveAllocation, indexPassives, searchPassives, type Passive, type PassiveIndex,
+} from "../../src/domain/pob/passive-data";
+import type { PobTree } from "../../src/domain/pob/types";
+import "./build-tree.css";
+
+export type TreeRecommendation = {
+  nodeId: number;
+  path: readonly number[];
+  points: number;
+  changes: Record<string, number | undefined>;
+  attributes?: readonly number[];
+  metric?: string;
+  percent?: number;
+  percentPerPoint?: number;
+  dpsPercent?: number;
+  dpsPercentPerPoint?: number;
+};
+
+type BuildTreeProps = {
+  tree?: PobTree | null;
+  weaponSet?: number | null;
+  recommendations?: readonly TreeRecommendation[];
+  status?: string;
+  busy?: boolean;
+  requestRecommendations?: () => void;
+  initialNode?: number;
+};
+
+type View = { x: number; y: number; scale: number };
+type Box = { minX: number; maxX: number; minY: number; maxY: number };
+type Arc = readonly [cx: number, cy: number, radius: number, start: number, end: number];
+type PobGraph = PassiveIndex & { arcs: Record<string, readonly Arc[]> };
+type GraphAsset = { version: string; nodes: Passive[] };
+type PobGraphAsset = GraphAsset & { source: string; arcs: PobGraph["arcs"] };
+type Display = {
+  graph: PobGraph;
+  allocated: Map<number, number>;
+  weaponSet: number | null;
+  recommendations: Map<number, number>;
+  path: readonly number[];
+  selected: number;
+};
+
+const sprite = "./game-assets/poe2-passives-1-0.webp";
+const minScale = .004;
+const maxScale = .48;
+const initialScale = .048;
+const formatter = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const maxSearchResults = 24;
+const emptyRecommendations: readonly TreeRecommendation[] = [];
+const cap = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+const connectorKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+
+function bounds(nodes: readonly Passive[]): Box {
+  return nodes.reduce((box, node) => ({
+    minX: Math.min(box.minX, node.x), maxX: Math.max(box.maxX, node.x),
+    minY: Math.min(box.minY, node.y), maxY: Math.max(box.maxY, node.y),
+  }), { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+}
+
+function fit(box: Box, width: number, height: number, maximum = maxScale): View {
+  return {
+    x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2,
+    scale: cap(Math.min((width - 94) / Math.max(1, box.maxX - box.minX),
+      (height - 90) / Math.max(1, box.maxY - box.minY)), minScale, maximum),
+  };
+}
+
+function radius(node: Passive, scale: number) {
+  const major = node.type !== "Passive";
+  return cap((major ? 82 : 44) * scale, major ? 2.8 : 1.5, major ? 24 : 15);
+}
+
+function hit(graph: PassiveIndex, view: View, x: number, y: number) {
+  let closest: Passive | undefined;
+  let distance = Infinity;
+  for (const node of graph.nodes) {
+    const dx = (node.x - view.x) * view.scale - x, dy = (node.y - view.y) * view.scale - y;
+    if (Math.abs(dx) > 30 || Math.abs(dy) > 30) continue;
+    const length = Math.hypot(dx, dy);
+    if (length <= Math.max(11, radius(node, view.scale) + 5) && length < distance) {
+      distance = length;
+      closest = node;
+    }
+  }
+  return closest;
+}
+
+function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLImageElement | undefined) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return true;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const x = (node: Passive) => (node.x - view.x) * view.scale + w / 2;
+  const y = (node: Passive) => (node.y - view.y) * view.scale + h / 2;
+  const active = (id: number) => effectiveAllocation(ui.allocated.get(id), ui.weaponSet);
+  const visible = (node: Passive) => x(node) >= -50 && x(node) <= w + 50 && y(node) >= -50 && y(node) <= h + 50;
+  const trace = (a: Passive, b: Passive) => {
+    const arcs = ui.graph.arcs[connectorKey(a.id, b.id)];
+    if (arcs) {
+      for (const [cx, cy, radius, start, end] of arcs) {
+        const centerX = (cx - view.x) * view.scale + w / 2;
+        const centerY = (cy - view.y) * view.scale + h / 2;
+        const scaled = radius * view.scale;
+        ctx.moveTo(centerX + scaled * Math.cos(start), centerY + scaled * Math.sin(start));
+        ctx.arc(centerX, centerY, scaled, start, end);
+      }
+      return;
+    }
+    ctx.moveTo(x(a), y(a));
+    ctx.lineTo(x(b), y(b));
+  };
+  ctx.lineCap = "round";
+  for (const allocated of [false, true]) {
+    ctx.strokeStyle = allocated ? "#c9a85e" : "#3b414c";
+    ctx.lineWidth = allocated ? 2.1 : .75;
+    ctx.beginPath();
+    for (const [a, b] of ui.graph.edges) {
+      if ((active(a.id) && active(b.id)) === allocated && (visible(a) || visible(b))) trace(a, b);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#8be0cc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let index = 1; index < ui.path.length; index++) {
+    const a = ui.graph.byId.get(ui.path[index - 1]), b = ui.graph.byId.get(ui.path[index]);
+    if (a && b) trace(a, b);
+  }
+  ctx.stroke();
+
+  const path = new Set(ui.path);
+  for (const node of ui.graph.nodes) {
+    if (!visible(node)) continue;
+    const cx = x(node), cy = y(node), r = radius(node, view.scale);
+    const color = active(node.id) ? "#d7b773" : ui.allocated.has(node.id) ? "#ac9379" : "#69717e";
+    const ring = (size: number) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, size, 0, 2 * Math.PI);
+    };
+    ring(r);
+    ctx.fillStyle = active(node.id) && !texture ? color : "#151920";
+    ctx.fill();
+    if (texture && node.icon && r >= 4) {
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha = active(node.id) || path.has(node.id) ? 1 : .56;
+      ctx.drawImage(texture, ...node.icon, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = active(node.id) ? 1.6 : .8;
+    if (ui.allocated.has(node.id) && !active(node.id)) ctx.setLineDash([2, 2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const rank = ui.recommendations.get(node.id);
+    if (rank || path.has(node.id) || node.id === ui.selected) {
+      ring(r + (rank || node.id === ui.selected ? 5 : 2.4));
+      ctx.strokeStyle = node.id === ui.selected ? "#fff1c7" : "#8be0cc";
+      ctx.lineWidth = rank || node.id === ui.selected ? 2 : 1;
+      ctx.stroke();
+    }
+    if (rank && view.scale > .022) {
+      ctx.font = "600 10px Segoe UI, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#1e514a";
+      ctx.beginPath();
+      ctx.arc(cx + r + 6, cy - r - 5, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#dbfff7";
+      ctx.fillText(String(rank), cx + r + 6, cy - r - 5);
+    }
+  }
+  return true;
+}
+
+function NodeIcon({ node }: { node: Passive }) {
+  if (!node.icon) return <span className="build-tree-icon build-tree-icon-blank" aria-hidden />;
+  const [x, y, w, h] = node.icon;
+  return <span className="build-tree-icon" aria-hidden style={{
+    backgroundImage: `url(${sprite})`,
+    backgroundSize: `${1176 / w * 100}% ${1606 / h * 100}%`,
+    backgroundPosition: `${x / (1176 - w) * 100}% ${y / (1606 - h) * 100}%`,
+  }} />;
+}
+
+function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
+  display: Display; view: View; move: (value: View) => void; choose: (id: number) => void;
+  fitTree: (width: number, height: number) => void; fitSelection: (width: number, height: number) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ pointer: number; x: number; y: number; started: View; moved: boolean } | null>(null);
+  const [texture, setTexture] = useState<HTMLImageElement>();
+  const [failed, setFailed] = useState(false);
+  const [hovered, setHovered] = useState<{ node: Passive; left: number; top: number }>();
+  const help = useId();
+
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setTexture(image);
+    image.src = sprite;
+    return () => { image.onload = null; };
+  }, []);
+  useEffect(() => {
+    const surface = canvas.current;
+    if (!surface || failed) return;
+    let frame = 0;
+    function redraw() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (surface && !draw(surface, display, view, texture)) setFailed(true);
+      });
+    }
+    const observer = new ResizeObserver(redraw);
+    observer.observe(surface);
+    redraw();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [display, view, texture, failed]);
+
+  function zoom(factor: number, x = 0, y = 0) {
+    const scale = cap(view.scale * factor, minScale, maxScale);
+    const diff = 1 / view.scale - 1 / scale;
+    move({ scale, x: view.x + x * diff, y: view.y + y * diff });
+  }
+  useEffect(() => {
+    const surface = canvas.current;
+    if (!surface || failed) return;
+    function wheel(event: WheelEvent) {
+      if (!event.altKey) return;
+      event.preventDefault();
+      setHovered(undefined);
+      const box = surface!.getBoundingClientRect();
+      const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? box.height : 1;
+      zoom(Math.exp(cap(-event.deltaY * factor / 350, -.6, .6)), event.clientX - box.left - box.width / 2,
+        event.clientY - box.top - box.height / 2);
+    }
+    surface.addEventListener("wheel", wheel, { passive: false });
+    return () => surface.removeEventListener("wheel", wheel);
+  });
+
+  function show(action: (width: number, height: number) => void) {
+    const surface = canvas.current;
+    if (surface) action(surface.clientWidth, surface.clientHeight);
+  }
+
+  function complete(event: PointerEvent<HTMLCanvasElement>) {
+    const pointer = drag.current;
+    if (pointer?.pointer !== event.pointerId) return;
+    drag.current = null;
+    if (pointer.moved || Math.hypot(pointer.x - event.clientX, pointer.y - event.clientY) > 5) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left - rect.width / 2, y = event.clientY - rect.top - rect.height / 2;
+    const closest = hit(display.graph, view, x, y);
+    if (closest) choose(closest.id);
+  }
+
+  if (failed) return <p role="status">O mapa não pôde ser desenhado. Use a busca para inspecionar as passivas.</p>;
+  return <div className="build-tree-map">
+    <div className="build-tree-controls" aria-label="Controles do mapa">
+      <Button type="button" aria-label="Diminuir zoom" title="Diminuir zoom" onClick={() => zoom(1 / 1.45)} disabled={view.scale <= minScale}><Minus size={16} /></Button>
+      <Button type="button" aria-label="Aumentar zoom" title="Aumentar zoom" onClick={() => zoom(1.45)} disabled={view.scale >= maxScale}><Plus size={16} /></Button>
+      <Button type="button" aria-label="Mostrar árvore inteira" title="Mostrar árvore inteira" onClick={() => show(fitTree)}><Scan size={16} /></Button>
+      <Button type="button" aria-label="Centralizar seleção" title="Centralizar seleção" onClick={() => show(fitSelection)}><LocateFixed size={16} /></Button>
+    </div>
+    <canvas ref={canvas} tabIndex={0} role="group" aria-label="Mapa da árvore de passivas" aria-describedby={help}
+      data-zoom={view.scale}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        setHovered(undefined);
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, started: view, moved: false };
+      }}
+      onPointerMove={event => {
+        const start = drag.current;
+        if (!start) {
+          if (event.pointerType !== "mouse") return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const x = event.clientX - rect.left, y = event.clientY - rect.top;
+          const node = hit(display.graph, view, x - rect.width / 2, y - rect.height / 2);
+          setHovered(previous => node && previous?.node.id === node.id ? previous : node ? {
+            node, left: cap(x + 12, 8, Math.max(8, rect.width - 236)),
+            top: cap(y + 14, 48, Math.max(48, rect.height - 116)),
+          } : undefined);
+          return;
+        }
+        if (start.pointer !== event.pointerId) return;
+        const dx = start.x - event.clientX, dy = start.y - event.clientY;
+        if (!start.moved && Math.hypot(dx, dy) < 5) return;
+        start.moved = true;
+        move({ ...start.started, x: start.started.x + dx / view.scale, y: start.started.y + dy / view.scale });
+      }}
+      onPointerLeave={() => setHovered(undefined)}
+      onPointerUp={complete} onPointerCancel={() => { drag.current = null; }} onLostPointerCapture={() => { drag.current = null; }}
+      onKeyDown={event => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const step = 64 / view.scale;
+        switch (event.key) {
+          case "ArrowLeft": move({ ...view, x: view.x - step }); break;
+          case "ArrowRight": move({ ...view, x: view.x + step }); break;
+          case "ArrowUp": move({ ...view, y: view.y - step }); break;
+          case "ArrowDown": move({ ...view, y: view.y + step }); break;
+          case "+": case "=": zoom(1.45); break;
+          case "-": zoom(1 / 1.45); break;
+          case "Home": show(fitSelection); break;
+          default: return;
+        }
+        event.preventDefault();
+      }}>
+      Use a busca para focar e inspecionar os nós.
+    </canvas>
+    {hovered && <div className="build-tree-hover" aria-hidden style={{ top: hovered.top, left: hovered.left }}>
+      <NodeIcon node={hovered.node} />
+      <div><strong>{hovered.node.name}</strong>{hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
+    </div>}
+    <p className="build-tree-hint" id={help}>Arraste ou use as setas para mover. Use Alt + roda ou + e − para ajustar o zoom. Home centraliza a seleção.</p>
+  </div>;
+}
+
+const statsLabels: Record<string, string> = {
+  TotalDPS: "DPS", AverageHit: "Dano médio", Life: "Vida", EnergyShield: "Escudo",
+  TotalEHP: "Vida efetiva", PhysicalMaximumHitTaken: "Hit físico máximo", ElementalMaximumHitTaken: "Hit elemental máximo",
+  Spirit: "Espírito", FireResist: "Res. fogo", ColdResist: "Res. gelo", LightningResist: "Res. raio",
+  ChaosResist: "Res. caos", Str: "Força", Dex: "Destreza", Int: "Inteligência",
+};
+
+function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponSet = null, initialNode,
+  status, busy, requestRecommendations }: BuildTreeProps & { tree: PobTree; graph: PobGraph }) {
+  const owned = useMemo(() => allocations(tree), [tree]);
+  const world = useMemo(() => bounds(graph.nodes), [graph]);
+  const first = (initialNode===undefined ? undefined : graph.byId.get(initialNode)) ??
+    tree.nodes.map(id => graph.byId.get(id)).find((node): node is Passive => Boolean(node))
+    ?? graph.nodes[0];
+  const [selected, select] = useState(first.id);
+  const [view, setView] = useState<View>(() => ({ x: first.x, y: first.y, scale: initialScale }));
+  const map = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const [chosenRoute, setRoute] = useState<number>();
+  const [limit, setLimit] = useState(maxSearchResults);
+  const ranks = useMemo(() => new Map(recommendations.map((item, i) => [item.nodeId, i + 1])), [recommendations]);
+  const route = recommendations.find(item => item.nodeId === chosenRoute);
+  const node = graph.byId.get(selected) ?? first;
+  const display = useMemo(() => ({ graph, allocated: owned, weaponSet, recommendations: ranks, path: route?.path ?? [], selected }),
+    [graph, owned, weaponSet, ranks, route, selected]);
+  const matches = useMemo(() => query.trim() ? searchPassives(graph, owned, null, weaponSet, "all", query) : [],
+    [graph, owned, query, weaponSet]);
+  const selectedNodes = route?.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value)) ?? [];
+
+  function move(next: View) {
+    setView({ ...next, x: cap(next.x, world.minX, world.maxX), y: cap(next.y, world.minY, world.maxY) });
+  }
+  function focusRoute(item: TreeRecommendation) {
+    const nodes = item.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value));
+    if (!nodes.length) return;
+    select(item.nodeId);
+    setRoute(item.nodeId);
+    move(fit(bounds(nodes), map.current?.clientWidth ?? 600, (map.current?.clientHeight ?? 408) - 35, .17));
+  }
+  function choose(id: number) {
+    const recommendation = recommendations.find(item => item.nodeId === id);
+    if (recommendation) focusRoute(recommendation);
+    else select(id);
+  }
+  function showNode(target: Passive) {
+    choose(target.id);
+    if (!ranks.has(target.id)) move({ x: target.x, y: target.y, scale: Math.max(.12, view.scale) });
+  }
+
+  const allocation = owned.get(node.id);
+  const allocationLabel = allocation === undefined ? "Não alocado" : allocation === 0 ? "Compartilhado" : `Conjunto de armas ${allocation}`;
+  const missing = tree.nodes.filter(id => !graph.byId.has(id)).length;
+
+  return <section className="build-tree" aria-label="Árvore de passivas">
+    <div className="build-tree-heading">
+      <div><h2>Árvore de passivas</h2><p>{owned.size} {owned.size === 1 ? "alocação" : "alocações"} · {weaponSet ? `Conjunto ${weaponSet}` : "Conjunto de armas não informado"}</p></div>
+      <div className="build-tree-legend"><span>Alocado</span><span>Recomendado</span></div>
+    </div>
+    {missing > 0 && <p className="build-tree-note">{missing} alocações não têm posição no mapa da versão 1.0.</p>}
+    <div className="build-tree-grid">
+      <div ref={map}>
+        <TreeCanvas display={display} view={view} move={move} choose={choose}
+          fitTree={(w, h) => move(fit(world, w, h))}
+          fitSelection={(w, h) => move(fit(bounds(selectedNodes.length ? selectedNodes : [node]), w, h, .17))} />
+        <div className="build-tree-inspector" aria-live="polite">
+          <NodeIcon node={node} />
+          <div><h3>{node.name}</h3><p>{allocationLabel} · #{node.id}</p>
+            {node.stats.length ? <ul>{node.stats.map((stat, i) => <li key={i}>{stat}</li>)}</ul> : null}
+            {tree.jewels.some(jewel => jewel.nodeId === node.id) && <p>Joia encaixada neste nó.</p>}
+          </div>
+        </div>
+      </div>
+      <aside className="build-tree-sidebar" aria-label="Sugestões e busca de passivas">
+        <div className="build-tree-sidebar-head">
+          <h3>Próximos pontos</h3>
+          {requestRecommendations && <Button className="action" type="button" disabled={busy} onClick={requestRecommendations}>Recalcular</Button>}
+        </div>
+        {status && <p role="status" className="build-tree-note">{status}</p>}
+        {recommendations.length > 0 && <ol className="build-tree-routes">
+          {recommendations.map((item, index) => {
+            const target = graph.byId.get(item.nodeId);
+            const gain = item.percent ?? item.dpsPercent;
+            const metric = item.metric ? (statsLabels[item.metric] ?? item.metric) : "DPS";
+            return <li key={item.nodeId}>
+              <Button type="button" onClick={() => focusRoute(item)} aria-pressed={route?.nodeId === item.nodeId} disabled={!target}>
+                <span className="build-tree-rank" aria-hidden>{index + 1}</span>
+                <span><strong>{target?.name ?? `Nó #${item.nodeId}`}</strong>
+                  <small>{item.points} {item.points === 1 ? "ponto" : "pontos"}
+                    {gain !== undefined && ` · ${formatter.format(gain)}% ${metric}`}</small>
+                </span>
+              </Button>
+            </li>;
+          })}
+        </ol>}
+        {route && <div className="build-tree-route-detail">
+          <h3>Caminho selecionado</h3>
+          <p>{selectedNodes.map(value => route.attributes?.includes(value.id) ? `${value.name} (Força)` : value.name).join(" → ")}</p>
+          {route.percentPerPoint !== undefined && route.metric &&
+            <p>{formatter.format(route.percentPerPoint)}% {statsLabels[route.metric] ?? route.metric} por ponto</p>}
+          <dl>{Object.entries(statsLabels).map(([key, label]) => {
+            const change = route.changes[key];
+            return typeof change === "number" && change !== 0
+              ? <div key={key}><dt>{label}</dt><dd>{formatter.format(change)}</dd></div> : null;
+          })}</dl>
+        </div>}
+        <label className="build-tree-search"><span>Encontrar passiva</span>
+          <span><Search size={16} aria-hidden /><Input className="control-input" type="search" placeholder="Nome, efeito ou #ID" value={query} maxLength={100}
+            onChange={event => { setQuery(event.target.value); setLimit(maxSearchResults); }} /></span>
+        </label>
+        {query.trim() && <div className="build-tree-search-results">
+          {matches.length === 0 && <p role="status">Nenhuma passiva encontrada.</p>}
+          {matches.slice(0, limit).map(item => <Button type="button" key={item.id} aria-pressed={item.id === selected} onClick={() => showNode(item)}>
+            <NodeIcon node={item} /><span><strong>{item.name}</strong><small>#{item.id}{owned.has(item.id) ? " · Alocado" : ""}</small></span>
+          </Button>)}
+          {matches.length > limit && <Button className="action" type="button" onClick={() => setLimit(limit + maxSearchResults)}>Mostrar mais</Button>}
+        </div>}
+      </aside>
+    </div>
+  </section>;
+}
+
+function TreeLoader(props: BuildTreeProps & { tree: PobTree }) {
+  const [graph, setGraph] = useState<PobGraph>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const read = (name: string) => fetch(`./game-assets/${name}`, { signal: controller.signal }).then(response => {
+      if (!response.ok) throw new Error("Missing passive graph");
+      return response.json();
+    });
+    Promise.all([read("poe2-pob-tree-1-0.json"), read("poe2-tree-1-0.json")]).then(([native, atlas]: [PobGraphAsset, GraphAsset]) => {
+      if (native.source !== "pob2" || !Object.keys(native.arcs ?? {}).length) throw new Error("Missing PoB geometry");
+      const icons = new Map(atlas.nodes.map(node => [node.id, node.icon]));
+      const nodes = native.nodes.map(node => ({ ...node, icon: icons.get(node.id) }));
+      return { ...indexPassives({ version: native.version, nodes }), arcs: native.arcs };
+    }).then(value => {
+      if (!controller.signal.aborted) setGraph(value);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [retry]);
+  if (failed) return <section className="build-tree" aria-label="Árvore de passivas">
+    <p role="status">Não foi possível carregar o mapa de passivas.</p>
+    <Button className="action" type="button" onClick={() => { setFailed(false); setRetry(value => value + 1); }}>Tentar novamente</Button>
+  </section>;
+  if (!graph) return <p role="status">Carregando a árvore de passivas…</p>;
+  return <Explorer key={`${props.tree.id}:${props.tree.nodes.join(",")}`} {...props} graph={graph} />;
+}
+
+export function BuildTree({ tree, ...props }: BuildTreeProps) {
+  if (!tree) return <p>A árvore aparecerá depois de analisar uma build com passivas salvas.</p>;
+  if (tree.version !== "1_0") return <p>O mapa instalado corresponde ao PoE2 1.0. Versão da árvore importada {tree.version || "desconhecida"}.</p>;
+  return <TreeLoader {...props} tree={tree} />;
+}

@@ -79,10 +79,51 @@ local function localRequest(launch, url, header, body, callback)
 	launch.subScripts[id] = {type="DOWNLOAD",callback=callback}
 end
 
+-- The official PoB callback server still owns the authorization exchange.
+-- Relay only its public browser URL out of the private Windows desktop.
+local oauthBrowserRelay = [[
+	local authorization, endpoint, header = ...
+	local function ConPrintf() end
+	local function Copy() end
+	local function OpenURL(address)
+		local curl = require("lcurl.safe")
+		local easy = curl.easy()
+		easy:setopt_url(endpoint)
+		easy:setopt(curl.OPT_PROXY, "")
+		easy:setopt(curl.OPT_FOLLOWLOCATION, 0)
+		easy:setopt(curl.OPT_TIMEOUT, 4)
+		easy:setopt(curl.OPT_HTTPHEADER, {header, "Content-Type: text/plain"})
+		easy:setopt(curl.OPT_POST, true)
+		easy:setopt(curl.OPT_POSTFIELDS, address)
+		easy:setopt_writefunction(function(chunk) return #chunk end)
+		local ok = easy:perform()
+		local accepted = easy:getinfo(curl.INFO_RESPONSE_CODE) == 204
+		easy:close()
+		assert(ok and accepted)
+	end
+]]
+
+local function authenticate(api, endpoint, header, callback)
+	local nativeLaunch = LaunchSubScript
+	local scheduled = false
+	LaunchSubScript = function(script, vars, functions, authorization)
+		if not script:find("OpenURL(url)", 1, true) or type(authorization) ~= "string" then return end
+		scheduled = true
+		return nativeLaunch(oauthBrowserRelay .. script, vars, functions, authorization, endpoint, header)
+	end
+	local ok = pcall(api.FetchAuthToken, api, function(_, err)
+		callback(not err and api.authToken ~= nil)
+	end)
+	LaunchSubScript = nativeLaunch
+	if not ok or not scheduled then callback(false) end
+end
+
 function M.attach(launch)
 	local directory = os.getenv("LOCALAPPDATA")
 	if not directory or directory == "" then return end
-	local path = directory .. "\\Regexile\\Companion\\pob-request.json"
+	local background = os.getenv("REGEXILE_POB_BACKGROUND")
+	local path = directory .. "\\Regexile\\Companion\\" .. (background and "pob-background-request.json" or "pob-request.json")
+	if background then launch.CheckForUpdate = function() end end
 	local original = launch.OnFrame
 	local last, seen, busy = 0, nil, false
 
@@ -92,7 +133,7 @@ function M.attach(launch)
 		if now - last < 500 then return end
 		last = now
 		local info = discover(path)
-		if not info or info.key == seen then return end
+		if not info or info.key == seen or (background and background ~= info.key) then return end
 		seen, busy = info.key, true
 		local url = "http://127.0.0.1:" .. info.port
 		local header = "Authorization: Bearer " .. info.key
@@ -115,33 +156,39 @@ function M.attach(launch)
 				return
 			end
 			local main = launch.main
-			main.api:DownloadCharacter("poe2", request.name, function(body, reason, changed)
-				-- Same persistence as PoB2's ImportTab after a token rotation.
-				-- These values remain inside the already authenticated process.
-				if changed then
-					main.lastToken = main.api.authToken
-					main.lastRefreshToken = main.api.refreshToken
-					main.tokenExpiry = main.api.tokenExpiry
-					main:SaveSettings()
-				end
-				if reason or type(body) ~= "string" then
-					reply({error=reason == main.api.ERROR_NO_AUTH and "sign-in" or "lookup-failed"})
-					return
-				end
-				if os.time() > info.expires then busy = false; return end
-				local data = json.decode(body)
-				local character = type(data) == "table" and data.character
-				if type(character) ~= "table" or character.name ~= request.name then
-					reply({error="wrong-character"})
-					return
-				end
-				local ok, code = pcall(M.exportCharacter, main, character)
-				if not ok or type(code) ~= "string" or #code > 1048576 then
-					reply({error="export-failed"})
-					return
-				end
-				reply({name=character.name, league=character.league, code=code})
-			end)
+			local triedLogin = false
+			local function refresh()
+				main.api:DownloadCharacter("poe2", request.name, function(body, reason, changed)
+					if changed then main.api:UpdateMain() end
+					if background and reason == main.api.ERROR_NO_AUTH and not triedLogin then
+						triedLogin = true
+						authenticate(main.api, url .. "/authorize", header, function(ok)
+							if not ok then reply({error="sign-in"}); return end
+							main.api:UpdateMain()
+							refresh()
+						end)
+						return
+					end
+					if reason or type(body) ~= "string" then
+						reply({error=reason == main.api.ERROR_NO_AUTH and "sign-in" or "lookup-failed"})
+						return
+					end
+					if os.time() > info.expires then busy = false; return end
+					local data = json.decode(body)
+					local character = type(data) == "table" and data.character
+					if type(character) ~= "table" or character.name ~= request.name then
+						reply({error="wrong-character"})
+						return
+					end
+					local ok, code = pcall(M.exportCharacter, main, character)
+					if not ok or type(code) ~= "string" or #code > 1048576 then
+						reply({error="export-failed"})
+						return
+					end
+					reply({name=character.name, league=character.league, code=code})
+				end)
+			end
+			refresh()
 		end)
 	end
 	function launch:OnFrame(...)

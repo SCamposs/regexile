@@ -8,10 +8,10 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const folder = resolve(process.argv[2]??"build/companion-v2");
+const folder = resolve(process.argv[2]??"build/companion-managed");
 const scratch = mkdtempSync(join(tmpdir(), "regexile-companion-v2-"));
 const local = { LOCALAPPDATA: scratch };
-const env = {...process.env,...local,NODE_OPTIONS:""};
+const env = {...process.env,...local,NODE_OPTIONS:"",REGEXILE_ENGINE_ROOT:join(folder,"engine")};
 const hidden = { cwd: process.cwd(), env, windowsHide:true, timeout:30000, encoding:"utf8", maxBuffer:2*1024*1024 };
 
 function bridgeReply(message) {
@@ -58,45 +58,35 @@ async function simulatedRefresh(profileId,code) {
   }
 }
 try {
-  for (const artifact of ["Regexile Companion.exe","WebView2Loader.dll","ui/index.html","ui/app.js","ui/app.css"])
+  for (const artifact of ["Regexile Companion.exe","WebView2Loader.dll","ui/index.html","ui/app.js","ui/app.css",
+    "THIRD-PARTY-NOTICES.txt","GAME-ASSET-SOURCES.md","engine/LICENSE.md","WebView2-LICENSE.txt",
+    "ui/fonts/dignitary-grandeur-LICENSE.txt"])
     assert.ok(existsSync(join(folder,artifact)), "Missing packaged file: "+artifact);
+  const notices=readFileSync(join(folder,"THIRD-PARTY-NOTICES.txt"),"utf8");
+  for(const name of ["react","saxes","@base-ui/react","@modelcontextprotocol/server"])
+    assert.ok(notices.includes(`### ${name}@`), "Missing bundled license: "+name);
   const localPaths=[process.cwd(),process.cwd().replaceAll("\\","/")];
-  for(const binary of ["Regexile Companion.exe","panel-capture.exe","mcp.cjs","bridge.cjs","ui/app.js"]) {
+  for(const binary of ["Regexile Companion.exe","mcp.cjs","bridge.cjs","ui/app.js"]) {
     const data=readFileSync(join(folder,binary));
     for(const path of localPaths) for(const encoding of ["utf8","utf16le"])
       assert.ok(!data.includes(Buffer.from(path,encoding)),"Build contains the local checkout path: "+binary);
   }
-  const fixture = spawnSync(join(folder,"Regexile Companion.exe"),["--check"],hidden);
-  assert.equal(fixture.status,0,fixture.error?.message || fixture.stderr || "OCR synthetic image check failed");
-  const lines = fixture.stdout.trim().split(/\r?\n/).filter(line=>line.trim());
-  assert.ok(lines.length>=3,"Fixture must yield recognized lines");
-
   const created=request({action:"characterCreate",label:"Deadeye Sintética"});
   assert.equal(created.accessEnabled,false);
   assert.ok(created.activeId);
-  const pending=request({action:"characterCapture",lines});
-  assert.ok(pending.pendingCapture,"An unnamed panel must require profile association");
-  assert.equal(pending.active.lastCaptureAt,null);
-  assert.equal("lines" in pending.pendingCapture,false);
-  const observed=request({action:"characterCapture",lines,profileId:created.activeId});
-  assert.equal(observed.active.observations.life.value,669);
-  assert.equal(observed.active.observations.fireResistance.value,-33);
-  assert.ok(observed.active.observations.fireResistance.capturedAt);
-  assert.equal(observed.active.observations.fireResistance.source,"panel");
-
   await client.connect(new StdioClientTransport({
     command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
-  assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),["get_current_character"]);
+  assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),[
+    "get_current_character","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
+  ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
   assert.equal((await read()).access,"disabled");
   request({action:"characterAccess",enabled:true});
-  assert.equal((await read()).character.observations.life.value,669);
   const code=deflateSync(readFileSync("tests/pob/ice-shot.xml")).toString("base64url");
   request({action:"characterImport",profileId:created.activeId,text:code});
   const imported=(await read()).character;
   assert.match(imported.reference.sheet,/Deadeye/i);
-  assert.equal(imported.observations.life.value,669);
   assert.equal(bridgeReply({action:"characterImport",profileId:created.activeId,text:"código incompleto"}).ok,false);
   assert.deepEqual((await read()).character.reference,imported.reference);
   request({action:"characterPobLink",profileId:created.activeId,name:"QA_One"});
@@ -104,14 +94,55 @@ try {
   await simulatedRefresh(created.activeId,improved);
   const refreshed=(await read()).character;
   assert.notDeepEqual(refreshed.reference.equipment,imported.reference.equipment);
-  assert.equal(refreshed.observations.life.value,669);
   assert.equal("pobCharacter" in refreshed,false);
-  request({action:"characterCapture",profileId:created.activeId,lines:["Character","Life 706"]});
-  assert.equal((await read()).character.observations.life.value,706);
-  assert.equal((await read()).character.observations.fireResistance.value,-33);
+  assert.equal("buildInput" in refreshed,false);
+
+  const analysis=request({action:"build.analysis",profileId:created.activeId});
+  assert.equal(analysis.version,"0.26.0");
+  assert.equal(analysis.skill,"Ice Shot");
+  assert.ok(Number.isFinite(analysis.metrics?.Life),analysis.metricsError);
+  const context={profileId:created.activeId,importedAt:analysis.importedAt,skillKey:analysis.skillKey};
+  const tree=request({action:"build.tree",...context,budget:3,objective:"damage"});
+  assert.equal(tree.status,"calculated",tree.reason);
+  assert.ok(tree.paths.length);
+  const layout=JSON.parse(readFileSync(join(folder,"ui/game-assets/poe2-pob-tree-1-0.json"),"utf8"));
+  assert.equal(layout.source,"pob2");
+  assert.ok(Object.keys(layout.arcs).length>0);
+  const positions=new Map(layout.nodes.map(node=>[node.id,node]));
+  for (const path of tree.paths) {
+    assert.ok(path.points<=3&&path.path.length===path.points+1);
+    for (let i=1;i<path.path.length;i++) {
+      const from=positions.get(path.path[i-1]);
+      const to=positions.get(path.path[i]);
+      assert.ok(from?.out.includes(to?.id)||to?.out.includes(from?.id),"Recommended edge missing from the packaged PoB2 tree");
+    }
+  }
+  const focusText=JSON.stringify({name:"Ice Shot target",ascendancy:"Ranger1",inventory_slots:[],passives:[{id:"projectiles15"}],skills:[]});
+  request({action:"characterSetFocus",profileId:created.activeId,text:focusText});
+  const suggestion=await client.callTool({name:"analyze_current_build",arguments:{budget:3}});
+  assert.ok(!suggestion.isError,suggestion.content[0]?.text);
+  const {revision,paths,focus}=JSON.parse(suggestion.content[0].text);
+  assert.equal(paths.status,"calculated");
+  assert.equal(focus.label,"Ice Shot target");
+  const report={revision,summary:"Compare elmos com vida e resistência.",passives:[
+    {nodeId:paths.paths[0].nodeId,name:"Passiva de teste",reason:"Caminho calculado com o motor local."},
+  ],gear:[{slot:"Helmet",upgrade:"Vida e resistência",reason:"Preserve o cenário simulado."}]};
+  const publish=()=>client.callTool({name:"publish_build_recommendations",arguments:report});
+  assert.ok(!(await publish()).isError);
+  assert.equal(request({action:"recommendations.read"}).report?.summary,report.summary);
+  request({action:"characterClearFocus",profileId:created.activeId});
+  assert.equal((await publish()).isError,true);
   request({action:"characterAccess",enabled:false});
+  assert.equal((await publish()).isError,true);
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
-  console.log("Windows OCR fixture → bundled bridge → persistent character → bundled MCP → revocation.");
+  const other=request({action:"characterCreate",label:"Outro personagem"});
+  request({action:"characterAccess",enabled:true});
+  const remaining=request({action:"characterDelete",id:other.activeId});
+  assert.equal(remaining.activeId,created.activeId);
+  assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
+  assert.equal(request({action:"characterDelete",id:created.activeId}).active,null);
+  assert.deepEqual(request({action:"characterState"}).profiles,[]);
+  console.log("Windows package, build focus, PoB2 refresh and passive simulation, packaged geometry, MCP and profile deletion.");
 } finally {
   await client.close();
   rmSync(scratch,{recursive:true,force:true});

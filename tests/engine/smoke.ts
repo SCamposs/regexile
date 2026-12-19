@@ -2,12 +2,13 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { parsePob, equippedItems } from "../../src/domain/pob";
-import { simulate, engineInfo } from "../../src/server/worker";
+import { allocations, indexPassives } from "../../src/domain/pob/passive-data";
+import { simulate, engineInfo, recommendPassives } from "../../src/server/worker";
 
 const read = (name: string) => parsePob(readFileSync("tests/pob/" + name + ".xml", "utf-8"));
 const original = read("ice-shot");
 
-test("PoB2 v0.25.0 recomputes helmet and boots in the same Ice Shot context", async () => {
+test(`PoB2 v${engineInfo().version} recomputes helmet and boots in the same Ice Shot context`, async () => {
   assert.ok(engineInfo().available, "Run scripts/engine/setup.ps1 first.");
   const swaps = equippedItems(read("ice-upgrade")).filter(item => ["Helmet", "Boots"].includes(item.slot));
   assert.equal(swaps.length, 2);
@@ -47,4 +48,58 @@ test("PoB2 loads both Windows clipboard items directly with class, requirements 
   assert.equal(actual.candidate.metrics.Life, 706);
   assert.equal(actual.candidate.metrics.FireResist, -42);
   assert.equal(actual.candidate.metrics.ColdResist, -21);
+});
+
+test("PoB2 ranks connected passive paths without modifying the original tree", async () => {
+  const active = original.trees.find(tree => tree.id === original.active.treeId);
+  assert.ok(active);
+  const allocated = allocations(active);
+  const result = await recommendPassives(original, { budget: 3, objective: "defence" });
+  assert.ok(result.status === "calculated", JSON.stringify(result));
+  assert.ok(result.examined > 0 && result.eligible >= result.examined);
+  assert.ok(result.paths.length > 0);
+
+  const graph = indexPassives(JSON.parse(readFileSync("public/game-assets/poe2-tree-1-0.json", "utf8")));
+  for (const [index, route] of result.paths.entries()) {
+    assert.equal(route.points, route.path.length - 1);
+    assert.ok(route.points > 0 && route.points <= 3);
+    assert.equal(route.path.at(-1), route.nodeId);
+    assert.equal(allocated.get(route.path[0]), 0);
+    assert.ok(route.path.slice(1).every(id => !allocated.has(id)));
+    for (let step = 1; step < route.path.length; step++) {
+      const left = graph.byId.get(route.path[step - 1]);
+      const right = graph.byId.get(route.path[step]);
+      assert.ok(left && right && (left.out.includes(right.id) || right.out.includes(left.id)));
+    }
+    assert.ok(route.metric === "TotalEHP" || route.metric === "Life");
+    assert.ok(route.changes[route.metric]! > 0);
+    assert.ok(Math.abs(route.percent / route.points - route.percentPerPoint) < 1e-9);
+    if (index > 0) assert.ok(result.paths[index - 1].percentPerPoint >= route.percentPerPoint);
+  }
+  assert.deepEqual(allocations(active), allocated);
+  const invalid = await recommendPassives(original, { budget: 6 });
+  assert.equal(invalid.status, "unavailable");
+});
+
+test("a socketed jewel with an unmodelled modifier only permits a labelled partial estimate", async () => {
+  const xml = readFileSync("tests/pob/ice-shot.xml", "utf-8");
+  const jewel = [
+    "Rarity: RARE", "Fixture Jewel", "Ruby", "Item Level: 70", "6% increased Elemental Damage",
+    "Blind Enemies on Hit while you have a Ruby and a Sapphire socketed in your tree",
+  ].join("\n");
+  const socketed = xml.replace("</Items>", `<Item id="999">\n${jewel}\n</Item></Items>`)
+    .replace('nodes="1140,13828,38143,46990,50459,56651"',
+      'nodes="1140,13828,38143,46990,50459,56651,15507,48401,61312,21280,30047,18882,29941,28268,61104,60735"')
+    .replace(/(<Spec [^>]*title="Endgame \{B\}"[\s\S]*?)<Sockets\/>/, '$1<Sockets><Socket nodeId="60735" itemId="999"/></Sockets>');
+  const build = parsePob(socketed);
+  const tree = build.trees.find(tree => tree.id === build.active.treeId);
+  assert.deepEqual(tree?.jewels, [{ nodeId: 60735, itemId: "999" }]);
+  const strict = await simulate(build, []);
+  assert.equal(strict.status, "unavailable");
+  assert.match(strict.status === "unavailable" ? strict.reason : "", /every modifier on the selected jewels/);
+  const estimate = await recommendPassives(build, { budget: 3, objective: "defence", allowUnmodelledExisting: true });
+  assert.ok(estimate.status === "calculated", JSON.stringify(estimate));
+  assert.deepEqual(estimate.unmodelledSlots, ["Jewel 60735"]);
+  assert.match(estimate.limitations, /Partial estimate/);
+  assert.ok(estimate.paths.length > 0);
 });

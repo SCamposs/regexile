@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { PobLinkError } from "./pob-link";
+import { pobDirectory, PobLinkError } from "./pob-link";
 
 const marker = "-- BEGIN REGEXILE POB2 LINK";
+const previousLink = "603c774f90417a65699fbdd06b2067f92040404621eff3aee74cdc8c44879dcf";
 const hook = [
   marker,
   "do",
@@ -51,8 +52,14 @@ export async function installPobLink(exe:string, asset:string) {
   const backup=launch+".regexile-original";
   if(original.includes(marker)) {
     const existing=await source(plugin,64*1024).catch(()=>null);
-    if(existing!==moduleText || !original.replace(/\r\n/g,"\n").includes(hook))
+    if (!existing || !original.replace(/\r\n/g,"\n").includes(hook))
       throw new PobLinkError("A instalação já contém outra versão da ponte. Restaure o Launch.lua antes de reinstalar.");
+    if (existing!==moduleText) {
+      const previous=[existing,existing.replace(/\r\n/g,"\n"),existing.replace(/\r?\n/g,"\r\n")];
+      if (!previous.some(text=>createHash("sha256").update(text).digest("hex")===previousLink))
+        throw new PobLinkError("Já existe uma ponte local diferente nessa instalação.");
+      await replaceFile(plugin,moduleText);
+    }
     return;
   }
   const suffix=original.includes("\r\n")?"\r\n":"\n";
@@ -82,4 +89,34 @@ export async function installPobLink(exe:string, asset:string) {
   } finally {
     await unlink(temporary).catch(()=>{});
   }
+}
+
+async function replaceFile(path:string, text:string) {
+  const temp=path+"."+randomUUID()+".tmp";
+  try {
+    await writeFile(temp,text,{flag:"wx",mode:0o600});
+    await rename(temp,path);
+  } finally {
+    await unlink(temp).catch(()=>{});
+  }
+}
+
+export async function installBackgroundPob(exe:string,asset:string) {
+  await installPobLink(exe,asset);
+  await replaceFile(join(await pobDirectory(),"pob-installation.json"),JSON.stringify({executable:exe}));
+}
+
+export async function backgroundExecutable() {
+  try {
+    const config=JSON.parse(await source(join(await pobDirectory(),"pob-installation.json"),8192));
+    if (typeof config.executable!=="string") return null;
+    return config.executable as string;
+  } catch { return null; }
+}
+
+export async function verifyBackgroundPob(exe:string,asset:string) {
+  const {original,plugin}=await detect(exe);
+  if (!original.replace(/\r\n/g,"\n").includes(hook) ||
+    await source(plugin,64*1024).catch(()=>null)!==await source(asset,64*1024))
+    throw new PobLinkError("Reconecte a instalação do PoB2 em Build para atualizar a ponte.");
 }

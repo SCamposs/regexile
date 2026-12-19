@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -7,12 +7,28 @@ import type { PobBuild, PobSkillGroup, PobSwap, PobTree } from "@/src/domain/pob
 import { engineProjection } from "@/src/domain/pob/export-pob";
 import { allocations } from "@/src/domain/pob/passive-data";
 
-const revision = "9a094f80853e72e5ca4a71530363dd5ea478dcb0";
-const host = resolve(".local/engine/host.exe");
-const script = resolve("scripts/engine/calculate.lua");
-const cwd = resolve(".local/engine/src");
-const runtime = [host, script, resolve(cwd, "HeadlessWrapper.lua"),
-  resolve(cwd, "../runtime/lua51.dll"), resolve(cwd, "../runtime/lua-utf8.dll")];
+const webRelease = { version: "0.25.0", revision: "9a094f80853e72e5ca4a71530363dd5ea478dcb0" } as const;
+const desktopRelease = { version: "0.26.0", revision: "3d6df1a6600976d50131baa5698e606f31e51db5" } as const;
+function runtimePaths() {
+  const supplied = process.env.REGEXILE_ENGINE_ROOT;
+  const root = resolve(supplied || ".local/engine");
+  return {
+    host: resolve(root, "host.exe"),
+    script: supplied ? resolve(root, "calculate.lua") : resolve("scripts/engine/calculate.lua"),
+    cwd: resolve(root, "src"),
+    marker: supplied ? resolve(root, "runtime.json") : null,
+    release: supplied ? desktopRelease : webRelease,
+  };
+}
+
+const recommendation = z.strictObject({
+  nodeId: z.int().positive(), path: z.array(z.int().positive()).min(2).max(6),
+  points: z.int().min(1).max(5), changes: z.record(z.string(), z.number()), attributes: z.array(z.int().positive()).max(5),
+  metric: z.enum(["TotalDPS", "AverageHit", "TotalEHP", "Life"]),
+  percent: z.number(), percentPerPoint: z.number(), dpsPercent: z.number().optional(), dpsPercentPerPoint: z.number().optional(),
+});
+export type PassiveRecommendation = z.infer<typeof recommendation>;
+type PassiveRequest = { budget: number; objective: "damage" | "defence" };
 const output = z.strictObject({
   skill: z.string(), itemSetId: z.string(), skillSetId: z.string(), treeId: z.string(), configSetId: z.string(),
   mainSkillId: z.string(), weaponSet: z.int(), selectedWeaponSet: z.int(), metrics: z.record(z.string(), z.number()),
@@ -24,26 +40,42 @@ const output = z.strictObject({
     level: z.int(), quality: z.int(), enabled: z.boolean(), support: z.boolean(), applied: z.boolean(),
   })),
   gear: z.array(z.strictObject({ slot: z.string(), itemId: z.string(), partial: z.boolean(), nodeId: z.int().optional() })),
+  recommendations: z.strictObject({
+    examined: z.int().min(0).max(96), eligible: z.int().min(0),
+    paths: z.array(recommendation).max(8),
+  }).optional(),
 });
 type Result = z.infer<typeof output>;
 type Projection = ReturnType<typeof engineProjection>;
 const cache = new Map<string, Result>();
 let busy = false;
 
-export function engineInfo() {
-  return { name: "Path of Building 2", version: "0.25.0", revision, available: process.platform === "win32" &&
-    !process.env.VERCEL && process.env.REGEXILE_ENGINE !== "off" && runtime.every(file => existsSync(file)) };
+export function engineInfo(): { name: string; version: string; revision: string; available: boolean } {
+  const { host, script, cwd, marker, release } = runtimePaths();
+  const runtime = [host, script, resolve(cwd, "HeadlessWrapper.lua"),
+    resolve(cwd, "../runtime/lua51.dll"), resolve(cwd, "../runtime/lua-utf8.dll")];
+  function matchesRelease() {
+    if (!marker) return true;
+    try {
+      const actual = JSON.parse(readFileSync(marker, "utf8"));
+      return actual?.version === release.version && actual?.revision === release.revision;
+    } catch { return false; }
+  }
+  return { name: "Path of Building 2", ...release, available: process.platform === "win32" &&
+    !process.env.VERCEL && process.env.REGEXILE_ENGINE !== "off" && runtime.every(file => existsSync(file)) && matchesRelease() };
 }
 
-function evaluate(xml: string, signal?: AbortSignal) {
+function evaluate(xml: string, signal?: AbortSignal, passives?: PassiveRequest) {
   if (signal?.aborted) throw new Error("Calculation cancelled.");
-  const key = createHash("sha256").update(revision).update(xml).digest("hex");
+  const {host, script, cwd, release} = runtimePaths();
+  const input = passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}\n${xml}` : xml;
+  const key = createHash("sha256").update(release.revision).update(host).update(input).digest("hex");
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const limit = Number(process.env.REGEXILE_ENGINE_TIMEOUT_MS);
   // Keep the default web deadline. A local desktop calculation on a busy
   // machine may explicitly allow more time to load the cold PoB2 runtime.
-  const timeout = Number.isInteger(limit) && limit > 0 && limit <= 60_000 ? limit : 15_000;
+  const timeout = Number.isInteger(limit) && limit > 0 && limit <= 60_000 ? limit : passives ? 45_000 : 15_000;
   return new Promise<Result>((accept, reject) => {
     const worker = execFile(host, [script], {
       cwd, timeout, maxBuffer: 128 * 1024, encoding: "utf8", windowsHide: true, signal,
@@ -59,11 +91,11 @@ function evaluate(xml: string, signal?: AbortSignal) {
         accept(result);
       } catch { reject(new Error("No valid PoB2 calculation returned.")); }
     });
-    worker.stdin?.on("error", () => {}).end(xml);
+    worker.stdin?.on("error", () => {}).end(input);
   });
 }
 
-function validateTree(result: Result, tree: PobTree) {
+function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>) {
   const { classInternalId, ascendancyInternalId } = tree.attributes;
   if ((classInternalId !== undefined && result.classInternalId !== classInternalId) ||
       (ascendancyInternalId !== undefined && result.ascendancyInternalId !== ascendancyInternalId)) {
@@ -78,8 +110,12 @@ function validateTree(result: Result, tree: PobTree) {
     const weapon = expected.get(nodeId);
     if (weapon !== undefined && weapon !== 0 && weapon !== result.weaponSet) continue;
     const actual = jewels.get(nodeId);
-    if (!actual || actual.itemId !== itemId || actual.partial) {
+    if (!actual || actual.itemId !== itemId) {
       throw new Error("PoB2 could not confirm every jewel in the selected tree. Check socket IDs and modifiers.");
+    }
+    if (actual.partial) {
+      if (!unmodelled) throw new Error("PoB2 could not model every modifier on the selected jewels.");
+      unmodelled.add(actual.slot);
     }
   }
 }
@@ -102,7 +138,8 @@ function validateGems(result: Result, group: PobSkillGroup) {
   }
 }
 
-function validate(result: Result, projection: Projection, build: PobBuild, tree: PobTree, group: PobSkillGroup, required: Set<string>) {
+function validate(result: Result, projection: Projection, build: PobBuild, tree: PobTree, group: PobSkillGroup, required: Set<string>,
+  unmodelled?: Set<string>, strictSlots: ReadonlySet<string> = new Set()) {
   const fields = ["itemSetId", "skillSetId", "treeId", "configSetId", "weaponSet", "mainSkillId"] as const;
   if (result.selectedWeaponSet !== build.active.weaponSet || fields.some(key => result[key] !== build.active[key])) {
     throw new Error("PoB2 selected a different context. Resolve the loadout and skill weapon set first.");
@@ -110,7 +147,7 @@ function validate(result: Result, projection: Projection, build: PobBuild, tree:
   if (result.level !== build.level) {
     throw new Error("PoB2 recalculated a different character level. Re-export the build with a fixed level.");
   }
-  validateTree(result, tree);
+  validateTree(result, tree, unmodelled);
   // The engine can substitute an unarmed attack without changing mainSocketGroup.
   // The worker only returns a positive sourceIndex for a gem belonging to that group.
   const gem = group.gems[result.sourceIndex - 1];
@@ -128,7 +165,11 @@ function validate(result: Result, projection: Projection, build: PobBuild, tree:
     if (!actual || actual.itemId !== projection.slots.get(name)) {
       throw new Error("PoB2 did not equip every requested item. Check item bases, slots and active weapons.");
     }
-    if (actual.partial) throw new Error("PoB2 did not recognize every modifier on the equipped items. Use the structural comparison.");
+    if (actual.partial) {
+      if (!unmodelled || strictSlots.has(name))
+        throw new Error("PoB2 did not recognize every modifier on the equipped items. Use the structural comparison.");
+      unmodelled.add(name);
+    }
   }
   if (!Object.keys(result.metrics).length) throw new Error("No supported metrics were returned by PoB2.");
 }
@@ -139,7 +180,14 @@ function report(result: Result) {
   return { skill, itemSetId, skillSetId, treeId, configSetId, mainSkillId, weaponSet, metrics: { ...metrics } };
 }
 
-export async function simulate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal) {
+type EstimateOptions = { allowUnmodelledExisting?: boolean };
+
+function describeUnmodelled(slots: readonly string[]) {
+  return slots.length ? " Partial estimate. PoB2 did not model all modifiers on: " + slots.join(", ") + "." : "";
+}
+
+async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal,
+  { allowUnmodelledExisting, passives }: EstimateOptions & { passives?: PassiveRequest } = {}) {
   const engine = engineInfo();
   const unavailable = (reason: string) => ({ status: "unavailable" as const, engine, reason });
   if (signal?.aborted) return unavailable("Calculation cancelled.");
@@ -157,7 +205,8 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
   const equipped = set.slots.filter(s => s.itemId && (!s.weaponSet || s.weaponSet === active.weaponSet));
   if (changes.some(c => !equipped.some(slot => slot.name === c.slot)))
     return unavailable("Select an equipped slot in the active weapon set for each replacement.");
-  const required = new Set(changes.map(s => s.slot));
+  const swapped = new Set(changes.map(s => s.slot));
+  const required = new Set(swapped);
   // Inactive charms and flasks are deliberately absent from player.itemList.
   for (const slot of equipped) {
     if (/^(?:Helmet|Boots|Gloves|Body Armour|Belt|Amulet|Ring [123]|Weapon [12](?: Swap| Set 3)?)$/.test(slot.name)) {
@@ -166,21 +215,49 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
   }
   busy = true;
   try {
+    const unmodelled = allowUnmodelledExisting ? new Set<string>() : undefined;
     const original = engineProjection(build);
     const updated = engineProjection(build, changes);
-    const baseline = await evaluate(original.xml, signal);
-    validate(baseline, original, build, tree, group, required);
-    const candidate = await evaluate(updated.xml, signal);
-    validate(candidate, updated, build, tree, group, required);
+    const baseline = await evaluate(original.xml, signal, passives);
+    validate(baseline, original, build, tree, group, required, unmodelled, swapped);
+    const candidate = passives ? baseline : await evaluate(updated.xml, signal);
+    if (!passives) validate(candidate, updated, build, tree, group, required, unmodelled, swapped);
     if (baseline.effectId !== candidate.effectId || baseline.sourceIndex !== candidate.sourceIndex ||
         baseline.skill !== candidate.skill || baseline.gemId !== candidate.gemId || baseline.variantId !== candidate.variantId)
       return unavailable("PoB2 changed the calculated skill. Check granted skills before comparing.");
     const omitted = ["AverageHit", "TotalDPS"].filter(metric =>
       baseline.metrics[metric] === undefined || candidate.metrics[metric] === undefined);
-    return { status: "calculated" as const, engine, baseline: report(baseline), candidate: report(candidate),
+    const unmodelledSlots = [...(unmodelled ?? [])];
+    return { status: "calculated" as const, engine, baseline: report(baseline), candidate: report(candidate), unmodelledSlots,
+      recommendations: baseline.recommendations,
       limitations: (omitted.length ? `Unavailable metrics · ${omitted.join(", ")}. ` : "") +
-        "PoB2 main skill only. TotalDPS is the configured skill output. Burst, secondary projectiles, triggers, freeze uptime and proc overlap need separate review." };
+        "PoB2 main skill only. TotalDPS is the configured skill output. Burst, secondary projectiles, triggers, freeze uptime and proc overlap need separate review." +
+        describeUnmodelled(unmodelledSlots) };
   } catch (error) {
     return unavailable(error instanceof Error ? error.message : "PoB2 could not complete this calculation.");
   } finally { busy = false; }
+}
+
+export async function simulate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal, options?: EstimateOptions) {
+  const result = await calculate(build, changes, signal, options);
+  if (result.status === "unavailable") return result;
+  const { status, engine, baseline, candidate, limitations, unmodelledSlots } = result;
+  return { status, engine, baseline, candidate, limitations, ...(unmodelledSlots.length ? { unmodelledSlots } : {}) };
+}
+
+export async function recommendPassives(build: PobBuild, options: EstimateOptions & { budget?: number; objective?: PassiveRequest["objective"] } = {}, signal?: AbortSignal) {
+  const budget = options.budget ?? 3;
+  const objective = options.objective ?? "damage";
+  if (!Number.isInteger(budget) || budget < 1 || budget > 5 || (objective !== "damage" && objective !== "defence")) {
+    return { status: "unavailable" as const, engine: engineInfo(), reason: "Choose an objective and a point budget from 1 to 5." };
+  }
+  const result = await calculate(build, [], signal, { ...options, passives: { budget, objective } });
+  if (result.status === "unavailable") return result;
+  if (!result.recommendations) return { status: "unavailable" as const, engine: result.engine, reason: "The installed engine does not support passive analysis." };
+  return {
+    status: "calculated" as const, engine: result.engine, ...structuredClone(result.recommendations),
+    unmodelledSlots: result.unmodelledSlots,
+    limitations: "Paths are ranked by improvement per shared passive point for the configured build. Attribute travel nodes are simulated as Strength. Ascendancy, weapon-set allocations, jewel effects and other choice nodes require separate review." +
+      describeUnmodelled(result.unmodelledSlots),
+  };
 }

@@ -1,0 +1,112 @@
+import { z } from "zod";
+import { equippedItems, parsePob } from "../domain/pob";
+import ids from "../domain/pob/planner-ids.json";
+import { checkSecrets } from "../domain/pob/xml";
+import { isGearSlot, itemSummary } from "./sheet-items";
+
+const level = z.number().int().min(1).max(100);
+const plannerLevel = z.number().int().min(0).max(100);
+const interval = z.union([plannerLevel, z.tuple([plannerLevel, plannerLevel]).refine(([first, last]) => first <= last)]);
+const passiveId = z.string().regex(/^[a-z0-9_]+$/i).max(100);
+const gemId = z.string().regex(/^Metadata\/Items\/[a-z0-9_/]+$/i).max(160);
+const position = z.number().int().nonnegative().max(100);
+const plannerPassive = z.object({
+  id: passiveId, weapon_set: z.number().int().min(0).max(2).optional(), level_interval: interval.optional(),
+});
+const plannerGemEntry = z.object({ id: gemId, level_interval: interval.optional() });
+const plannerSupport = z.union([gemId.transform(id => ({ id, level_interval: undefined })), plannerGemEntry]);
+const planner = z.object({
+  name: z.string().trim().min(1).max(160),
+  ascendancy: passiveId.optional(),
+  inventory_slots: z.array(z.object({
+    inventory_id: passiveId, additional_text: z.string().trim().max(1000).nullish(),
+    unique_name: z.string().trim().max(100).optional(),
+    level_interval: interval.optional(), slot_x: position.optional(), slot_y: position.optional(),
+  })).max(100).default([]),
+  passives: z.array(z.union([passiveId.transform(id => ({ id })), plannerPassive])).max(400).default([]),
+  skills: z.array(z.union([
+    gemId.transform(id => ({ id, level_interval: undefined, support_skills: [] })),
+    plannerGemEntry.extend({ support_skills: z.array(plannerSupport).max(12).default([]) }),
+  ])).max(80).default([]),
+});
+
+const passiveHashes = new Map(Object.entries(ids.passive).map(([hash, id]) => [id, Number(hash)]));
+const summary = z.object({
+  label: z.string().max(160),
+  ascendancy: z.string().max(100).nullable(),
+  targetLevel: level.nullable(),
+  equipment: z.array(z.object({
+    slot: z.string().max(80), details: z.string().max(1000), levels: interval.optional(),
+    slotX: position.optional(), slotY: position.optional(),
+  })).max(50),
+  skills: z.array(z.object({
+    name: z.string().max(160), supports: z.array(z.string().max(160)).max(16), levels: interval.optional(),
+    supportProgression: z.array(z.object({ name: z.string().max(160), levels: interval })).max(16).optional(),
+  })).max(80),
+});
+
+export const buildFocus = z.discriminatedUnion("source", [
+  summary.extend({ source: z.literal("planner"),
+    passives: z.array(plannerPassive.extend({ nodeId: z.number().int().optional() })).max(400) }),
+  summary.extend({ source: z.literal("pob"), treeVersion: z.string().max(40).nullable(),
+    nodes: z.array(z.number().int()).max(500),
+    weaponNodes: z.array(z.object({ id: z.number().int(), weaponSet: z.number().int().min(1).max(3) })).max(500) }),
+]);
+
+export type BuildFocus = z.infer<typeof buildFocus>;
+
+function plannerGem(id: string) {
+  return (id.split("/").at(-1) ?? id).replace(/^(?:MetaSkillGem|SkillGem|SupportGem|BuffGem)/, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+export function parseBuildFocus(input: string, label?: string): BuildFocus {
+  const content = input.trim();
+  if (content.startsWith("{")) {
+    checkSecrets(content);
+    const data = planner.parse(JSON.parse(content));
+    if (!data.passives.length && !data.skills.length && !data.inventory_slots.some(slot => slot.additional_text || slot.unique_name))
+      throw new Error("Plano vazio.");
+    return buildFocus.parse({
+      source: "planner", label: data.name, ascendancy: data.ascendancy ?? null, targetLevel: null,
+      equipment: data.inventory_slots.flatMap(slot => {
+        const details = [slot.unique_name, slot.additional_text].filter(Boolean).join("\n").slice(0, 1000);
+        return details ? [{
+          slot: slot.inventory_id, details, levels: slot.level_interval, slotX: slot.slot_x, slotY: slot.slot_y,
+        }] : [];
+      }).slice(0, 50),
+      skills: data.skills.map(skill => {
+        const progression = skill.support_skills.flatMap(gem => gem.level_interval === undefined ? [] :
+          [{ name: plannerGem(gem.id), levels: gem.level_interval }]);
+        return {
+          name: plannerGem(skill.id), supports: skill.support_skills.map(gem => plannerGem(gem.id)),
+          levels: skill.level_interval, supportProgression: progression.length ? progression : undefined,
+        };
+      }),
+      passives: data.passives.map(passive => ({ ...passive, nodeId: passiveHashes.get(passive.id) })),
+    });
+  }
+
+  const pob = parsePob(content);
+  const tree = pob.trees.find(spec => spec.id === pob.active.treeId);
+  const skillSet = pob.skillSets.find(set => set.id === pob.active.skillSetId);
+  const slots = pob.itemSets.find(set => set.id === pob.active.itemSetId)?.slots;
+  const visibleSlots = new Set(slots?.filter(slot => !slot.weaponSet || slot.weaponSet === pob.active.weaponSet).map(slot => slot.name));
+  const equipment = equippedItems(pob).filter(item => isGearSlot(item.slot) && visibleSlots.has(item.slot));
+  const name = label?.trim();
+  if (name) checkSecrets(name);
+  return buildFocus.parse({
+    source: "pob",
+    label: name || [pob.ascendancy || pob.className, skillSet?.title].filter(Boolean).join(" · ").slice(0, 160) || "Build do PoB2",
+    ascendancy: pob.ascendancy, targetLevel: pob.level,
+    equipment: equipment.slice(0, 50).map(item => ({ slot: item.slot, details: itemSummary(item.raw).slice(0, 1000) })),
+    skills: skillSet?.groups.filter(group => group.enabled).flatMap(group => {
+      const gems = group.gems.filter(gem => gem.enabled);
+      const [main, ...supports] = gems;
+      return main ? [{ name: main.name.slice(0, 160), supports: supports.slice(0, 16).map(gem => gem.name.slice(0, 160)) }] : [];
+    }).slice(0, 80) ?? [],
+    treeVersion: tree?.version ?? null, nodes: tree?.nodes ?? [],
+    weaponNodes: [1, 2, 3].flatMap(weaponSet => (tree?.weapons[weaponSet as 1 | 2 | 3] ?? [])
+      .map(id => ({ id, weaponSet }))),
+  });
+}

@@ -1,23 +1,27 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rename, rmdir, unlink } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { itemFacts, multipleItems } from "../domain/items";
 import { equippedItems, parsePob, POB_INPUT_BYTES } from "../domain/pob";
+import { buildSnapshotCode } from "../domain/pob/export-pob";
 import { checkSecrets } from "../domain/pob/xml";
 import { prepareSheet } from "./sheet";
 import { gameName, isGearSlot, itemSummary } from "./sheet-items";
 import { readSession } from "./session";
 import { pobName } from "./pob-link";
-import { fieldSchema, identityKey, panelFields, panelLinesSchema, parsePanel, profileNameSchema,
-  valueSchema, type Field, type PanelValue } from "./panel-ocr";
+import { recommendationRecord, recommendationSubmission } from "./recommendations";
+
+
+import { buildFocus, parseBuildFocus } from "./build-focus";
 
 const uuid = z.uuid();
 const at = z.iso.datetime();
 const maxCandidates = 12;
-const maxBytes = 640 * 1024;
-const panelObservation = valueSchema.extend({ source:z.literal("panel"), capturedAt:at });
+const maxBytes = 15 * 1024 * 1024;
+const profileNameSchema = z.string().trim().min(1).max(48).regex(/^[\p{L}\p{N}_][\p{L}\p{N}_ -]*$/u);
+const identityKey = (name:string) => name.normalize("NFKC").toLowerCase();
 const item = z.strictObject({
   id:uuid, label:z.string().max(160), description:z.string().max(2400),
   source:z.literal("clipboard"), capturedAt:at,
@@ -33,31 +37,42 @@ const signal = z.strictObject({
   source:z.literal("log"), capturedAt:at, text:z.string().max(400),
 });
 const profile = z.strictObject({
-  id:uuid, label:profileNameSchema, observedName:z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  observations:z.partialRecord(fieldSchema, panelObservation), lastCaptureAt:at.nullable(),
+  id:uuid, label:profileNameSchema,
   reference:reference.nullable(), candidates:z.array(item).max(maxCandidates), session:z.array(signal).max(2),
   pobCharacter:pobName.optional(),
+  buildInput:z.string().min(1).max(POB_INPUT_BYTES).optional(),
+  recommendations:recommendationRecord.optional(),
+  focus:buildFocus.optional(),
 });
 const stateSchema = z.strictObject({
   version:z.literal(2), accessEnabled:z.boolean(), activeId:uuid.nullable(), profiles:z.array(profile).max(12),
+  analysisRevision:uuid.optional(),
 }).superRefine((state,ctx)=>{
   const ids = new Set(state.profiles.map(p=>p.id));
   const labels = new Set(state.profiles.map(p=>identityKey(p.label)));
-  const identities = state.profiles.flatMap(p=>p.observedName?[p.observedName]:[]);
   if(ids.size!==state.profiles.length || labels.size!==state.profiles.length ||
-    new Set(identities).size!==identities.length || (state.activeId && !ids.has(state.activeId)) ||
-    (state.accessEnabled && !state.activeId))
+    (state.activeId && !ids.has(state.activeId)) ||
+    (state.accessEnabled && !state.activeId) || (state.analysisRevision && !state.accessEnabled))
     ctx.addIssue({code:"custom",message:"Invalid profile selection"});
 });
 type State = z.infer<typeof stateSchema>;
+
+// Older profiles can hold panel data. Drop those fields without dropping the profile.
+const storedProfile = profile.extend({observedName:z.unknown().optional(),observations:z.unknown().optional(),lastCaptureAt:z.unknown().optional()});
+const storedState = stateSchema.safeExtend({profiles:z.array(storedProfile).max(12)}).transform(state=>({
+  ...state, profiles:state.profiles.map(entry=>profile.parse(Object.fromEntries(
+    Object.entries(entry).filter(([key])=>Object.hasOwn(profile.shape,key))))),
+}));
 
 const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterState")}),
   z.strictObject({action:z.literal("characterCreate"),label:profileNameSchema}),
   z.strictObject({action:z.literal("characterSelect"),id:uuid}),
-  z.strictObject({action:z.literal("characterCapture"),lines:panelLinesSchema,profileId:uuid.optional(),capturedAt:at.optional()}),
+  z.strictObject({action:z.literal("characterDelete"),id:uuid}),
   z.strictObject({action:z.literal("characterAccess"),enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES)}),
+  z.strictObject({action:z.literal("characterSetFocus"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
+  z.strictObject({action:z.literal("characterClearFocus"),profileId:uuid}),
   z.strictObject({action:z.literal("characterPobLink"),profileId:uuid,name:pobName}),
   z.strictObject({action:z.literal("characterPobImport"),profileId:uuid,name:pobName,text:z.string().min(1).max(POB_INPUT_BYTES)}),
   z.strictObject({action:z.literal("characterItem"),profileId:uuid,raw:z.string().min(1).max(8192)}),
@@ -98,7 +113,10 @@ async function load(folder:string) {
     if(stat.ino!==entry.ino || stat.dev!==entry.dev || stat.size!==entry.size) throw unavailable();
     const data=Buffer.alloc(stat.size+1);
     if((await handle.read(data,0,data.length,0)).bytesRead!==stat.size) throw unavailable();
-    return stateSchema.parse(JSON.parse(data.subarray(0,stat.size).toString("utf8")));
+    const state=storedState.parse(JSON.parse(data.subarray(0,stat.size).toString("utf8")));
+    // A grant saved by the read-only desktop must be renewed before the new tools are enabled.
+    if (state.accessEnabled && !state.analysisRevision) state.accessEnabled=false;
+    return state;
   } finally { await handle.close(); }
 }
 
@@ -159,13 +177,8 @@ function activeProfile(state:State) {
   return state.profiles.find(p=>p.id===state.activeId);
 }
 
-const { id:_id, observedName:_observedName, pobCharacter:_pobCharacter, ...characterShape }=profile.shape;
-void _id; void _observedName; void _pobCharacter;
-
-const publicShape=z.strictObject({
-  ...characterShape,
-  unknownFields:z.array(fieldSchema),
-});
+const publicShape=z.strictObject({label:profileNameSchema,reference:reference.nullable(),candidates:z.array(item).max(maxCandidates),
+  session:z.array(signal).max(2),focus:buildFocus.optional()});
 const frontendShape=publicShape.extend({id:uuid,pobCharacter:pobName.optional()});
 
 export const characterOutputSchema=z.strictObject({
@@ -173,26 +186,16 @@ export const characterOutputSchema=z.strictObject({
   character:publicShape.nullable(),
 });
 
-function view(p:z.infer<typeof profile>) {
-  const {id,observedName,pobCharacter,...character}=p;
-  void id; void observedName; void pobCharacter;
-  return { ...character, unknownFields:panelFields.filter(key=>!Object.hasOwn(p.observations,key)) };
+function view({label,reference,candidates,session,focus}:z.infer<typeof profile>) {
+  return {label,reference,candidates,session,focus};
 }
 
-type Context = {
-  notice?:string,
-  pendingCapture?:{
-    observedLabel:string|null,
-    fields:Partial<Record<Field,PanelValue>>,
-    conflicts:Field[],
-  },
-  updatedFields?:Field[],
-};
-function ui(state:State, extra:Context={}) {
+function ui(state:State, extra:{notice?:string}={}) {
   const active=activeProfile(state);
   return {
     ok:true as const,
     activeId:state.activeId, accessEnabled:state.accessEnabled,
+    analysisEnabled:!!state.analysisRevision,
     profiles:state.profiles.map(({id,label})=>({id,label})),
     active:active ? frontendShape.parse({ ...view(active), id:active.id, pobCharacter:active.pobCharacter }) : null,
     ...extra,
@@ -200,46 +203,38 @@ function ui(state:State, extra:Context={}) {
 }
 export type CharacterReply = ReturnType<typeof ui>;
 
-const nameDigest = (value:string) => createHash("sha256").update(identityKey(value)).digest("hex");
-
-function capture(state:State, lines:string[], profileId:string|undefined, capturedAt:string) {
-  const time=Date.parse(capturedAt);
-  if(!Number.isFinite(time) || time>Date.now()+5_000) throw new CharacterError("O horário da captura é inválido.");
-  const read=parsePanel(lines);
+export async function currentRecommendation() {
+  const state=await currentState();
   const active=activeProfile(state);
-  if(read.identityAmbiguous) return {result:ui(state,{notice:"Mais de um nome apareceu na leitura. Abra somente o painel do personagem e capture novamente."}),save:false};
-  if(!read.recognized || !Object.keys(read.fields).length) {
-    return {result:ui(state,{notice:"Nenhum campo confiante. Abra o painel do personagem e confira a escala e o idioma."}),save:false};
-  }
+  const report=active?.recommendations;
+  return {profileId:active?.id??null,report:report?.importedAt===active?.reference?.capturedAt ? report??null : null};
+}
 
-  const fingerprint=read.name ? nameDigest(read.name) : null;
-  const existingOwner=fingerprint ? state.profiles.find(p=>p.observedName===fingerprint) : undefined;
-  const mismatch=active?.observedName && fingerprint && active.observedName!==fingerprint;
-  if(profileId && (!active || active.id!==profileId)) throw new CharacterError("O perfil ativo mudou. Revise a captura antes de associá-la.");
-  if(profileId && (mismatch || (existingOwner && existingOwner.id!==profileId)))
-    throw new CharacterError("Outro personagem foi identificado. Selecione o perfil correspondente.");
-  const nameMatches=active && fingerprint && (active.observedName===fingerprint ||
-    (!active.observedName && !existingOwner && nameDigest(active.label)===fingerprint));
-  if(!active || (!profileId && !nameMatches)) {
-    return {result:ui(state,{pendingCapture:{
-      observedLabel:read.name,fields:read.fields,conflicts:read.conflicts,
-    },notice:"Confirme qual personagem está aberto para associar esta leitura."}),save:false};
+export async function analysisAccess() {
+  const state=await currentState();
+  const active=activeProfile(state);
+  if (!state.analysisRevision || !active?.reference || !active.buildInput)
+    throw new CharacterError("Ative o MCP no Companion e importe a build antes de analisar.");
+  return { revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt, focus:active.focus };
+}
+
+export async function publishRecommendations(input:unknown) {
+  const { revision, ...report }=recommendationSubmission.parse(input);
+  for (const text of [report.summary, ...report.passives.flatMap(item=>[item.name,item.reason]),
+    ...report.gear.flatMap(item=>[item.slot,item.upgrade,item.reason])]) {
+    try { checkSecrets(text); }
+    catch { throw new CharacterError("Remova as credenciais antes de enviar sugestões."); }
   }
-  if(fingerprint) active.observedName=fingerprint;
-  const updatedFields:Field[]=[];
-  for(const key of panelFields){
-    const value=read.fields[key];
-    const previous=active.observations[key];
-    if(value && (!previous || time>=Date.parse(previous.capturedAt))) {
-      active.observations[key]={...value,source:"panel",capturedAt};
-      updatedFields.push(key);
-    }
-  }
-  if(!updatedFields.length) return {result:ui(state,{updatedFields,notice:"Uma leitura mais recente foi preservada."}),save:false};
-  if(!active.lastCaptureAt || time>=Date.parse(active.lastCaptureAt)) active.lastCaptureAt=capturedAt;
-  return {result:ui(state,{updatedFields,notice:read.conflicts.length?
-    "A captura omitiu campos com valores conflitantes. Valores anteriores foram preservados.":
-    "Ficha atualizada com os dados do painel."}),save:true};
+  return change(state=>{
+    const active=activeProfile(state);
+    if (state.analysisRevision!==revision || !active?.reference || !active.buildInput)
+      throw new CharacterError("A build ou a autorização mudou. Consulte o Companion novamente.");
+    const tree=parsePob(active.buildInput).trees.find(tree=>tree.version==="1_0");
+    if (report.passives.some(item=>tree?.nodes.includes(item.nodeId)))
+      throw new CharacterError("A análise inclui passivas que já estão alocadas.");
+    active.recommendations={...report,importedAt:active.reference.capturedAt,createdAt:new Date().toISOString()};
+    return { result:active.recommendations,save:true };
+  });
 }
 
 function putImport(active:z.infer<typeof profile>, input:string, now:string) {
@@ -249,9 +244,22 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
     const equipment=equippedItems(build).filter(x=>isGearSlot(x.slot)).slice(0,30)
       .map(x=>({slot:x.slot,description:itemSummary(x.raw).slice(0,2400)}));
     active.reference={source:"pob",capturedAt:now,sheet:prepareSheet(build,{importedAt:now}).markdown,equipment};
+    active.buildInput=buildSnapshotCode(build);
+    active.recommendations=undefined;
   } catch {
     throw new CharacterError("Use um arquivo XML ou código do PoB2 de até 1 MiB, sem credenciais.");
   }
+}
+
+// Desktop calculation only. The raw snapshot is deliberately absent from UI and MCP views.
+export async function readBuildSnapshot(profileId:string, importedAt?:string) {
+  const active=activeProfile(await currentState());
+  if(!active || active.id!==profileId) throw new CharacterError("Selecione o personagem antes de analisar a build.");
+  if(!active.buildInput || !active.reference)
+    throw new CharacterError("Atualize pelo PoB2 ou importe a build novamente para ativar a análise.");
+  if(importedAt && importedAt!==active.reference.capturedAt)
+    throw new CharacterError("A build foi atualizada. Reavalie a referência antes de comparar.");
+  return { input:active.buildInput, importedAt:active.reference.capturedAt };
 }
 
 export function buildCandidate(text:string, now:string) {
@@ -275,7 +283,6 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
   const now=new Date().toISOString();
   if(input.action==="characterState") return ui(await currentState());
   return change(async state=>{
-    if(input.action==="characterCapture") return capture(state,input.lines,input.profileId,input.capturedAt??now);
     switch(input.action) {
       case "characterCreate": {
         try { checkSecrets(input.label); }
@@ -284,25 +291,49 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         if(state.profiles.some(p=>identityKey(p.label)===identityKey(input.label)))
           throw new CharacterError("Já existe um perfil com esse nome.");
         const id=randomUUID();
-        state.profiles.push({id,label:input.label,observations:{},lastCaptureAt:null,
-          reference:null,candidates:[],session:[]});
+        state.profiles.push({id,label:input.label,reference:null,candidates:[],session:[]});
         state.activeId=id;
         state.accessEnabled=false;
+        state.analysisRevision=undefined;
         break;
       }
       case "characterSelect":
         if(!state.profiles.some(p=>p.id===input.id)) throw new CharacterError("Perfil não encontrado.");
-        if(state.activeId!==input.id) state.accessEnabled=false;
+        if(state.activeId!==input.id) {
+          state.accessEnabled=false;
+          state.analysisRevision=undefined;
+        }
         state.activeId=input.id;
         break;
+      case "characterDelete": {
+        const index=state.profiles.findIndex(p=>p.id===input.id);
+        if(index<0) return {result:ui(state),save:false};
+        state.profiles.splice(index,1);
+        if(state.activeId===input.id) {
+          state.activeId=state.profiles[0]?.id??null;
+          state.accessEnabled=false;
+          state.analysisRevision=undefined;
+        }
+        return {result:ui(state,{notice:"Perfil excluído do Companion."}),save:true};
+      }
       case "characterAccess":
         if(input.enabled && !state.activeId) throw new CharacterError("Selecione um personagem antes de liberar acesso.");
         state.accessEnabled=input.enabled;
+        state.analysisRevision=input.enabled ? randomUUID() : undefined;
         break;
       default: {
         const active=activeProfile(state);
         if(!active || active.id!==input.profileId) throw new CharacterError("Selecione o personagem correto antes de atualizar a ficha.");
         switch(input.action) {
+          case "characterSetFocus":
+            try { active.focus=parseBuildFocus(input.text,input.label); }
+            catch { throw new CharacterError("Use um arquivo .build compatível ou um código ou XML do PoB2 válido, sem credenciais."); }
+            active.recommendations=undefined;
+            break;
+          case "characterClearFocus":
+            active.focus=undefined;
+            active.recommendations=undefined;
+            break;
           case "characterImport": putImport(active,input.text,now); break;
           case "characterPobLink":
             active.pobCharacter=input.name;
@@ -332,6 +363,9 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         }
       }
     }
+    if ((input.action==="characterPobImport" || input.action==="characterImport" ||
+      input.action==="characterSetFocus" || input.action==="characterClearFocus") && state.analysisRevision)
+      state.analysisRevision=randomUUID();
     return {result:ui(state),save:true};
   });
 }

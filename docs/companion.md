@@ -1,61 +1,42 @@
 # Regexile Companion para Windows
 
-## Capturar um painel
+## Importar e reavaliar
 
-1. Abra [Regexile Companion.exe](../build/companion-v2/Regexile%20Companion.exe) na pasta do build. Mantenha os arquivos vizinhos junto do executável.
-2. Crie ou selecione o perfil do personagem no Companion. Em **Ajustes**, habilite **Alt + Shift + C** ou outra combinação disponível.
-3. No Path of Exile 2 em modo janela ou janela sem bordas, abra um painel do personagem com os rótulos e valores visíveis. Pressione o atalho com o jogo em primeiro plano. O Companion lê um quadro da janela e processa o texto localmente.
-4. Revise o que entrou na ficha. Se a leitura não identificar o personagem, confirme o perfil antes de aplicar. Para acrescentar dados de outro painel, abra-o e acione o atalho de novo.
+1. Abra o Companion e crie um perfil com o nome exato do personagem.
+2. Em **Build → Conectar PoB2**, selecione o executável oficial do PoB2 uma vez. O Companion guarda a instalação e prepara uma extensão local. Se o nome do perfil for um apelido, salve o nome do personagem em **Configuração do PoB2**.
+3. Clique em **Importar e avaliar**. Para as próximas consultas, use **Atualizar e reavaliar**.
 
-A captura depende do idioma, da escala e de um painel legível. Leituras inválidas preservam as observações anteriores. A ficha guarda origem e horário por campo e mostra o que ainda está desconhecido. Elementos escondidos, recortes da árvore e tooltips sem contexto não comprovam a build inteira. [Política de leitura da GGG](https://www.pathofexile.com/developer/docs/index#api-policies-and-third-party-requirements).
+O Companion inicia o PoB2 em uma área de trabalho privada do Windows e encerra essa instância após a importação. Se a sessão precisar de autorização, o próprio PoB2 inicia o login da GGG no navegador. O login, o callback e a renovação da sessão ficam no PoB2. A extensão envia ao Companion a build importada, produzida separadamente da build do editor. [Importação no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.26.0/src/Classes/PoEAPI.lua) · [API de personagens](https://www.pathofexile.com/developer/docs/reference#characters-get).
 
-Você pode complementar o perfil com XML ou código do PoB2 e colar o texto de uma peça copiada no jogo. Uma peça candidata continua separada do equipamento observado. O PoB2 fornece uma referência importada. A data da importação local não indica uma sincronização com a conta.
+Feche uma janela que já esteja usando a mesma instalação antes de atualizar pelo Companion. Isso evita sessões simultâneas do PoB2 na mesma pasta. A extensão guarda o Launch.lua original em Launch.lua.regexile-original. Se uma atualização do PoB2 retirar a extensão, selecione a instalação novamente em **Build**. Para desinstalá-la, restaure o backup se for da mesma versão ou retire o bloco REGEXILE POB2 LINK do Launch.lua atualizado.
 
-Para importar sem arquivo, atualize **Passive Tree and Jewels** e **Items and Skills** no PoB2. Na mesma aba **Import/Export**, use **Generate → Copy**. Depois, em **Equipamento** no Companion, clique em **Colar código do PoB2**. O clique importa o código que acabou de ser copiado e atualiza a referência local. O PoB2 é quem consulta a conta da GGG. [Geração do código no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L183-L209).
+Uma falha de importação preserva a referência anterior. A simulação funciona com a última referência importada. A visão geral mostra a habilidade simulada. **Equipamento** organiza as peças por encaixe e compara uma peça em inglês com o slot selecionado. **Árvore** usa o mapa do PoB2 e simula rotas conectadas de um a cinco pontos para dano ou defesa.
 
-Para atualizar a referência sem escolher o arquivo de novo, reimporte o seu personagem no PoB2, salve o mesmo XML e clique em **Recarregar arquivo salvo** no Companion. A associação vale durante a sessão, por perfil. Salvar no PoB2 grava a build aberta. A consulta à conta acontece quando você reimporta as passivas e os itens no PoB2. [Importação do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.25.0/src/Classes/ImportTab.lua#L53-L156).
+## Receber sugestões do Codex
 
-## Atualizar do PoB2 com um clique
+Em **Ajustes → Codex via MCP**, ligue **Ativar MCP** e copie a configuração STDIO para o Codex local. Se já tiver uma entrada de um pacote anterior, atualize o caminho do mcp.cjs e recarregue a conexão. Use **Build → Copiar pedido de análise** para iniciar a conversa no Codex.
 
-1. No Companion, selecione o perfil e abra **Equipamento → Vincular personagem do PoB2**. Digite o nome exato do personagem e vincule.
-2. Em **Instalar ponte no PoB2**, escolha o executável da instalação PoB2 0.25.0. A instalação acrescenta um módulo local e guarda uma cópia do Launch.lua como Launch.lua.regexile-original. Reabra o PoB2 uma vez e confira se a sessão da GGG continua autenticada.
-3. Com o PoB2 aberto, clique em **Atualizar do PoB2** no Companion. A ponte solicita a ficha do personagem vinculado, monta uma build separada em memória e devolve seu código. A próxima consulta pelo MCP lê a nova referência.
+O Codex pode consultar a ficha, simular a build e uma troca de equipamento, e enviar prioridades de equipo e passivas para **Sugestões do Codex**. Clique em uma passiva sugerida para navegar até ela. As ferramentas conferem a revisão da importação. Atualizar a build descarta a revisão anterior. Desativar o MCP ou mudar de perfil revoga a autorização. As permissões antigas de leitura precisam ser ativadas novamente para usar as ferramentas novas.
 
-O vínculo aceita letras ASCII, números e sublinhado. A consulta usa a autenticação e os limites da API do PoB2. Se a sessão expirar, entre novamente dentro do PoB2. A extensão dispensa XML salvo e a área de transferência. O MCP não pode solicitar atualizações. Uma atualização do PoB2 pode remover o ponto de entrada da ponte. Para retirar a ponte, feche o PoB2 e restaure o Launch.lua guardado, desde que corresponda à mesma versão instalada. Após uma atualização, preserve o Launch.lua novo e retire apenas o bloco marcado REGEXILE POB2 LINK se ele ainda estiver lá.
+A análise da IA usa o Codex. O Companion executa cálculos localmente e guarda as sugestões no perfil. O acesso pelo MCP pode enviar os dados que o Codex consultou à OpenAI. [MCP no Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
 
-## Consultar a build no Codex
+## Foco e perfis
 
-Na área de conexão do Companion, libere o acesso para o perfil ativo. Em **Settings → MCP servers** no Codex local, adicione um servidor STDIO. Use o executável Node e o caminho do arquivo `mcp.cjs` da sua instalação. A interface do Companion mostra a configuração desta cópia do aplicativo.
+Para excluir os dados de um personagem no Companion, selecione-o em **Build → Excluir perfil** e confirme. O perfil no jogo e os arquivos do PoB2 ficam intactos.
 
-Configuração TOML equivalente para uma instalação no exemplo abaixo.
+Em **Build → Definir foco da build**, abra um plano de progressão .build no formato Build Planner do PoE2, como os exportados pelo Mobalytics ou importe um código/XML do PoB2. O Codex recebe o foco como referência para as sugestões. O arquivo de progressão inclui metas por faixa de nível. O PoB2 fornece os itens, habilidades e alocações dos conjuntos selecionados no arquivo de referência.
 
-```toml
-[mcp_servers.regexile-companion]
-command = "C:/Program Files/nodejs/node.exe"
-args = ["C:/Projetos/regexile/build/companion-v2/mcp.cjs"]
-env_vars = ["LOCALAPPDATA"]
-```
+## Build e testes locais
 
-Com o servidor disponível, pergunte no Codex “Consulte o Regexile Companion e veja quais resistências são conhecidas e quando foram lidas”. A ferramenta `get_current_character` relê o perfil ativo sempre que chamada. Atualizações aparecem na próxima consulta. Trocar de personagem revoga a autorização anterior. Você também pode retirar o acesso a qualquer momento. O Codex pode transmitir os dados lidos à OpenAI para responder à conversa. [MCP no Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+Para executar o pacote, use Windows x64 com WebView2. O Companion procura Node.js 22 na pasta do executável e na instalação do Windows. Em uma VM sem Node instalado, coloque o `node.exe` x64 oficial ao lado de `Regexile Companion.exe`. Mantenha o restante do pacote na mesma pasta.
 
-Os caminhos exibidos na configuração do Codex são calculados na instalação em que o Companion roda. Se mover a pasta, gere a configuração novamente e atualize a entrada do Codex.
+Para compilar, use também MinGW-w64 e o compilador do .NET Framework 4.x. Execute `npm ci`, prepare o motor com `powershell -File scripts/engine/setup.ps1 -Desktop` e rode `npm run companion:build`. Para mudar o diretório de saída, passe o caminho como argumento.
 
-## ChatGPT web
+- `npm run companion:check` testa, com dados sintéticos, foco, importação local, geometria da árvore, cálculo e publicação de recomendações via MCP.
+- `node desktop/ui/check.mjs` testa os fluxos da interface em Chromium headless. Para um pacote fora de build/companion-managed, passe a pasta desse pacote como argumento.
 
-O ChatGPT web precisa de um workspace que permita servidores MCP personalizados e de um endpoint remoto HTTPS autenticado ou um túnel oficial compatível. O caminho Windows do servidor STDIO serve à configuração do Codex local. O botão **Copiar pedido de configuração web** gera um texto sem caminhos privados ou credenciais para verificar a elegibilidade e planejar a conexão.
+## Distribuição pública
 
-O [MCP personalizado no ChatGPT web](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) está documentado para workspaces Business, Enterprise e Edu, conforme permissões. O [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) tem requisitos próprios, incluindo uma chave de execução do túnel. O Companion não cria um endpoint acessível pela web.
+O pacote inclui dados e o sprite da árvore do PoE2. A licença do código do PoB2 e os avisos empacotados devem acompanhar a distribuição. A permissão para redistribuir os assets da GGG precisa ser verificada separadamente. [Proveniência dos assets](../public/game-assets/SOURCES.md) · [Licenças do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.26.0/LICENSE.md)
 
-## Build local
-
-Use Windows x64, Node.js 22, Microsoft Edge WebView2 Runtime, .NET Framework e Visual Studio Build Tools com C++ e Windows SDK. Execute `npm ci` e `npm run companion:build` na raiz do repositório. O build empacota a UI React/Base UI, o bridge, o OCR local e o servidor MCP. O SDK WebView2 e os arquivos OCR são baixados com versões e SHA-256 fixados. Veja os [pré-requisitos e limites da captura](../desktop/capture/README.md).
-
-O build é local e sem assinatura. Em execução, o Companion procura o Node.js na sua pasta, na instalação padrão do Windows e no PATH. O projeto web mantém sua própria ficha Markdown. Veja o [redesenho e critérios de aceitação](companion-redesign.md).
-
-## Verificação local
-
-- `npm run companion:check` usa o executável empacotado para ler uma imagem sintética, confirma a identidade antes de gravar, consulta a ficha via MCP e verifica atualização e revogação sem reiniciar o cliente.
-- `node scripts/check-panel-capture.mjs` testa o OCR local com duas escalas e rejeição de alvos inválidos. Gere o auxiliar com `node scripts/build-panel-capture.mjs` antes de rodar esse teste isolado.
-- `node desktop/ui/check.mjs` verifica os fluxos da interface em Chromium headless com a ponte WebView2 simulada. Inclui teclado, acessibilidade e o modo compacto.
-
-O caminho com a janela real do PoE2 ainda precisa de uma verificação interativa do atalho, do foco e da leitura na resolução e no idioma usados pelo jogador.
+A ponte delega a autenticação ao PoB2 instalado. Antes de publicar a integração, confirme com a GGG se o uso do cliente OAuth do PoB2 por uma extensão distribuída pelo Companion atende à regra de um produto por registro. [Orientações para clientes OAuth](https://www.pathofexile.com/developer/docs/index#developer-guidelines)

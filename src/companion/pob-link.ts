@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
@@ -24,7 +25,7 @@ const incoming = z.union([
 
 export class PobLinkError extends Error {}
 
-async function findDirectory() {
+export async function pobDirectory() {
   const local=process.env.LOCALAPPDATA;
   if (!local || !isAbsolute(local) || /^[\\/]{2}/.test(local)) throw new PobLinkError("Perfil Windows indisponível.");
   const app=join(local,"Regexile");
@@ -50,20 +51,47 @@ async function parseReply(request:IncomingMessage) {
 }
 
 type Snapshot = { name:string; league:string; code:string };
-export async function refreshFromPob(name:string, timeoutMs=30_000):Promise<Snapshot> {
+type Background = { helper:string; executable:string };
+
+function openAuthorization(address:string) {
+  const url=new URL(address);
+  const redirect=new URL(url.searchParams.get("redirect_uri")??"");
+  if (url.origin!=="https://www.pathofexile.com" || url.pathname!=="/oauth/authorize" ||
+    url.username || url.password || url.hash || url.searchParams.get("client_id")!=="pob" ||
+    url.searchParams.get("response_type")!=="code" || url.searchParams.get("code_challenge_method")!=="S256" ||
+    !/^[a-f0-9]{16}$/.test(url.searchParams.get("state")??"") ||
+    !/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get("code_challenge")??"") ||
+    !/^http:\/\/localhost:4908[234]\/?$/.test(redirect.href))
+    throw new PobLinkError("O endereço de login retornado pelo PoB2 não foi reconhecido.");
+  if (!process.env.SystemRoot) throw new PobLinkError("Não foi possível abrir o navegador.");
+  execFile(join(process.env.SystemRoot,"explorer.exe"),[url.href],{windowsHide:true},()=>{});
+}
+
+export async function refreshFromPob(name:string, timeoutMs=30_000, background?:Background):Promise<Snapshot> {
   const character=pobName.parse(name);
-  const directory=await findDirectory();
-  const ticket=join(directory,"pob-request.json");
+  const directory=await pobDirectory();
+  const ticket=join(directory,background ? "pob-background-request.json" : "pob-request.json");
   const secret=randomBytes(32).toString("hex");
   let fail:(error:unknown)=>void=()=>{};
   let finish:(value:Snapshot)=>void=()=>{};
   const answer=new Promise<Snapshot>((resolve,reject)=>{ finish=resolve; fail=reject; });
   void answer.catch(()=>{}); // The server can fail before the rendezvous is published.
-  let host="", claimed=false, replied=false;
+  let host="", claimed=false, replied=false, authorizationOpened=false;
   const server=createServer((request:IncomingMessage,response:ServerResponse)=>{
     response.setHeader("Cache-Control","no-store");
     if(request.headers.host!==host || request.headers.origin || request.headers.authorization!=="Bearer "+secret) {
       response.writeHead(403).end();
+      return;
+    }
+    if (background && request.method==="POST" && request.url==="/authorize" && claimed && !replied && !authorizationOpened) {
+      authorizationOpened=true;
+      void readAuthorization(request).then(address=>{
+        openAuthorization(address);
+        response.writeHead(204).end();
+      }).catch(()=>{
+        response.writeHead(400).end();
+        fail(new PobLinkError("Não foi possível abrir a autorização do PoB2 no navegador."));
+      });
       return;
     }
     if(request.method==="GET" && request.url==="/request" && !claimed) {
@@ -92,6 +120,7 @@ export async function refreshFromPob(name:string, timeoutMs=30_000):Promise<Snap
   server.on("error",()=>fail(new PobLinkError("A conexão local com o PoB2 falhou.")));
   let timer:ReturnType<typeof setTimeout>|undefined;
   let published=false;
+  let worker:ChildProcess|undefined;
   try {
     await new Promise<void>((resolve,reject)=>{
       server.once("error",reject);
@@ -113,12 +142,28 @@ export async function refreshFromPob(name:string, timeoutMs=30_000):Promise<Snap
       throw error;
     });
     published=true;
+    if (background) {
+      worker=spawn(background.helper,[background.executable,String(process.pid)],{
+        windowsHide:true,stdio:"ignore",env:{...process.env,REGEXILE_POB_BACKGROUND:secret},
+      });
+      worker.once("error",()=>fail(new PobLinkError("O PoB2 não pôde iniciar em segundo plano.")));
+      worker.once("exit",code=>{
+        if (code===null) return;
+        fail(new PobLinkError(code===3 ? "Feche a janela do PoB2 para usar a atualização em segundo plano." : code===7 ?
+          "O Windows impediu criar a área de trabalho privada do PoB2." : code===5 ?
+          "O Windows impediu iniciar o executável selecionado do PoB2." : code===6 ?
+          "O Windows impediu isolar o processo do PoB2." :
+          "O PoB2 encerrou antes de responder. Confira se a instalação está atualizada e reconecte em Build."));
+      });
+    }
     timer=setTimeout(()=>fail(new PobLinkError(claimed ?
-      "O PoB2 demorou para concluir. A referência anterior foi preservada." :
+      "O PoB2 demorou para concluir. A referência anterior foi preservada." : background ?
+      "A instalação do PoB2 não respondeu. Selecione o executável novamente em Build." :
       "Abra o PoB2 com a ponte instalada e tente novamente.")),timeoutMs);
     return await answer;
   } finally {
     if(timer) clearTimeout(timer);
+    worker?.kill();
     server.close();
     server.closeAllConnections();
     if(published) {
@@ -126,4 +171,15 @@ export async function refreshFromPob(name:string, timeoutMs=30_000):Promise<Snap
       if(current?.includes(secret)) await unlink(ticket).catch(()=>{});
     }
   }
+}
+
+async function readAuthorization(request:IncomingMessage) {
+  let size=0;
+  const chunks:Buffer[]=[];
+  for await (const chunk of request) {
+    size+=chunk.length;
+    if (size>1024) throw new PobLinkError("Endereço de autorização inválido.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }

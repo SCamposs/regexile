@@ -8,7 +8,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { characterCommand, characterOutputSchema } from "../../src/companion/character-state";
 
 for (const mode of ["legacy", "auto"] as const) {
-  test("companion STDIO exposes only the approved active character, " + mode, async t => {
+  test("companion STDIO scopes access to the approved active character, " + mode, async t => {
     const original = process.env.LOCALAPPDATA;
     const root = await mkdtemp(join(tmpdir(), "regexile-stdio-"));
     process.env.LOCALAPPDATA = root;
@@ -26,7 +26,9 @@ for (const mode of ["legacy", "auto"] as const) {
     }));
     assert.equal(client.getServerVersion()?.name, "regexile-companion");
     const tools = (await client.listTools()).tools;
-    assert.deepEqual(tools.map(tool => tool.name), ["get_current_character"]);
+    assert.deepEqual(tools.map(tool => tool.name), [
+      "get_current_character", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",
+    ]);
     assert.equal(tools[0].annotations?.readOnlyHint, true);
     const read = async () => {
       const result = await client.callTool({ name: "get_current_character", arguments: {} });
@@ -35,18 +37,15 @@ for (const mode of ["legacy", "auto"] as const) {
     };
     const empty = { game: "PoE2", access: "disabled", character: null };
     assert.deepEqual(await read(), empty);
-    await characterCommand({ action:"characterCreate",label:"QA_One" });
+    assert.equal((await client.callTool({name:"analyze_current_build",arguments:{}})).isError,true);
+    const {activeId:profileId}=await characterCommand({ action:"characterCreate",label:"QA_One" });
     await characterCommand({ action:"characterAccess",enabled:true });
     const initial=await read();
     assert.equal(initial?.access,"granted");
-    const capture=(life:number)=>characterCommand({action:"characterCapture",
-      lines:["Character","Character Name: QA_One","Life "+life]});
-    for(const life of [250,300]){
-      await capture(life);
-      const snapshot=await read();
-      assert.match(JSON.stringify(snapshot),new RegExp('"life":\{"value":'+life));
-      assert.doesNotMatch(JSON.stringify(snapshot),/profiles|observedName|LOCALAPPDATA/);
-    }
+    const text=JSON.stringify({name:"Guide",ascendancy:"Ranger1",inventory_slots:[],passives:[{id:"projectiles15"}],skills:[]});
+    await characterCommand({action:"characterSetFocus",profileId,text});
+    assert.equal((await read()).character?.focus?.label,"Guide");
+    assert.doesNotMatch(JSON.stringify(await read()),/profiles|observedName|LOCALAPPDATA/);
     const invalid = await client.callTool({ name: "get_current_character", arguments: { path: "Client.txt" } });
     assert.equal(invalid.isError, true);
     await characterCommand({ action:"characterAccess",enabled:false });

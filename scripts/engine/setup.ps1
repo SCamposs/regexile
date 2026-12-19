@@ -1,12 +1,16 @@
 # Run from the project root. Fetch only data and the two verified Windows runtime DLLs.
+param([switch]$Desktop)
+
 $ErrorActionPreference = 'Stop'
-$root = '.local/engine'
-$commit = '9a094f80853e72e5ca4a71530363dd5ea478dcb0'
+$root = if ($Desktop) { '.local/engine-desktop' } else { '.local/engine' }
+$version = if ($Desktop) { '0.26.0' } else { '0.25.0' }
+$commit = if ($Desktop) { '3d6df1a6600976d50131baa5698e606f31e51db5' } else { '9a094f80853e72e5ca4a71530363dd5ea478dcb0' }
 if (-not (Test-Path -LiteralPath $root)) {
-  git clone --depth 1 --branch v0.25.0 --filter=blob:none --no-checkout https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git $root
+  git clone --depth 1 --branch "v$version" --filter=blob:none --no-checkout https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git $root
+  if ($LASTEXITCODE -ne 0) { throw "Could not clone PoB2 v$version" }
 }
 if ((git -C $root rev-parse HEAD) -ne $commit -or (git -C $root remote get-url origin) -ne 'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git') {
-  throw 'Expected the pinned PoB2 v0.25.0 repository in .local/engine'
+  throw "Expected the pinned PoB2 v$version repository in $root"
 }
 $files = git -C $root ls-tree -r HEAD -- src runtime/lua runtime/lua51.dll runtime/lua-utf8.dll LICENSE.md |
   Where-Object { $_ -match '\.(lua|dll|md|txt|json|xml|csv)$' }
@@ -24,4 +28,8 @@ if ((Get-FileHash "$root/runtime/lua51.dll").Hash -ne 'B11AD41B03D7AABE379FC38C1
 }
 gcc -O2 -Wall -o "$root/host.exe" scripts/engine/host.c
 if ($LASTEXITCODE -ne 0) { throw 'Build the host with MinGW-w64 GCC.' }
-Write-Output 'PoB2 runtime ready. Run npm run test:engine.'
+if ($Desktop) {
+  Copy-Item -LiteralPath 'scripts/engine/calculate.lua' -Destination "$root/calculate.lua"
+  @{version=$version; revision=$commit} | ConvertTo-Json -Compress | Set-Content -LiteralPath "$root/runtime.json" -Encoding ascii
+}
+Write-Output "PoB2 v$version runtime ready in $root. Run npm run test:engine."

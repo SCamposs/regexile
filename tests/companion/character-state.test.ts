@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { characterCommand, readCharacterForMcp } from "../../src/companion/character-state";
+import { analysisAccess, characterCommand, readBuildSnapshot, readCharacterForMcp } from "../../src/companion/character-state";
+import { parsePob } from "../../src/domain/pob";
 
 async function env(t:TestContext){
   const root=await mkdtemp(join(tmpdir(),"regexile-characters-"));
@@ -17,29 +18,12 @@ async function env(t:TestContext){
   return join(root,"Regexile","Companion","characters.json");
 }
 
-const lines=["Character","Character Name: QA_One","Level 44 Deadeye","Life 669","Mana 217","Fire Resistance −33%"];
-const fresh=["Character","Character Name: QA_One","Life 706","Chaos Resistance 12%","this source cannot be persisted",
-  "Character account note: fake account"];
 const item="Item Class: Boots\r\nRarity: Rare\r\nNew Boots\r\nRawhide Boots\r\n--------\r\nItem Level: 20\r\n--------\r\n+10 to maximum Life";
-const capture=(fields:string[],profileId?:string)=>characterCommand({action:"characterCapture",lines:fields,profileId});
 
-test("approved MCP follows active updates, reports provenance and revokes instantly",async t=>{
+test("approved MCP exposes candidates and revokes access immediately",async t=>{
   const file=await env(t);
   assert.deepEqual(await readCharacterForMcp(),{game:"PoE2",access:"disabled",character:null});
   const profile=await characterCommand({action:"characterCreate",label:"QA_One"});
-  const first=await capture(lines);
-  assert.equal(first.active?.observations.life?.value,669);
-  const next=await capture(fresh);
-  assert.equal(next.active?.observations.life?.value,706);
-  assert.notEqual(next.active?.observations.life?.capturedAt, next.active?.observations.fireResistance?.capturedAt);
-  assert.equal(next.active?.observations.fireResistance?.capturedAt,first.active?.lastCaptureAt);
-  assert.equal(next.active?.observations.fireResistance?.source,"panel");
-  assert.equal(next.active?.observations.fireResistance?.value,-33);
-  assert.equal(next.active?.unknownFields.includes("coldResistance"),true);
-  assert.equal(next.active?.unknownFields.includes("chaosResistance"),false);
-  await characterCommand({action:"characterCapture",lines:["Character","Character Name: QA_One","Life 701"],
-    capturedAt:"2026-01-01T00:00:00.000Z"});
-  assert.equal((await characterCommand({action:"characterState"})).active?.observations.life?.value,706);
   const candidate=await characterCommand({action:"characterItem",profileId:profile.activeId,raw:item});
   assert.equal(candidate.active?.candidates.length,1);
   assert.equal(candidate.active?.candidates[0].source,"clipboard");
@@ -47,55 +31,34 @@ test("approved MCP follows active updates, reports provenance and revokes instan
   assert.doesNotMatch(receipt,/cannot be persisted|account note|Item Class:/);
   await characterCommand({action:"characterAccess",enabled:true});
   const result=await readCharacterForMcp();
-  assert.equal(result.character?.observations.life?.value,706);
   assert.equal(result.character?.candidates[0].label,"New Boots");
   assert.doesNotMatch(JSON.stringify(result),/observedName|profiles|activeId/);
-  await capture(["Character","Character Name: QA_One","Life 710"]);
-  assert.equal((await readCharacterForMcp()).character?.observations.life?.value,710);
   await characterCommand({action:"characterAccess",enabled:false});
   assert.deepEqual(await readCharacterForMcp(),{game:"PoE2",access:"disabled",character:null});
-  assert.equal((await characterCommand({action:"characterState"})).active?.observations.life?.value,710);
 });
 
-test("unknown identity requires explicit assignment and known identities cannot cross profiles",async t=>{
-  const file=await env(t);
-  const newcomer=await capture(lines);
-  assert.equal(newcomer.active,null);
-  assert.equal(newcomer.pendingCapture?.observedLabel,"QA_One");
-  assert.equal(Object.hasOwn(newcomer.pendingCapture!,"lines"),false);
-  const a=(await characterCommand({action:"characterCreate",label:"Alt A"})).activeId!;
-  const bound=await capture(lines,a);
-  assert.equal(bound.active?.observations.life?.value,669);
-  const b=(await characterCommand({action:"characterCreate",label:"Alt B"})).activeId!;
-  const wrong=await capture(fresh);
-  assert.equal(wrong.pendingCapture?.observedLabel,"QA_One");
-  await assert.rejects(capture(fresh,b),/Outro personagem/);
-  await assert.rejects(capture(fresh,a),/perfil ativo mudou/);
-  const unnamed=["Character","Life 333","Mana 99"];
-  const before=await readFile(file,"utf8");
-  assert.equal((await capture(unnamed)).pendingCapture?.observedLabel,null);
-  assert.equal(await readFile(file,"utf8"),before);
-  assert.equal((await capture(unnamed,b)).active?.observations.life?.value,333);
-  const aAgain=await characterCommand({action:"characterSelect",id:a});
-  assert.equal(aAgain.active?.observations.life?.value,669);
-  const ambiguous=await capture(["Character","Character Name: QA_One","Character Name: QA_Two","Life 400"],a);
-  assert.equal(ambiguous.pendingCapture,undefined);
-  assert.equal(ambiguous.active?.observations.life?.value,669);
-});
-
-test("PoB and observed panels stay distinct, and corrupt storage never grants access",async t=>{
+test("PoB snapshot stays private and corrupt storage never grants access",async t=>{
   const file=await env(t);
   const profile=(await characterCommand({action:"characterCreate",label:"QA_One"})).activeId!;
-  await capture(lines);
   const input=await readFile(new URL("../pob/ice-shot.xml",import.meta.url),"utf8");
   const reference=await characterCommand({action:"characterImport",profileId:profile,text:input});
   assert.equal(reference.active?.reference?.source,"pob");
   assert.ok(reference.active?.reference?.equipment.length);
   assert.match(reference.active?.reference?.sheet??"",/Deadeye/i);
-  assert.equal(reference.active?.observations.fireResistance?.value,-33);
   const data=await readFile(file,"utf8");
   assert.doesNotMatch(data,/<PathOfBuilding|<Notes>|Character Name:/);
+  assert.equal("buildInput" in reference.active!,false);
+  const snapshot=await readBuildSnapshot(profile,reference.active!.reference!.capturedAt);
+  const build=parsePob(snapshot.input);
+  assert.equal(build.level,44);
+  assert.doesNotMatch(build.original,/<Notes>|<Import/);
+  await assert.rejects(readBuildSnapshot(profile,"2020-01-01T00:00:00.000Z"),/foi atualizada/);
+  await assert.rejects(characterCommand({action:"characterImport",profileId:profile,text:"invalid"}),/arquivo XML/);
+  assert.deepEqual(await readBuildSnapshot(profile),snapshot);
   await characterCommand({action:"characterAccess",enabled:true});
+  const shared=await readCharacterForMcp();
+  assert.ok(shared.character);
+  assert.equal("buildInput" in shared.character,false);
   await writeFile(file,'{"version":2,"accessEnabled":true}');
   assert.deepEqual(await readCharacterForMcp(),{game:"PoE2",access:"unavailable",character:null});
   await assert.rejects(characterCommand({action:"characterAccess",enabled:true}),/indisponível/);
@@ -116,4 +79,38 @@ test("racing writes preserve profiles and a changed profile revokes prior opt-in
   assert.equal((await characterCommand({action:"characterSelect",id:other.id})).accessEnabled,false);
   await characterCommand({action:"characterAccess",enabled:true});
   assert.equal((await characterCommand({action:"characterCreate",label:"A3"})).accessEnabled,false);
+});
+
+test("focus accepts planner and PoB, survives refresh, and preserves the character snapshot",async t=>{
+  const file=await env(t);
+  const profileId=(await characterCommand({action:"characterCreate",label:"QA_One"})).activeId!;
+  const input=await readFile(new URL("../pob/ice-shot.xml",import.meta.url),"utf8");
+  const target=await readFile(new URL("../pob/ice-upgrade.xml",import.meta.url),"utf8");
+  await characterCommand({action:"characterImport",profileId,text:input});
+  const saved=JSON.parse(await readFile(file,"utf8"));
+  Object.assign(saved.profiles[0],{observations:{life:{value:42}},lastCaptureAt:"legacy",observedName:"legacy"});
+  await writeFile(file,JSON.stringify(saved));
+  assert.equal("observations" in (await characterCommand({action:"characterState"})).active!,false);
+  await assert.rejects(characterCommand({action:"characterCapture",profileId,lines:[]}),/inválido/);
+  const base=await readBuildSnapshot(profileId);
+  await characterCommand({action:"characterAccess",enabled:true});
+  const previous=(await analysisAccess()).revision;
+  const text=JSON.stringify({name:"Ice Shot guide",ascendancy:"Ranger1",inventory_slots:[{inventory_id:"Weapon1",additional_text:"Warbow",level_interval:[75,100]}],passives:["strength89",{id:"projectiles15",weapon_set:0,level_interval:[0,100]}],skills:[{id:"Metadata/Items/Gem/SkillGemIceShot",level_interval:[14,100]}]});
+  const focused=await characterCommand({action:"characterSetFocus",profileId,text});
+  assert.equal(focused.active?.focus?.source,"planner");
+  assert.deepEqual(focused.active?.focus?.equipment[0].levels,[75,100]);
+  const passives=focused.active?.focus?.source==="planner" ? focused.active.focus.passives : [];
+  assert.equal(typeof passives[0]?.nodeId,"number");
+  assert.equal(passives[1]?.weapon_set,0);
+  assert.deepEqual(passives[1]?.level_interval,[0,100]);
+  assert.equal((await readCharacterForMcp()).character?.focus?.skills[0].name,"Ice Shot");
+  assert.notEqual((await analysisAccess()).revision,previous);
+  assert.deepEqual(await readBuildSnapshot(profileId),base);
+  await assert.rejects(characterCommand({action:"characterSetFocus",profileId,text:"{"}),/arquivo .build/);
+  assert.equal((await readCharacterForMcp()).character?.focus?.source,"planner");
+  await characterCommand({action:"characterSetFocus",profileId,text:target,label:"Target"});
+  await characterCommand({action:"characterImport",profileId,text:input});
+  assert.equal((await readCharacterForMcp()).character?.focus?.label,"Target");
+  await characterCommand({action:"characterClearFocus",profileId});
+  assert.equal((await readCharacterForMcp()).character?.focus,undefined);
 });
