@@ -64,6 +64,8 @@ try {
     };
     let state = { activeId: null, active: null, accessEnabled: false, analysisEnabled:false, profiles: [],
       mcpCommand: '[mcp_servers.regexile_character]\ncommand = "node"\nargs = ["mcp.cjs"]' };
+    const remoteInitial = { tunnelId:null, automatic:false, phase:"not_configured", error:null, available:true };
+    let remote = remoteInitial;
     window.mockRequestLog = [];
     window.emit = data => listeners.forEach(listener => listener({ data }));
     const at = new Date().toISOString();
@@ -77,7 +79,14 @@ try {
         window.mockRequestLog.push({ action, payload });
         queueMicrotask(() => {
           let data = state;
-          if (action === "characterCreate") {
+          if (action.startsWith("remote.")) {
+            if (action === "remote.configure") remote = { ...remote, tunnelId:payload.tunnelId, phase:"disconnected" };
+            if (action === "remote.automatic") remote = { ...remote, automatic:payload.enabled };
+            if (action === "remote.connect") remote = { ...remote, phase:"connecting", processRunning:true };
+            if (action === "remote.disconnect") remote = { ...remote, phase:"disconnected", automatic:false, processRunning:false };
+            if (action === "remote.remove") remote = remoteInitial;
+            data = remote;
+          } else if (action === "characterCreate") {
             const profile = { label: payload.label, id: "test-profile" };
             state = { ...state, activeId: profile.id, profiles: [profile], active: {
               ...profile, reference: null,
@@ -154,6 +163,31 @@ try {
   await page.waitForFunction(()=>document.querySelector('[role="switch"]').getAttribute("aria-checked")==="true");
   await page.getByRole("button",{name:"Configurar no Codex"}).click();
   await page.getByText(/mcp_servers.regexile_character/).waitFor();
+  const remote = page.getByRole("region", { name:"MCP remoto" });
+  await remote.getByText("Não configurado", { exact:true }).waitFor();
+  await remote.getByRole("button", { name:"Configurar na OpenAI e no ChatGPT" }).click();
+  await remote.getByText(/Explorar catálogo → Adicionar/).waitFor();
+  await remote.getByText("Sem autenticação", { exact:true }).waitFor();
+  await remote.getByRole("button", { name:"Abrir Plugins" }).click();
+  assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action==="remote.help")?.payload),
+    { page:"plugins" });
+  await remote.getByRole("button", { name:"Configurar na OpenAI e no ChatGPT" }).click();
+  const tunnelId = "tunnel_demo_00000000000000000000000000000000";
+  await remote.getByRole("textbox", { name:"Tunnel ID" }).fill(tunnelId);
+  await remote.getByRole("button", { name:"Cadastrar chave" }).click();
+  await remote.getByRole("switch", { name:"Conectar ao abrir o Companion" }).click();
+  await remote.getByRole("button", { name:/^Conectar / }).click();
+  await remote.getByText("Aguardando resposta da OpenAI.", { exact:false }).waitFor();
+  assert.equal(await remote.getByText("Conectado à OpenAI", { exact:true }).count(), 0);
+  await remote.screenshot({ path:resolve(out,"mcp-remote-settings.png") });
+  const settingsAxe=await new AxeBuilder({page}).include("#remote-mcp-title, section[aria-labelledby='remote-mcp-title']").analyze();
+  assert.deepEqual(settingsAxe.violations.map(({id})=>id),[]);
+  await remote.getByRole("button", { name:"Desconectar" }).click();
+  await remote.getByRole("button", { name:"Remover credenciais" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name:"Remover", exact:true }).click();
+  await remote.getByText("Não configurado", { exact:true }).waitFor();
+  assert.equal(await page.locator("input[type=password]").count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.mockRequestLog.find(event => event.action === "remote.configure").payload), { tunnelId });
   await page.setViewportSize({width:330,height:390});
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   await page.setViewportSize({width:760,height:690});
@@ -231,11 +265,37 @@ try {
   const treeZoom=await map.getAttribute("data-zoom");
   const viewport=page.locator(".scroll-viewport");
   const prior=await viewport.evaluate(view=>view.scrollTop);
+  await page.keyboard.down("Control");
+  try {
+    await page.mouse.wheel(0,-140);
+    await page.waitForFunction(scale=>Number(document.querySelector("[data-zoom]").dataset.zoom)>Number(scale),treeZoom);
+    const zoomed=await map.getAttribute("data-zoom");
+    await page.mouse.wheel(0,140);
+    await page.waitForFunction(scale=>Number(document.querySelector("[data-zoom]").dataset.zoom)<Number(scale),zoomed);
+  } finally {
+    await page.keyboard.up("Control");
+  }
+  assert.equal(await viewport.evaluate(view=>view.scrollTop),prior);
+  assert.ok(await viewport.evaluate(view=>!view.dispatchEvent(new WheelEvent("wheel",{
+    ctrlKey:true,deltaY:140,bubbles:true,cancelable:true,
+  }))),"Ctrl+wheel is canceled outside the map");
+  const afterMapZoom=await map.getAttribute("data-zoom");
   await page.mouse.wheel(0,140);
   await page.waitForFunction(prior=>document.querySelector(".scroll-viewport").scrollTop>prior,prior);
-  assert.equal(await map.getAttribute("data-zoom"),treeZoom);
-  await viewport.evaluate(view=>view.scrollTop=view.scrollHeight);
-  assert.ok(await viewport.evaluate(view=>view.scrollHeight-view.clientHeight-view.scrollTop<2));
+  assert.equal(await map.getAttribute("data-zoom"),afterMapZoom);
+  for (const size of [{width:420,height:460},{width:760,height:690},{width:1920,height:1040}]) {
+    await page.setViewportSize(size);
+    const bounds=await viewport.evaluate(view=>{
+      view.scrollTop=view.scrollHeight;
+      const end=view.querySelector('[role="tabpanel"]:not([hidden])').getBoundingClientRect().bottom;
+      return {remaining:view.scrollHeight-view.clientHeight-view.scrollTop,end,bottom:view.getBoundingClientRect().bottom,
+        horizontalOverflow:view.scrollWidth-view.clientWidth};
+    });
+    assert.ok(bounds.remaining<2 && bounds.end<=bounds.bottom,
+      `Last section remains visible at ${size.width}×${size.height}`);
+    assert.ok(bounds.bottom<=size.height,"The scroll viewport stays inside the renderer");
+    assert.equal(bounds.horizontalOverflow,0,`No lateral clipping at ${size.width}×${size.height}`);
+  }
   await page.screenshot({ path: resolve(out, "build-tree.png") });
   const buildAxe=await new AxeBuilder({page}).analyze();
   assert.deepEqual(buildAxe.violations.map(issue=>issue.id),[]);
@@ -256,7 +316,7 @@ try {
   assert.equal(await remove.count(),0);
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.filter(event => event.action === "characterDelete").map(event => event.payload)), [{ id:"test-profile" }]);
   assert.deepEqual(issues, []);
-  console.log("Companion · foco de build, equipamento, navegação, rolagem da árvore e Axe");
+  console.log("Companion · MCP remoto, foco de build, equipamento, navegação, rolagem da árvore e Axe");
 } finally {
   await browser.close();
 }

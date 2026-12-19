@@ -166,6 +166,12 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .detail-stack { display: grid; gap: var(--space-6); }
 .detail-stack > section, .pob-link { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-3); }
 .detail-stack > section { padding-bottom: var(--space-6); border-bottom: 1px solid var(--border-default); }
+.remote-controls, .remote-step { display: grid; gap: var(--space-3); width: 100%; }
+.remote-step + .remote-step { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
+.remote-step h3 { margin: 0; font-size: .91rem; }
+.remote-status { color: var(--text-secondary); font-size: .84rem; }
+.remote-status[data-phase="connected"] { color: var(--success); }
+.remote-status[data-phase="authentication_failed"] { color: var(--error); }
 .pob-link, .mcp-command { width: 100%; }
 .pob-link .secondary { overflow-wrap: anywhere; }
 .item-form { display: grid; justify-items: start; gap: var(--space-3); width: min(100%, 52ch); }

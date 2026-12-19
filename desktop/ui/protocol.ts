@@ -2,6 +2,18 @@ import type { BuildFocus } from "../../src/companion/build-focus";
 import type { PobTree } from "../../src/domain/pob/types";
 
 export type Profile = { id: string; label: string };
+export type RemoteMcpState = {
+  tunnelId: string | null;
+  profileId: string | null;
+  automatic: boolean;
+  phase: "not_configured" | "disconnected" | "connecting" | "connected" | "reconnecting" | "authentication_failed" | "unavailable" | "update_required";
+  error: string | null;
+  available: boolean;
+  processRunning: boolean;
+  runtimeReady: boolean;
+  polling: boolean;
+  discovered: boolean;
+};
 export type Character = Profile & {
   pobCharacter?: string;
   reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
@@ -54,6 +66,7 @@ type Response =
 
 export type HostEvent =
   | { event: "state"; data: CharacterState }
+  | { event: "remote"; data: RemoteMcpState }
   | { event: "window"; data: WindowState };
 
 type Request = { id: string; action: string; payload?: object };

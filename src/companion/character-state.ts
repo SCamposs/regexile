@@ -210,10 +210,11 @@ export async function currentRecommendation() {
   return {profileId:active?.id??null,report:report?.importedAt===active?.reference?.capturedAt ? report??null : null};
 }
 
-export async function analysisAccess() {
+export async function analysisAccess(remoteProfile?: string) {
   const state=await currentState();
   const active=activeProfile(state);
-  if (!state.analysisRevision || !active?.reference || !active.buildInput)
+  const granted=remoteProfile ? remoteProfile===active?.id : !!state.analysisRevision;
+  if (!granted || !active?.reference || !active.buildInput)
     throw new CharacterError("Ative o MCP no Companion e importe a build antes de analisar.");
   return { revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt, focus:active.focus };
 }
@@ -370,11 +371,12 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
   });
 }
 
-export async function readCharacterForMcp():Promise<z.infer<typeof characterOutputSchema>> {
+export async function readCharacterForMcp(remoteProfile?:string):Promise<z.infer<typeof characterOutputSchema>> {
   try {
     const state=await currentState();
-    if(!state.accessEnabled) return { game:"PoE2",access:"disabled",character:null };
     const active=activeProfile(state);
+    const granted=remoteProfile ? remoteProfile===active?.id : state.accessEnabled;
+    if(!granted) return { game:"PoE2",access:"disabled",character:null };
     return { game:"PoE2",access:"granted",character:active ? view(active) : null };
   } catch {
     return { game:"PoE2",access:"unavailable",character:null };

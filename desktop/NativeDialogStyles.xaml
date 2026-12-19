@@ -1,0 +1,95 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="DialogSurface" Color="#101116" />
+  <SolidColorBrush x:Key="DialogText" Color="#E7E2D8" />
+  <SolidColorBrush x:Key="DialogMuted" Color="#AAA69D" />
+  <SolidColorBrush x:Key="DialogField" Color="#090A0D" />
+  <SolidColorBrush x:Key="DialogElevated" Color="#191B21" />
+  <SolidColorBrush x:Key="DialogBorder" Color="#3A3E47" />
+  <SolidColorBrush x:Key="DialogGold" Color="#C9A85E" />
+  <SolidColorBrush x:Key="DialogHover" Color="#242017" />
+  <SolidColorBrush x:Key="DialogGoldHover" Color="#DEC27E" />
+  <SolidColorBrush x:Key="DialogInk" Color="#13100B" />
+  <Style x:Key="DialogKeyboardFocus" TargetType="Control">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Control">
+          <Border Margin="-3" BorderThickness="2" CornerRadius="6"
+                  BorderBrush="{StaticResource DialogGold}" SnapsToDevicePixels="True" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType="PasswordBox">
+    <Setter Property="Background" Value="{StaticResource DialogField}" />
+    <Setter Property="Foreground" Value="{StaticResource DialogText}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DialogBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CaretBrush" Value="{StaticResource DialogText}" />
+    <Setter Property="SelectionBrush" Value="{StaticResource DialogGold}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="PasswordBox">
+          <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"
+                  Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource DialogMuted}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource DialogGold}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="DialogAction" TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource DialogElevated}" />
+    <Setter Property="Foreground" Value="{StaticResource DialogText}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DialogBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource DialogKeyboardFocus}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"
+                  Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource DialogHover}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DialogGold}" />
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Opacity" Value="0.5" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="DialogPrimaryAction" TargetType="Button" BasedOn="{StaticResource DialogAction}">
+    <Setter Property="Background" Value="{StaticResource DialogGold}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DialogGold}" />
+    <Setter Property="Foreground" Value="{StaticResource DialogInk}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource DialogGoldHover}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+</ResourceDictionary>

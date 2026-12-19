@@ -14,6 +14,8 @@ Uma falha de importação preserva a referência anterior. A simulação funcion
 
 ## Receber sugestões do Codex
 
+O [guia de integração MCP](companion-mcp.md) também cobre o acesso remoto experimental pelo ChatGPT, com configuração, privacidade e solução de problemas.
+
 Em **Ajustes → Codex via MCP**, ligue **Ativar MCP** e copie a configuração STDIO para o Codex local. Se já tiver uma entrada de um pacote anterior, atualize o caminho do mcp.cjs e recarregue a conexão. Use **Build → Copiar pedido de análise** para iniciar a conversa no Codex.
 
 O Codex pode consultar a ficha, simular a build e uma troca de equipamento, e enviar prioridades de equipo e passivas para **Sugestões do Codex**. Clique em uma passiva sugerida para navegar até ela. As ferramentas conferem a revisão da importação. Atualizar a build descarta a revisão anterior. Desativar o MCP ou mudar de perfil revoga a autorização. As permissões antigas de leitura precisam ser ativadas novamente para usar as ferramentas novas.
@@ -36,6 +38,10 @@ Para compilar, use também MinGW-w64 e o compilador do .NET Framework 4.x. Execu
 - `node desktop/ui/check.mjs` testa os fluxos da interface em Chromium headless. Para um pacote fora de build/companion-managed, passe a pasta desse pacote como argumento.
 
 ## Distribuição pública
+
+O Companion pode ser distribuído como ZIP portátil. Para gerar o instalador privado da prévia com MCP remoto, compile o pacote experimental e execute `node scripts/build-companion-installer.mjs` com o NSIS no PATH. Para indicar um compilador local, use a variável `REGEXILE_MAKENSIS`. O instalador é por usuário e adiciona um atalho no menu Iniciar e uma entrada de desinstalação. WebView2 e Node.js 22 são pré-requisitos do aplicativo.
+
+Para uma release versionada, passe a pasta do pacote, o caminho do instalador e a versão, por exemplo `node scripts/build-companion-installer.mjs build/companion-remote-preview build/Regexile-Companion-Setup.exe 1.1.0`.
 
 O pacote inclui dados e o sprite da árvore do PoE2. A licença do código do PoB2 e os avisos empacotados devem acompanhar a distribuição. A permissão para redistribuir os assets da GGG precisa ser verificada separadamente. [Proveniência dos assets](../public/game-assets/SOURCES.md) · [Licenças do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.26.0/LICENSE.md)
 

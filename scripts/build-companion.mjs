@@ -4,9 +4,10 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { join, resolve } from "node:path";
 import brand from "../src/brand.json" with { type: "json" };
 import { prepareWebView2 } from "./webview2-sdk.mjs";
+import { prepareTunnelRuntime } from "./tunnel-runtime.mjs";
 
 if (process.platform!=="win32" || process.arch!=="x64") throw new Error("Build on Windows x64.");
-const out=resolve(process.argv[2]??"build/companion-managed");
+const out=resolve(process.argv.slice(2).find(arg=>!arg.startsWith("--"))??"build/companion-managed");
 const ui=join(out,"ui");
 const engineSource=resolve(".local/engine-desktop");
 const engine=join(out,"engine");
@@ -32,6 +33,12 @@ copyFileSync("desktop/pob/regexile-link.lua",join(out,"pob","regexile-link.lua")
 execFileSync("gcc",["-O2","-Wall","-Werror","-municode","-o",join(out,"pob","background.exe"),"desktop/pob/background.c","-luser32"],
   {windowsHide:true,stdio:"inherit"});
 const framework=join(process.env.SystemRoot,"Microsoft.NET/Framework64/v4.0.30319");
+if(process.argv.includes("--with-remote-mcp")) {
+  const tunnel=join(out,"tunnel");
+  prepareTunnelRuntime(tunnel);
+  execFileSync("gcc",["-O2","-Wall","-Werror","-municode","-o",join(tunnel,"remote-stdio.exe"),"desktop/pob/remote-stdio.c"],
+    {windowsHide:true,stdio:"inherit"});
+}
 
 const bundle={bundle:true,tsconfig:"tsconfig.json",legalComments:"eof",logLevel:"warning",metafile:true};
 const services=await build({
@@ -72,6 +79,7 @@ for(const root of [...packageRoots].sort()) {
 }
 writeFileSync(join(out,"THIRD-PARTY-NOTICES.txt"),notices.join("\n")+"\n");
 copyFileSync("public/game-assets/SOURCES.md",join(out,"GAME-ASSET-SOURCES.md"));
+copyFileSync("docs/companion-mcp.md",join(out,"MCP-INTEGRATION.txt"));
 copyFileSync("desktop/ui/index.html",join(ui,"index.html"));
 for (const { file: name } of [brand.lockup, brand.symbol])
   copyFileSync(join("public/brand",name),join(ui,name));
@@ -79,13 +87,14 @@ for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 
 const webview=prepareWebView2(out);
-const systemRefs=["System","System.Core","System.Web.Extensions","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
+const systemRefs=["System","System.Core","System.Security","System.Web.Extensions","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
 const exe=join(out,"Regexile Companion.exe");
 execFileSync(join(framework,"csc.exe"),[
   "/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001","/warnaserror+",
   "/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),
+  "/resource:"+resolve("desktop/NativeDialogStyles.xaml")+",Regexile.NativeDialogStyles.xaml",
   ...systemRefs.map(name=>"/reference:"+join(framework,name+".dll")),
   ...webview.map(path=>"/reference:"+path),
-  resolve("desktop/Host.cs"),
+  ...["Host.cs","CompanionWindowFrame.cs","RemoteTunnel.cs","RemoteCredentialDialog.cs"].map(file=>resolve("desktop",file)),
 ],{stdio:"inherit",windowsHide:true});
 console.log(exe);

@@ -11,7 +11,6 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Shell;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -32,6 +31,7 @@ namespace Regexile {
     readonly CancellationTokenSource shutdown = new CancellationTokenSource();
     readonly Window window;
     readonly WebView2 view = new WebView2();
+    readonly RemoteTunnel remote;
     HwndSource source;
     Process bridge;
     bool busy, closing, closeWhenIdle;
@@ -39,17 +39,16 @@ namespace Regexile {
     Host() {
       window = new Window {
         Title = "Regexile Companion", Width = 1060, Height = 760,
-        MinWidth = 410, MinHeight = 480, WindowStyle = WindowStyle.None,
-        ResizeMode = ResizeMode.CanResize, Content = view,
+        WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.CanResize,
         WindowStartupLocation = WindowStartupLocation.CenterScreen,
         Background = new SolidColorBrush(Color.FromRgb(16,17,22))
       };
-      WindowChrome.SetWindowChrome(window, new WindowChrome {
-        CaptionHeight = 0, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0)
-      });
+      string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+      remote=new RemoteTunnel(folder,Path.Combine(local,"Regexile","RemoteMcp"),NodeExecutable,
+        data=>Post(new {@event="remote",data}));
+      CompanionWindowFrame.Attach(window,view);
       window.SourceInitialized += (_,e) => {
         source = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
-        SetNativeBorder();
       };
       window.StateChanged += (_,e) => WindowState();
       window.Closing += Close;
@@ -72,6 +71,7 @@ namespace Regexile {
       core.SetVirtualHostNameToFolderMapping("regexile-companion.test",Path.Combine(folder,"ui"),CoreWebView2HostResourceAccessKind.Deny);
       core.Settings.AreHostObjectsAllowed = false;
       core.Settings.AreDevToolsEnabled = false;
+      core.Settings.IsZoomControlEnabled = false;
       core.Settings.AreDefaultContextMenusEnabled = false;
       core.Settings.IsStatusBarEnabled = false;
       core.Settings.IsBuiltInErrorPageEnabled = false;
@@ -96,14 +96,6 @@ namespace Regexile {
     void WindowState() {
       Post(new { @event="window", data=new { maximized=window.WindowState == System.Windows.WindowState.Maximized, pinned=window.Topmost } });
     }
-    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref uint value, int size);
-
-    void SetNativeBorder() {
-      // Windows 11 can paint an accent border on a borderless WPF window.
-      uint none = 0xfffffffe;
-      DwmSetWindowAttribute(source.Handle, 34, ref none, sizeof(uint));
-    }
-
     static string Property(IDictionary<string,object> obj, string name) {
       object value;
       return obj != null && obj.TryGetValue(name,out value) ? value as string : null;
@@ -149,6 +141,20 @@ namespace Regexile {
         case "window.close": window.Close(); return null;
         case "window.pin": window.Topmost=Flag(payload,"pinned"); WindowState(); return null;
         case "recommendations.read": return await Call(new {action},10,false);
+        case "remote.status": return remote.View();
+        case "remote.help": OpenMcpHelp(Property(payload,"page")); return null;
+        case "remote.configure":
+          var dialog=new RemoteCredentialDialog(window);
+          var accepted=dialog.ShowDialog()==true;
+          using(var secret=dialog.TakePassword()) {
+            if (accepted)
+              RemoteAction(()=>remote.Configure(Property(payload,"tunnelId"),secret));
+          }
+          return remote.View();
+        case "remote.connect": RemoteAction(remote.Connect); return remote.View();
+        case "remote.disconnect": RemoteAction(remote.Disconnect); return remote.View();
+        case "remote.automatic": RemoteAction(()=>remote.SetAutomatic(Flag(payload,"enabled"))); return remote.View();
+        case "remote.remove": RemoteAction(remote.Remove); return remote.View();
       }
       if (busy) throw new UserError("Aguarde a operação atual.");
       busy = true;
@@ -161,6 +167,8 @@ namespace Regexile {
               json.Serialize(Path.Combine(folder,"mcp.cjs").Replace('\\','/'))+"]\nenv_vars = [\"LOCALAPPDATA\"]";
             state["mcpExecutable"]=NodeExecutable();
             state["mcpScript"]=Path.Combine(folder,"mcp.cjs");
+            remote.SelectProfile(Property(state,"activeId"),true);
+            state["remote"]=remote.View();
             WindowState();
             return state;
           case "build.analysis": case "build.compare": return await Call(Merge(payload,"action",action),40);
@@ -176,8 +184,27 @@ namespace Regexile {
           case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
           default: throw new InvalidDataException();
         }
-        return await Call(Merge(payload,"action",action));
+        var result=await Call(Merge(payload,"action",action));
+        if (action=="characterCreate" || action=="characterSelect" || action=="characterDelete")
+          remote.SelectProfile(Property(result,"activeId"),false);
+        return result;
       } finally { busy = false; }
+    }
+    static void RemoteAction(Action action) {
+      try { action(); }
+      catch (InvalidOperationException error) { throw new UserError(error.Message); }
+    }
+    void OpenMcpHelp(string page) {
+      string address;
+      switch (page) {
+        case "tunnels": address="https://platform.openai.com/settings/organization/tunnels"; break;
+        case "keys": address="https://platform.openai.com/settings/organization/api-keys"; break;
+        case "plugins": address="https://chatgpt.com/#settings/Connectors"; break;
+        case "openai-guide": address="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels"; break;
+        case "local-guide": address=Path.Combine(folder,"MCP-INTEGRATION.txt"); break;
+        default: throw new InvalidDataException();
+      }
+      Process.Start(new ProcessStartInfo(address) {UseShellExecute=true});
     }
     static IDictionary<string,object> Merge(IDictionary<string,object> values,string name,object value) {
       if (values == null) values = new Dictionary<string,object>();
@@ -273,6 +300,7 @@ namespace Regexile {
       }
       closing=true;
       shutdown.Cancel();
+      remote.Dispose();
       Stop(bridge);
       view.Dispose();
     }

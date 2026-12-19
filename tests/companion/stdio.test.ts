@@ -56,3 +56,34 @@ for (const mode of ["legacy", "auto"] as const) {
     assert.deepEqual(await read(), { game:"PoE2",access:"unavailable",character:null });
   });
 }
+
+test("the remote process has read-only tools and requires its explicitly bound character", async t=>{
+  const original=process.env.LOCALAPPDATA;
+  const root=await mkdtemp(join(tmpdir(),"regexile-remote-stdio-"));
+  process.env.LOCALAPPDATA=root;
+  const client=new Client({name:"remote-fixture",version:"1.0"},{versionNegotiation:{mode:"auto"}});
+  t.after(async ()=>{
+    if(original===undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA=original;
+    await client.close();
+    await rm(root,{recursive:true,force:true});
+  });
+  const approved=await characterCommand({action:"characterCreate",label:"Remote_QA"});
+  assert.equal(approved.analysisEnabled,false);
+  assert.ok(approved.activeId);
+  await client.connect(new StdioClientTransport({
+    command:process.execPath,
+    args:["--import","tsx","src/companion/stdio.ts","--remote",approved.activeId],
+    env:{LOCALAPPDATA:root},
+  }));
+  const tools=(await client.listTools()).tools;
+  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","analyze_current_build","simulate_gear_swap"]);
+  assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint));
+  const read=async()=>characterOutputSchema.parse((await client.callTool({name:"get_current_character",arguments:{}})).structuredContent);
+  assert.equal((await read()).character?.label,"Remote_QA");
+  await characterCommand({action:"characterCreate",label:"Another_QA"});
+  assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
+  await characterCommand({action:"characterAccess",enabled:true});
+  assert.equal((await read()).access,"disabled");
+  await assert.rejects(client.callTool({name:"publish_build_recommendations",arguments:{}}), /Tool publish_build_recommendations not found/);
+});

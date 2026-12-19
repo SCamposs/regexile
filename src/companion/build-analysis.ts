@@ -20,7 +20,7 @@ const analysisInput = z.discriminatedUnion("action", [
   }),
 ]);
 
-export async function desktopBuildCommand(request:unknown) {
+export async function desktopBuildCommand(request:unknown, options:{ treeTimeoutMs?:number } = {}) {
   const parsed=analysisInput.safeParse(request);
   if(!parsed.success) throw new CharacterError("Seleção de análise inválida.");
   const { data }=parsed;
@@ -52,7 +52,7 @@ export async function desktopBuildCommand(request:unknown) {
   if(data.action==="build.tree") {
     const paths=await recommendPassives(build,{
       budget:data.budget,objective:data.objective,allowUnmodelledExisting:true,
-    },AbortSignal.timeout(100_000));
+    },AbortSignal.timeout(options.treeTimeoutMs ?? 100_000));
     await readBuildSnapshot(data.profileId,snapshot.importedAt);
     return {ok:true,...paths};
   }

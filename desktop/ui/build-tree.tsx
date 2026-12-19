@@ -204,6 +204,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
   fitTree: (width: number, height: number) => void; fitSelection: (width: number, height: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const map = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; started: View; moved: boolean } | null>(null);
   const [texture, setTexture] = useState<HTMLImageElement>();
   const [failed, setFailed] = useState(false);
@@ -239,18 +240,19 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
   }
   useEffect(() => {
     const surface = canvas.current;
-    if (!surface || failed) return;
-    function wheel(event: WheelEvent) {
-      if (!event.altKey) return;
+    const container = map.current;
+    if (!surface || !container || failed) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.altKey) return;
       event.preventDefault();
       setHovered(undefined);
-      const box = surface!.getBoundingClientRect();
+      const box = surface.getBoundingClientRect();
       const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? box.height : 1;
       zoom(Math.exp(cap(-event.deltaY * factor / 350, -.6, .6)), event.clientX - box.left - box.width / 2,
         event.clientY - box.top - box.height / 2);
-    }
-    surface.addEventListener("wheel", wheel, { passive: false });
-    return () => surface.removeEventListener("wheel", wheel);
+    };
+    container.addEventListener("wheel", wheel, { passive: false });
+    return () => container.removeEventListener("wheel", wheel);
   });
 
   function show(action: (width: number, height: number) => void) {
@@ -270,7 +272,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
   }
 
   if (failed) return <p role="status">O mapa não pôde ser desenhado. Use a busca para inspecionar as passivas.</p>;
-  return <div className="build-tree-map">
+  return <div className="build-tree-map" ref={map}>
     <div className="build-tree-controls" aria-label="Controles do mapa">
       <Button type="button" aria-label="Diminuir zoom" title="Diminuir zoom" onClick={() => zoom(1 / 1.45)} disabled={view.scale <= minScale}><Minus size={16} /></Button>
       <Button type="button" aria-label="Aumentar zoom" title="Aumentar zoom" onClick={() => zoom(1.45)} disabled={view.scale >= maxScale}><Plus size={16} /></Button>
@@ -293,7 +295,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
           const x = event.clientX - rect.left, y = event.clientY - rect.top;
           const node = hit(display.graph, view, x - rect.width / 2, y - rect.height / 2);
           setHovered(previous => node && previous?.node.id === node.id ? previous : node ? {
-            node, left: cap(x + 12, 8, Math.max(8, rect.width - 236)),
+            node, left: x + 12,
             top: cap(y + 14, 48, Math.max(48, rect.height - 116)),
           } : undefined);
           return;
@@ -323,11 +325,14 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
       }}>
       Use a busca para focar e inspecionar os nós.
     </canvas>
-    {hovered && <div className="build-tree-hover" aria-hidden style={{ top: hovered.top, left: hovered.left }}>
+    {hovered && <div className="build-tree-hover" aria-hidden style={{
+      top: hovered.top,
+      left: `clamp(8px, ${hovered.left}px, calc(100% - var(--tree-tooltip-width) - 8px))`,
+    }}>
       <NodeIcon node={hovered.node} />
       <div><strong>{hovered.node.name}</strong>{hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
     </div>}
-    <p className="build-tree-hint" id={help}>Arraste ou use as setas para mover. Use Alt + roda ou + e − para ajustar o zoom. Home centraliza a seleção.</p>
+    <p className="build-tree-hint" id={help}>Arraste ou use as setas para mover. Use Ctrl + roda ou + e − para ajustar o zoom. Home centraliza a seleção.</p>
   </div>;
 }
 

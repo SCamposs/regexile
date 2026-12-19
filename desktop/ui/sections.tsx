@@ -6,7 +6,8 @@ import { ChoiceSelect, Input } from "./controls";
 import { UserRoundPlus, Trash2 } from "lucide-react";
 import { CopyButton } from "../../src/components/copy-button";
 import { Disclosure } from "../../src/components/disclosure";
-import type { Character, CharacterState, Profile } from "./protocol";
+import { RemoteMcp } from "./remote-mcp";
+import { request, type Character, type CharacterState, type Profile } from "./protocol";
 
 export type Act = (action: string, payload?: object) => Promise<boolean>;
 
@@ -117,11 +118,11 @@ export function Setup({ state, act, busy }: {
 }) {
   return <div className="detail-stack">
     <section className="setup-section" aria-labelledby="mcp-title">
-      <h2 id="mcp-title">Codex via MCP</h2>
+      <h2 id="mcp-title">MCP local</h2>
       <div className="section-heading mcp-setting">
         <div>
           <p id="mcp-activate">Ativar MCP</p>
-          <p id="mcp-scope">O Codex pode analisar o personagem selecionado e enviar sugestões à aba Build.</p>
+          <p id="mcp-scope">Codex e clientes MCP via stdio podem analisar o personagem selecionado e salvar sugestões na aba Build.</p>
         </div>
         <Switch.Root className="mcp-switch" aria-labelledby="mcp-activate" aria-describedby="mcp-scope"
           checked={state.analysisEnabled===true} disabled={busy || !state.active}
@@ -133,8 +134,10 @@ export function Setup({ state, act, busy }: {
         <p>Cole esta configuração no config.toml do Codex uma vez. Depois, ative o MCP para o personagem que quer analisar.</p>
         <pre><code>{state.mcpCommand}</code></pre>
         <CopyButton value={state.mcpCommand} label="Copiar configuração" privateText />
+        <Button className="action" onClick={() => void request("remote.help", { page: "local-guide" })}>Guia do MCP local</Button>
       </Disclosure>}
     </section>
+    <RemoteMcp active={state.active} />
     <footer className="companion-attribution">
       <p>Regexile Companion é um projeto independente, sem afiliação ou endosso da Grinding Gear Games.</p>
     </footer>

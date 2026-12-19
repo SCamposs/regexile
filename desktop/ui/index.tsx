@@ -13,6 +13,11 @@ import "./styles.css";
 const { lockup, symbol } = brand;
 
 const initialWindow: WindowState = { maximized: false, pinned: false };
+
+// The map handles its own zoom. Everywhere else Ctrl+wheel is a no-op.
+window.addEventListener("wheel", event => {
+  if (event.ctrlKey) event.preventDefault();
+}, { passive: false });
 const initialState: CharacterState = { profiles: [], activeId: null, active: null, accessEnabled: false };
 
 function Titlebar({ state }: { state: WindowState }) {

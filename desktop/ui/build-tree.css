@@ -62,12 +62,13 @@
   font-size: .73rem;
 }
 .build-tree-hover {
+  --tree-tooltip-width: 224px;
   position: absolute;
   display: flex;
   align-items: flex-start;
   gap: 8px;
   z-index: 1;
-  max-width: min(224px, calc(100% - 16px));
+  max-width: min(var(--tree-tooltip-width), calc(100% - 16px));
   padding: 8px;
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
