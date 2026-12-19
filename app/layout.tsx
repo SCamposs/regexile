@@ -23,7 +23,11 @@ const displayFallback = Cormorant_Garamond({
   display: "swap",
 });
 
+const siteDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "regexile-pi.vercel.app";
+const socialImage = { url: "/brand/regexile-share.png", width: 1200, height: 630, alt: "Regexile" };
+
 export const metadata: Metadata = {
+  metadataBase: new URL(`https://${siteDomain}`),
   title: {
     default: "Regexile — PoE2 filters, farms and builds",
     template: "%s | Regexile",
@@ -31,9 +35,15 @@ export const metadata: Metadata = {
   description:
     "Ready-to-copy Path of Exile 2 regex patterns and operational farming guides for maps, tablets, Ritual, Expedition, Delirium, Breach and more.",
   applicationName: "Regexile",
+  icons: {
+    icon: { url: "/brand/regexile-symbol.svg", type: "image/svg+xml", sizes: "any" },
+    apple: { url: "/brand/regexile-apple-touch-180.png", type: "image/png", sizes: "180x180" },
+  },
   appleWebApp: {
     title: "Regexile",
   },
+  openGraph: { type: "website", siteName: "Regexile", images: [socialImage] },
+  twitter: { card: "summary_large_image", images: [socialImage] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -24,7 +24,7 @@ await build({
   external:["./fonts/*"],
 });
 copyFileSync("desktop/ui/index.html",join(ui,"index.html"));
-copyFileSync("public/web-app-manifest-192x192.png",join(ui,"brand.png"));
+copyFileSync("public/brand/regexile-symbol.svg",join(ui,"regexile-symbol.svg"));
 for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE.txt"])
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 

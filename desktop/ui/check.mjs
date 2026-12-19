@@ -16,7 +16,7 @@ const resources = {
   "/": ["desktop/ui/index.html", "text/html"],
   "/app.js": [resolve(out, "app.js"), "text/javascript"],
   "/app.css": [resolve(out, "app.css"), "text/css"],
-  "/brand.png": ["public/web-app-manifest-192x192.png", "image/png"],
+  "/regexile-symbol.svg": ["public/brand/regexile-symbol.svg", "image/svg+xml"],
   "/fonts/dignitary-grandeur-regular.ttf": ["public/fonts/dignitary-grandeur-regular.ttf", "font/ttf"],
 };
 
@@ -113,6 +113,7 @@ try {
     };
   });
   await page.goto("http://companion.test/");
+  await page.locator('.title-drag img[src="./regexile-symbol.svg"]').evaluate(image => image.decode());
   const settings = page.getByRole("button", { name: "Configurar atalho" });
   await settings.click().catch(async error => {
     throw new Error([error.message, await page.locator("body").innerText(), ...issues].join("\n"));

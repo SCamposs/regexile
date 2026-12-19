@@ -18,7 +18,7 @@ function Titlebar({ state }: { state: WindowState }) {
       if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
     }} onDoubleClick={() => sendWindowAction("window.maximize")}>
       {/* eslint-disable-next-line @next/next/no-img-element -- This package uses bundled local images in WebView2. */}
-      <img src="./brand.png" width="27" height="27" alt="" draggable={false} />
+      <img src="./regexile-symbol.svg" width="27" height="27" alt="" draggable={false} />
       <span>Regexile <small>Companion</small></span>
     </div>
     <div className="window-actions" role="group" aria-label="Controles da janela">
