@@ -16,7 +16,7 @@ const resources = {
   "/": ["desktop/ui/index.html", "text/html"],
   "/app.js": [resolve(out, "app.js"), "text/javascript"],
   "/app.css": [resolve(out, "app.css"), "text/css"],
-  "/regexile-lockup-v1.svg": ["public/brand/regexile-lockup-v1.svg", "image/svg+xml"],
+  "/regexile-lockup-v1.1.svg": ["public/brand/regexile-lockup-v1.1.svg", "image/svg+xml"],
   "/regexile-symbol-v1.svg": ["public/brand/regexile-symbol-v1.svg", "image/svg+xml"],
   "/fonts/dignitary-grandeur-regular.ttf": ["public/fonts/dignitary-grandeur-regular.ttf", "font/ttf"],
 };
@@ -116,7 +116,7 @@ try {
   await page.goto("http://companion.test/");
   const brand = page.locator(".title-drag img");
   await brand.evaluate(image => image.decode());
-  assert.match(await brand.evaluate(image => image.currentSrc), /\/regexile-lockup-v1\.svg$/);
+  assert.match(await brand.evaluate(image => image.currentSrc), /\/regexile-lockup-v1\.1\.svg$/);
   const settings = page.getByRole("button", { name: "Configurar atalho" });
   await settings.click().catch(async error => {
     throw new Error([error.message, await page.locator("body").innerText(), ...issues].join("\n"));

@@ -13,6 +13,8 @@
 .loadout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .loadout > li { display: grid; grid-template-columns: 2.5rem 1fr; align-items: start; gap: .65rem; padding: .65rem; border-block-start: 1px solid var(--border-default); background: var(--surface-primary); }
 .loadout > li:last-child { border-block-start-color: var(--gold); }
+.loadout > li > div { min-width: 0; }
+.tabletTitle, .craftHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .6rem; }
 .loadout img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
 .loadout h3 { margin: .12rem 0 .3rem; font-size: .86rem; font-weight: 650; }
 .loadout ul { list-style: none; padding: 0; display: grid; gap: .15rem; color: var(--text-secondary); font-size: .77rem; }
@@ -20,6 +22,36 @@
 .calculator { margin-block: 1rem .5rem; padding: 1rem; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-primary); }
 .detailsControl { margin-top: .75rem; }
 .detailsControl + .detailsControl { margin-top: .375rem; }
+.crafting { max-width: 48rem; }
+.craftSteps {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  list-style: decimal;
+}
+.craftSteps > li { min-width: 0; padding-inline-start: .2rem; }
+.craftSteps > li::marker { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.crafting h3 { margin: 0; font-size: .87rem; font-weight: 650; }
+.crafting h4 { margin: 0; font-size: .8rem; font-weight: 650; }
+.crafting p, .reforge li { margin: .22rem 0 0; color: var(--text-secondary); font-size: .8rem; line-height: 1.55; }
+.crafting a { color: var(--gold-bright); text-decoration: underline; text-underline-offset: .2em; }
+.crafting a:hover { color: var(--text-primary); }
+.currencies { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: 0; margin: .55rem 0 0; list-style: none; }
+.currency { display: inline-flex; align-items: center; gap: .35rem; vertical-align: middle; font-size: .75rem; color: var(--text-primary); }
+.currency img { flex: none; object-fit: contain; }
+.craftBranches {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .85rem;
+  margin-top: .65rem;
+}
+.craftBranches > div { padding-inline-start: .65rem; border-inline-start: 1px solid var(--border-strong); }
+.craftBranches > div:first-child { border-inline-start-color: var(--gold); }
+.reforge { margin-block-start: .85rem; padding-block-start: .75rem; border-block-start: 1px solid var(--border-default); }
+.reforge h3 { display: flex; align-items: center; gap: .45rem; }
+.reforge svg { flex: none; color: var(--gold-bright); }
+.reforge ol { margin: .35rem 0 0; padding-inline-start: 1.15rem; list-style: decimal; }
 .treeNotes { margin-top: .875rem; }
 .calculatorHeading { margin-block-end: .75rem; }
 .calculatorHeading h3, .routeHeader h3, .routeNotes h3 { font-size: 1rem; font-weight: 650; }
@@ -71,4 +103,5 @@
 }
 @media (max-width: 27rem) {
   .observations { grid-template-columns: minmax(0, 1fr); }
+  .craftBranches { grid-template-columns: minmax(0, 1fr); }
 }

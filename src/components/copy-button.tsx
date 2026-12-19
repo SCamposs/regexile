@@ -33,11 +33,12 @@ async function writeClipboard(value: string) {
   }
 }
 
-export function CopyButton({ value, label = "Copy", tone = "primary", privateText = false }: {
+export function CopyButton({ value, label = "Copy", tone = "primary", privateText = false, keepLabel = false }: {
   value: string;
   label?: string;
   tone?: "primary" | "gold";
   privateText?: boolean;
+  keepLabel?: boolean;
 }) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,7 +58,7 @@ export function CopyButton({ value, label = "Copy", tone = "primary", privateTex
     timer.current = setTimeout(() => setState("idle"), 1800);
   }
 
-  const text = state === "copied" ? "Copied" : state === "error" ? "Copy failed" : label;
+  const text = keepLabel ? label : state === "copied" ? "Copied" : state === "error" ? "Copy failed" : label;
   const Icon = state === "copied" ? Check : state === "error" ? AlertCircle : Copy;
 
   return (

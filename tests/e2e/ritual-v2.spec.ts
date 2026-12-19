@@ -111,12 +111,7 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   const jado = page.getByRole("button", { name: /T1 · Trove Seekers/ });
   await jado.hover();
   expect(await jado.evaluate(el => Number.parseFloat(getComputedStyle(el).paddingInlineStart))).toBeGreaterThanOrEqual(8);
-  const filters = page.getByRole("button", { name: "Tablet roles", exact: true });
-  await filters.click();
-  const combination = page.locator("article.regex-entry").filter({ has: page.getByRole("heading", { name: "Omen Chance + Reduced Reroll Cost", exact: true }) });
-  await combination.getByRole("button", { name: "Copy combined" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-test-copy", '"^ritual favours.*be omens$" "^rerolling favours.*reduced tribute$"');
-  await filters.click();
+  await expect(page.getByRole("heading", { name: "Copy Waystone filters", exact: true })).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(results.violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([]);
   await page.getByRole("button", { name: "Compare with the altar" }).click();
@@ -133,6 +128,65 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   await page.getByRole("link", { name: "View the PoE2 0.5.5 guide in the archive" }).click();
   await expect(page).toHaveURL(/\/farms\/archive\/0\.5\.5\/ritual$/);
   await expect(page.getByRole("group", { name: "Farm flow" })).toBeVisible();
+});
+
+test("Ritual crafting copies exact searches and keeps popovers usable with keyboard and touch", async ({ page, browser, baseURL }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (value: string) => document.documentElement.setAttribute("data-test-copy", value) },
+    });
+  });
+  await page.goto(url);
+  const cases = [
+    ["Reroll Engine", String.raw`"favours \d+ add" "deferring favours"`],
+    ["Omen Engine", '"be omens" "deferring favours"'],
+    ["Freedom of Faith", '"freedom of faith"'],
+    ["Bulk Crafting", String.raw`"favours \d+ add|deferring favours|be omens"`],
+  ] as const;
+  const crafting = page.getByRole("button", { name: "Bulk Tablet Crafting", exact: true });
+  await expect(crafting).toHaveAttribute("aria-expanded", "false");
+  for (const [title, value] of cases) {
+    if (title === "Bulk Crafting") await crafting.click();
+    const trigger = page.getByRole("button", { name: `${title} regex`, exact: true });
+    if (title === "Reroll Engine") {
+      await trigger.focus();
+      await trigger.press("Enter");
+    } else await trigger.click();
+    const popup = page.getByRole("dialog", { name: title, exact: true });
+    await expect(popup.locator("code")).toHaveText(value);
+    const copy = popup.getByRole("button", { name: "Copy regex", exact: true });
+    if (title === "Reroll Engine") {
+      await expect(copy).toBeFocused();
+      await copy.press("Enter");
+    } else await copy.click();
+    await expect(page.locator("html")).toHaveAttribute("data-test-copy", value);
+    expect(await page.locator("html").getAttribute("data-test-copy")).not.toContain(String.raw`\|`);
+    await expect(copy).toHaveAttribute("data-state", "copied");
+    const openedAxe = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+    expect(openedAxe.violations.map(v => v.id)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  await expect(page.getByRole("heading", { name: "Reforge the leftovers" })).toBeVisible();
+  await page.locator('[id="ritual-crafting-triage"]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: ".local/evidence/ritual-crafting/desktop.png", animations: "disabled" });
+  if (!baseURL) throw new Error("Missing test base URL");
+  const touch = await browser.newPage({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
+  try {
+    await touch.goto(new URL(url, baseURL).href);
+    await touch.getByRole("button", { name: "Bulk Tablet Crafting", exact: true }).tap();
+    await touch.getByRole("button", { name: "Bulk Crafting regex", exact: true }).tap();
+    const popup = touch.getByRole("dialog", { name: "Bulk Crafting", exact: true });
+    const box = await popup.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    await expect.poll(() => touch.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await touch.screenshot({ path: ".local/evidence/ritual-crafting/mobile.png", animations: "disabled" });
+  } finally {
+    await touch.close();
+  }
 });
 
 test("Ritual v2 planner keeps each variant's pastes and saves the selected setup", async ({ page }) => {

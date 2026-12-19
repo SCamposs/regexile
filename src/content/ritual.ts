@@ -1,7 +1,7 @@
 import type { FarmGuide, FarmSource } from "./farms";
 import { ritualAtlas } from "@/src/content/ritual-atlas";
 import { gameAssets } from "@/src/content/game-assets";
-import { ritualEconomyFilter, ritualRevision } from "@/src/domain/farms/ritual";
+import { ritualRevision } from "@/src/domain/farms/ritual";
 
 const sources: FarmSource[] = [
   ["GGG release notes (mirrored on PoE2DB)", "https://poe2db.tw/us/Version_1.0.0"],
@@ -10,6 +10,7 @@ const sources: FarmSource[] = [
   ["Core Atlas passives", "https://poe2db.tw/us/Atlas_passive_skill"],
   ["Tablet slots and bases", "https://poe2db.tw/us/Tablets"],
   ["Ritual Tablet affixes", "https://poe2db.tw/us/Ritual_Tablet"],
+  ["Tablet reforging recipe", "https://www.poe2wiki.net/wiki/Reforging_Bench"],
   ["Freedom of Faith", "https://poe2db.tw/us/Freedom_of_Faith"],
   ["Ritual Atlas and encounters", "https://poe2db.tw/us/Ritual"],
   ["Head of the King", "https://poe2db.tw/us/Head_of_the_King"],
@@ -118,10 +119,8 @@ export const ritualGuide: FarmGuide = {
       { id: "translations", name: "T3 · Partial Translations", summary: "Randomly grants 0–40% increased explicit Tablet effect. Model the 0% roll first when buying gear.", asset: gameAssets.jadoPartialTranslation },
       { id: "keen", name: "T4 · Keen Appraisal", summary: "50% increased Exceptional Items found.", asset: gameAssets.jadoKeenAppraisal },
     ] },
-    { type: "regex", title: "Copy Ritual filters", description: "Combined searches require both affixes on the same item. Use the individual filters to buy, then check the roll on each Tablet.", groups: [
+    { type: "regex", title: "Copy Waystone filters", description: "Shortlist Waystones for the Ritual route and verify each roll before running them.", groups: [
       { label: "Waystone targets · 25%+ Pack Size and Monster Rarity", entryIds: ["maps-ritual-pack-size-monster-rarity-25", "maps-ritual-density-shortlist"] },
-      { label: "Tablet roles", entryIds: ["ritual-rerolls-deferral", "ritual-omen-deferral", ritualEconomyFilter, "ritual-reroll-economy"] },
-      { label: "Individual Ritual modifiers", entryIds: ["ritual-omen-chance", "ritual-reroll-favours", "ritual-reduced-defer-cost", "ritual-reduced-reroll-cost", "ritual-increased-tribute"] },
       { label: "Tablet density and loot", entryIds: ["ritual-tablet-pack-size", "ritual-tablet-monster-rarity", "ritual-tablet-rare-monsters", "ritual-tablet-magic-monsters"] },
     ] },
   ],

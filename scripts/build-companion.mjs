@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import brand from "../src/brand.json" with { type: "json" };
 import { prepareWebView2 } from "./webview2-sdk.mjs";
 import { buildPanelCapture } from "./build-panel-capture.mjs";
 
@@ -24,7 +25,7 @@ await build({
   external:["./fonts/*"],
 });
 copyFileSync("desktop/ui/index.html",join(ui,"index.html"));
-for (const name of ["regexile-lockup-v1.svg","regexile-symbol-v1.svg"])
+for (const { file: name } of [brand.lockup, brand.symbol])
   copyFileSync(join("public/brand",name),join(ui,name));
 for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE.txt"])
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
