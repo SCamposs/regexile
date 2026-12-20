@@ -1273,6 +1273,13 @@ kbd {
   font-weight: 600;
 }
 
+.farm-checklist-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+}
+
 .warning-mark {
   color: currentColor;
   font-family: var(--font-jetbrains-mono), monospace;

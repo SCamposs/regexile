@@ -27,6 +27,7 @@ export type FarmChecklistItem = {
   label: string;
   detail?: string;
   asset?: GameAsset;
+  searches?: { entryId: string; label: string }[];
 };
 
 export type FarmMasterNode = {

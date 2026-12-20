@@ -1,6 +1,8 @@
 import { chooseOption } from "./select-field";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { getRegexEntry } from "../../src/content/regex";
+import { canonical } from "../../src/domain/regex";
 
 const url = "/farms/current/ritual";
 const reroll = "Rarity: Rare\nRitual Tablet\nRitual Altars in Map allow rerolling Favours 3 additional times\nDeferring Favours at Ritual Altars in Map costs 30% reduced Tribute";
@@ -137,6 +139,21 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
     });
   });
   await page.goto(url);
+  const waystone = page.getByRole("region", { name: "Prepare the Waystones" });
+  const waystoneRegex = waystone.getByRole("button", { name: /Pack Size and Monster Rarity regex/ });
+  await waystoneRegex.click();
+  const waystonePopup = page.getByRole("dialog", { name: /Pack Size and Monster Rarity/ });
+  for (const [name, id] of [
+    ["Both rolls at 25%+", "maps-ritual-pack-size-monster-rarity-25"],
+    ["Either modifier", "maps-ritual-density-shortlist"],
+  ]) {
+    const value = canonical(getRegexEntry(id)!);
+    await expect(waystonePopup.locator("code").filter({ hasText: value })).toBeVisible();
+    await waystonePopup.getByRole("button", { name: `Copy ${name}`, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-test-copy", value);
+  }
+  await page.keyboard.press("Escape");
+  await expect(waystoneRegex).toBeFocused();
   const cases = [
     ["Reroll Engine", String.raw`"favours \d+ add" "deferring favours"`],
     ["Omen Engine", '"be omens" "deferring favours"'],
@@ -175,6 +192,12 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
   const touch = await browser.newPage({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
   try {
     await touch.goto(new URL(url, baseURL).href);
+    await touch.getByRole("button", { name: /Pack Size and Monster Rarity regex/ }).tap();
+    const waystoneBox = await touch.getByRole("dialog", { name: /Pack Size and Monster Rarity/ }).boundingBox();
+    expect(waystoneBox).not.toBeNull();
+    expect(waystoneBox!.x).toBeGreaterThanOrEqual(0);
+    expect(waystoneBox!.x + waystoneBox!.width).toBeLessThanOrEqual(320);
+    await touch.keyboard.press("Escape");
     await touch.getByRole("button", { name: "Bulk Tablet Crafting", exact: true }).tap();
     await touch.getByRole("button", { name: "Bulk Crafting regex", exact: true }).tap();
     const popup = touch.getByRole("dialog", { name: "Bulk Crafting", exact: true });

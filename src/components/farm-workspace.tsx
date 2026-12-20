@@ -28,6 +28,8 @@ import { GuideSearchResults } from "@/src/components/guide-search-results";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { expeditionTopic } from "@/src/content/reference-topics";
 import { RitualSetup } from "./ritual-setup";
+import { RecipeRegex } from "./recipe-regex";
+import { canonical } from "@/src/domain/regex";
 import { RitualCities, RitualRoute } from "./ritual-route";
 import { MechanicTree } from "./mechanic-tree";
 import ritualStyles from "./ritual.module.css";
@@ -195,7 +197,22 @@ function FarmSectionContent({ section, sectionId, revision, compact }: {
                 <h3>{column.title}</h3>
               </div>
               <ul className="farm-checklist">
-                {column.items.map((item) => <li data-has-art={item.asset ? "true" : undefined} key={item.id}>{item.asset ? <GameArtwork asset={item.asset} size="item" /> : <span className="checklist-marker" aria-hidden="true" />}<span><strong>{item.label}</strong>{item.detail}</span></li>)}
+                {column.items.map((item) => {
+                  const searches = item.searches?.flatMap(({ entryId, label }) =>
+                    resolveRegexEntries([entryId], revision).map(entry => ({ label, value: canonical(entry) })));
+                  return (
+                    <li data-has-art={item.asset ? "true" : undefined} key={item.id}>
+                      {item.asset ? <GameArtwork asset={item.asset} size="item" /> : <span className="checklist-marker" aria-hidden="true" />}
+                      <div>
+                        {searches?.length ? <div className="farm-checklist-action">
+                          <strong>{item.label}</strong>
+                          <RecipeRegex title={item.label} searches={searches} />
+                        </div> : <strong>{item.label}</strong>}
+                        {item.detail}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

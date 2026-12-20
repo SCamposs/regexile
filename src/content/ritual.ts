@@ -69,7 +69,10 @@ export const ritualGuide: FarmGuide = {
         { id: "safe", label: "Keep the route clearable", detail: "A missed altar can cost an Effigy Piece. Avoid modifiers that compromise your build, especially later in a long Rite." },
       ] },
       { title: "Spend for more density", tone: "recommended", items: [
-        { id: "density", label: "Aim for 20–25%+ Pack Size and Monster Rarity", detail: "Treat both as shopping targets. Use the copyable search below to shortlist Waystones, then read each value." },
+        { id: "density", label: "Aim for 20–25%+ Pack Size and Monster Rarity", detail: "Treat both as shopping targets. Shortlist Waystones, then read each value.", searches: [
+          { entryId: "maps-ritual-pack-size-monster-rarity-25", label: "Both rolls at 25%+" },
+          { entryId: "maps-ritual-density-shortlist", label: "Either modifier" },
+        ] },
         { id: "upside", label: "Corruption, Tier 16 and eight mods", detail: "Consider these once the base route is comfortable. Review every resulting modifier. The Chaotic Rarity, Quantity, Monsters and Effectiveness crafting Omens left the obtainable pool in 1.0." },
       ] },
     ] },
