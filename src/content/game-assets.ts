@@ -71,7 +71,7 @@ export const regexSectionAssets: Record<string, GameAsset> = {
 };
 
 export const farmNavigationAssets: Record<string, GameAsset> = {
-  ritual: { src: "/game-assets/mechanic-icons/ritual-altar-mark.svg", alt: "Ritual altar" },
+  ritual: { src: "/game-assets/mechanic-icons/head-of-the-king-mark.svg", alt: "Head of the King emblem" },
   catalyst: mechanicIcons.breach,
   "abyss-rares": mechanicIcons.abyss,
   "fractured-orb": gameAssets.fracturingOrb,

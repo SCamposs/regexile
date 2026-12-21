@@ -9,6 +9,10 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   const current = list.getByRole("link", { name: /Head of the King Omen Farm/ });
   const archiveAction = page.getByRole("link", { name: "Browse archive" });
   await expect(current).toBeVisible();
+  await expect(current.locator("img")).toHaveAttribute("src", "/game-assets/mechanic-icons/head-of-the-king-mark.svg");
+  await current.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: preview + "farm-catalog.png" });
   const background = await current.evaluate(el => getComputedStyle(el).backgroundColor);
   await current.hover();
   await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(background);
@@ -23,7 +27,15 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
     })).toBeGreaterThanOrEqual(12);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect(page.getByRole("navigation", { name: "Regexile navigation" }).locator('a[href="/farms/ritual"]')).toHaveCount(0);
+  const navigation = page.getByRole("navigation", { name: "Regexile navigation" });
+  await expect(navigation.locator('a[href^="/farms/current/"]')).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "Current farms" })).toHaveAttribute("aria-current", "page");
+  const archiveLink = navigation.getByRole("link", { name: "Archive", exact: true });
+  await expect(archiveLink.locator("..")).toHaveClass("sidebar-archive");
+  await current.click();
+  await expect(navigation.getByRole("link", { name: "Current farms" })).toHaveAttribute("data-active", "true");
+  await page.getByRole("main").getByRole("link", { name: "Current farms", exact: true }).click();
+  await expect(page).toHaveURL(/\/farms$/);
   await archiveAction.click();
   const archive = page.getByRole("list", { name: "Archived farms" });
   await expect(archive.getByRole("listitem")).toHaveCount(4);
@@ -33,6 +45,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   for (const slug of ["ritual", "catalyst", "abyss-rares", "fractured-orb"]) {
     await archive.locator(`a[href="/farms/archive/0.5.5/${slug}"]`).click();
     await expect(page.getByRole("navigation", { name: "Archived revision" })).toContainText("Archived · PoE2 0.5.5");
+    await expect(archiveLink).toHaveAttribute("data-active", "true");
     await expect(page.getByRole("group", { name: "Farm flow" })).toBeVisible();
     await page.getByRole("navigation", { name: "Archived revision" }).getByRole("link", { name: "Archive", exact: true }).click();
   }
@@ -41,6 +54,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Archive", exact: true })).toBeVisible();
+  await page.getByRole("dialog").screenshot({ path: preview + "navigation-mobile.png" });
   await page.getByRole("dialog").getByRole("link", { name: "Current farms" }).click();
   await expect(page).toHaveURL(/\/farms$/);
 

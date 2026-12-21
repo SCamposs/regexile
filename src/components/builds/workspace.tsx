@@ -212,7 +212,7 @@ export function BuildsWorkspace(){
   const guides=query.trim()?filterFarmGuides(farmGuides,query):[];
   const archived=query.trim()?filterFarmGuides(archivedFarmSearchGuides,query):[];
   const reference = findReferenceTopic(query);
-  return <WorkspaceShell sections={regexSections} farms={farmGuides} activePath="/builds" query={query} onQueryChange={setQuery} inputRef={inputRef}>
+  return <WorkspaceShell sections={regexSections} activePath="/builds" query={query} onQueryChange={setQuery} inputRef={inputRef}>
     {query.trim() && <>
       <div role="status">{entries.length} filters · {guides.length} current · {archived.length} archived{reference ? " · 1 reference" : ""}</div>
       <ReferenceSearchResult match={reference} />

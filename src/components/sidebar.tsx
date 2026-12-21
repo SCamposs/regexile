@@ -1,11 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Archive, Swords, Layers3 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { Archive, ChevronRight, Layers3, PanelsTopLeft, Swords } from "lucide-react";
 
 import { Logo } from "@/src/components/logo";
 import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
-import type { FarmGuide } from "@/src/content/farms";
-import { farmNavigationAssets, mechanicIcons, regexSectionAssets, type GameAsset } from "@/src/content/game-assets";
+import { mechanicIcons, regexSectionAssets, type GameAsset } from "@/src/content/game-assets";
 import type { RegexSection } from "@/src/content/regex";
 import { expeditionTopic } from "@/src/content/reference-topics";
 
@@ -23,99 +24,84 @@ function NavigationArtwork({ asset }: { asset?: GameAsset }) {
 
 type SidebarProps = {
   sections: RegexSection[];
-  farms?: FarmGuide[];
   activePath: string;
   mobile?: boolean;
   onNavigate?: () => void;
 };
 
-function NavItem({ section, active, onNavigate }: {
-  section: RegexSection;
-  active: boolean;
+function NavLink({ href, label, icon, activePath, inSection, onNavigate }: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  activePath: string;
+  inSection?: boolean;
   onNavigate?: () => void;
 }) {
   return (
     <Link
-      href={section.path}
+      href={href}
+      prefetch={href === "/builds" ? false : undefined}
       className="sidebar-link"
-      data-active={active || undefined}
-      aria-current={active ? "page" : undefined}
+      data-active={activePath === href || inSection || undefined}
+      aria-current={activePath === href ? "page" : undefined}
       onNavigate={onNavigate}
     >
-      <NavigationArtwork asset={regexSectionAssets[section.slug]} />
-      <span>{section.navigationLabel}</span>
-      <span className="sidebar-count" aria-hidden="true">
-        {section.entries.length}
-      </span>
+      {icon}
+      <span>{label}</span>
     </Link>
   );
 }
 
-export function Sidebar({ sections, farms = [], activePath, mobile = false, onNavigate }: SidebarProps) {
+export function Sidebar({ sections, activePath, mobile = false, onNavigate }: SidebarProps) {
   const mapSections = sections.filter((section) => section.group === "maps");
   const tabletSections = sections.filter((section) => section.group === "tablets");
+  const inTablets = tabletSections.some(section => activePath === section.path);
+  const inArchive = activePath === "/farms/archive" || activePath.startsWith("/farms/archive/") ||
+    /^\/farms\/[^/]+$/.test(activePath);
+  const navProps = { activePath, onNavigate };
 
   return (
     <aside className={mobile ? "sidebar sidebar-mobile" : "sidebar"}>
       <div className="sidebar-brand-row">
-        <Logo />
+        <Link href="/maps" onNavigate={onNavigate} className="sidebar-brand"><Logo /></Link>
       </div>
 
       <nav className="sidebar-nav" aria-label="Regexile navigation">
         <div className="nav-group">
-          <p className="nav-group-label">Core</p>
+          <p className="nav-group-label">Regex library</p>
           {mapSections.map((section) => (
-            <NavItem key={section.slug} section={section} active={activePath === section.path} onNavigate={onNavigate} />
+            <NavLink key={section.slug} href={section.path} label={section.navigationLabel}
+              icon={<NavigationArtwork asset={regexSectionAssets[section.slug]} />} {...navProps} />
           ))}
-          <Link href="/builds" prefetch={false} onNavigate={onNavigate} className="sidebar-link"
-            data-active={activePath==="/builds" || undefined} aria-current={activePath==="/builds"?"page":undefined}>
-            <span className="sidebar-game-icon"><Layers3 size={18} aria-hidden="true"/></span>
-            <span>Builds &amp; plans</span>
-          </Link>
+          {tabletSections.length > 0 && <Collapsible.Root defaultOpen={inTablets} className="sidebar-categories">
+            <Collapsible.Trigger className="sidebar-link sidebar-branch" data-current-group={inTablets || undefined}>
+              <PanelsTopLeft size={17} aria-hidden="true" />
+              <span>Tablets</span>
+              <ChevronRight className="sidebar-chevron" size={14} aria-hidden="true" />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className="sidebar-sublinks">
+              {tabletSections.map((section) => (
+                <NavLink key={section.slug} href={section.path} label={section.navigationLabel}
+                  icon={<NavigationArtwork asset={regexSectionAssets[section.slug]} />} {...navProps} />
+              ))}
+            </Collapsible.Panel>
+          </Collapsible.Root>}
         </div>
 
         <div className="nav-group">
-          <p className="nav-group-label">Tablets</p>
-          {tabletSections.map((section) => (
-            <NavItem key={section.slug} section={section} active={activePath === section.path} onNavigate={onNavigate} />
-          ))}
-        </div>
-
-        <div className="nav-group">
-          <p className="nav-group-label">Reference</p>
-          <Link href={expeditionTopic.path} className="sidebar-link" onNavigate={onNavigate}
-            data-active={activePath === expeditionTopic.path || undefined}
-            aria-current={activePath === expeditionTopic.path ? "page" : undefined}>
-            <NavigationArtwork asset={mechanicIcons.expedition} />
-            <span>{expeditionTopic.title}</span>
-          </Link>
+          <p className="nav-group-label">Guides</p>
+          <NavLink href="/farms" label="Current farms" inSection={activePath.startsWith("/farms/current/")}
+            icon={<Swords size={17} aria-hidden="true" />} {...navProps} />
+          <NavLink href={expeditionTopic.path} label={expeditionTopic.title}
+            icon={<NavigationArtwork asset={mechanicIcons.expedition} />} {...navProps} />
         </div>
         <div className="nav-group">
-          <p className="nav-group-label">Farms</p>
-          <Link href="/farms" className="sidebar-link" onNavigate={onNavigate}
-            data-active={activePath === "/farms" || undefined} aria-current={activePath === "/farms" ? "page" : undefined}>
-            <span className="sidebar-game-icon"><Swords size={18} aria-hidden="true" /></span>
-            <span>Current farms</span>
-          </Link>
-          <Link href="/farms/archive" className="sidebar-link" onNavigate={onNavigate}
-            data-active={activePath.startsWith("/farms/archive") || undefined}
-            aria-current={activePath === "/farms/archive" ? "page" : undefined}>
-            <span className="sidebar-game-icon"><Archive size={18} aria-hidden="true" /></span>
-            <span>Archive</span>
-          </Link>
-            {farms.map((farm) => (
-              <Link
-                key={farm.id}
-                href={farm.path}
-                className="sidebar-link sidebar-link-farm"
-                data-active={activePath === farm.path || undefined}
-                aria-current={activePath === farm.path ? "page" : undefined}
-                onNavigate={onNavigate}
-              >
-                <NavigationArtwork asset={farmNavigationAssets[farm.slug]} />
-                <span>{farm.navigationLabel}</span>
-              </Link>
-            ))}
+          <p className="nav-group-label">Workspace</p>
+          <NavLink href="/builds" label="Builds & plans" icon={<Layers3 size={17} aria-hidden="true" />} {...navProps} />
+        </div>
+        <div className="sidebar-archive">
+          <NavLink href="/farms/archive" label="Archive" inSection={inArchive}
+            icon={<Archive size={17} aria-hidden="true" />} {...navProps} />
         </div>
       </nav>
 

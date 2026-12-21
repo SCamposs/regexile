@@ -107,7 +107,6 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
   return (
     <WorkspaceShell
       sections={sections}
-      farms={farmGuides}
       activePath={selectedSection.path}
       query={query}
       onQueryChange={setQuery}

@@ -9,12 +9,10 @@ import { CodeXml, Menu, Search, X } from "lucide-react";
 
 import { Sidebar } from "@/src/components/sidebar";
 import { REPOSITORY_URL } from "@/src/config/game";
-import type { FarmGuide } from "@/src/content/farms";
 import type { RegexSection } from "@/src/content/regex";
 
 type WorkspaceShellProps = {
   sections: RegexSection[];
-  farms: FarmGuide[];
   activePath: string;
   query: string;
   onQueryChange: (value: string) => void;
@@ -24,7 +22,6 @@ type WorkspaceShellProps = {
 
 export function WorkspaceShell({
   sections,
-  farms,
   activePath,
   query,
   onQueryChange,
@@ -68,7 +65,7 @@ export function WorkspaceShell({
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <Sidebar sections={sections} farms={farms} activePath={activePath} onNavigate={handleNavigation} />
+      <Sidebar sections={sections} activePath={activePath} onNavigate={handleNavigation} />
 
       <div className="workspace">
         <header className="workspace-header">
@@ -79,9 +76,9 @@ export function WorkspaceShell({
               <Dialog.Viewport className="mobile-nav-viewport">
                 <Dialog.Popup className="mobile-nav-popup">
                   <Dialog.Title className="sr-only">Regexile navigation</Dialog.Title>
-                  <Dialog.Description className="sr-only">Select a regex category or farming guide.</Dialog.Description>
+                  <Dialog.Description className="sr-only">Browse regexes, guides, your workspace and the archive.</Dialog.Description>
                   <Dialog.Close className="mobile-nav-close" aria-label="Close navigation"><X size={18} aria-hidden="true" /></Dialog.Close>
-                  <Sidebar sections={sections} farms={farms} activePath={activePath} mobile onNavigate={handleNavigation} />
+                  <Sidebar sections={sections} activePath={activePath} mobile onNavigate={handleNavigation} />
                 </Dialog.Popup>
               </Dialog.Viewport>
             </Dialog.Portal>

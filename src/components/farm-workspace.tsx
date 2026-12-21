@@ -377,7 +377,7 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
     <>
       <section className="section-header farm-header" data-has-art={guide.heroArtwork ? "true" : undefined} aria-labelledby="page-title">
         <div className="farm-title-block">
-          <p className="breadcrumb">Farms <span>/</span> <strong>{guide.mechanic}</strong></p>
+          <p className="breadcrumb">{archived ? "Farms" : <Link href="/farms">Current farms</Link>} <span>/</span> <strong>{guide.mechanic}</strong></p>
           <div className="farm-title-lockup">
             <div>
               <h1 id="page-title">{displayTitle}</h1>
@@ -480,7 +480,7 @@ export function FarmBrowseWorkspace({ activePath, children }: { activePath: stri
   const summary = `${results.length} regex ${results.length === 1 ? "match" : "matches"} · ${guides.length} current · ${archived.length} archived${reference ? " · 1 reference" : ""}`;
 
   return (
-    <WorkspaceShell sections={regexSections} farms={farmGuides} activePath={activePath} query={query} onQueryChange={setQuery} inputRef={inputRef}>
+    <WorkspaceShell sections={regexSections} activePath={activePath} query={query} onQueryChange={setQuery} inputRef={inputRef}>
       <p className="sr-only" role="status">{searching ? summary : ""}</p>
       {searching ? <SearchResults results={results} guides={guides} archived={archived} reference={reference} query={query} summary={summary} onClear={() => {
         setQuery("");
