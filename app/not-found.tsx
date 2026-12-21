@@ -5,6 +5,6 @@ export default function NotFound() {
     <p className="breadcrumb">Regexile / 404</p>
     <h1>Page not found</h1>
     <p>The guide or filter may have moved. Search the catalogue to find it again.</p>
-    <div className="tool-row"><Link className="action primary" href="/maps">Find a filter</Link><Link className="action" href="/builds">Builds &amp; plans</Link></div>
+    <div className="tool-row"><Link className="action primary" href="/maps">Find a filter</Link></div>
   </main>;
 }

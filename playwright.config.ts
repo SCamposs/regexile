@@ -25,6 +25,6 @@ export default defineConfig({
     command: "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 37841",
     url: baseURL + "/maps",
     reuseExistingServer: false,
-    env: { NEXT_TELEMETRY_DISABLED: "1", REGEXILE_ORIGIN: baseURL },
+    env: { NEXT_TELEMETRY_DISABLED: "1", REGEXILE_ORIGIN: baseURL, REGEXILE_ENABLE_BUILDS_WORKSPACE: "1" },
   },
 });

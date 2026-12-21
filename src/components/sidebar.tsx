@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Archive, ChevronRight, Layers3, PanelsTopLeft, Swords } from "lucide-react";
+import { Archive, ChevronRight, PanelsTopLeft, Swords } from "lucide-react";
 
 import { Logo } from "@/src/components/logo";
 import { GAME_CLIENT, GAME_LABEL } from "@/src/config/game";
@@ -40,7 +40,6 @@ function NavLink({ href, label, icon, activePath, inSection, onNavigate }: {
   return (
     <Link
       href={href}
-      prefetch={href === "/builds" ? false : undefined}
       className="sidebar-link"
       data-active={activePath === href || inSection || undefined}
       aria-current={activePath === href ? "page" : undefined}
@@ -94,10 +93,6 @@ export function Sidebar({ sections, activePath, mobile = false, onNavigate }: Si
             icon={<Swords size={17} aria-hidden="true" />} {...navProps} />
           <NavLink href={expeditionTopic.path} label={expeditionTopic.title}
             icon={<NavigationArtwork asset={mechanicIcons.expedition} />} {...navProps} />
-        </div>
-        <div className="nav-group">
-          <p className="nav-group-label">Workspace</p>
-          <NavLink href="/builds" label="Builds & plans" icon={<Layers3 size={17} aria-hidden="true" />} {...navProps} />
         </div>
         <div className="sidebar-archive">
           <NavLink href="/farms/archive" label="Archive" inSection={inArchive}

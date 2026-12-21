@@ -19,7 +19,9 @@ npm run build
 npm run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-Open [Maps](http://127.0.0.1:3000/maps). For development use `npm run dev -- --hostname 127.0.0.1` instead of the last two commands. The public catalog and four guides work without the initialization step. For private access, open `.local/workspace-key.txt` locally and enter its value under **Builds & plans**. Keep the key out of chats and screenshots. Initialization creates the private configuration once, preserves existing files and does not create an account on any external service.
+Open [Maps](http://127.0.0.1:3000/maps). For development use `npm run dev -- --hostname 127.0.0.1` instead of the last two commands. The public catalog and four guides work without the initialization step. Initialization creates the private configuration once, preserves existing files and does not create an account on any external service.
+
+**Builds & plans** is paused while the [equipment and workspace redesign](https://github.com/SCamposs/regexile/issues/9) is pending. To test the existing workbench locally, set `REGEXILE_ENABLE_BUILDS_WORKSPACE=1` in `.env.local`, restart the server and open [Builds](http://127.0.0.1:3000/builds) directly. Enter the key from `.local/workspace-key.txt` and keep it out of chats and screenshots. Farm sessions and existing workspace data remain available through their existing workflows.
 
 Run `npm run mcp:http` in another terminal from the same folder for [Streamable HTTP](docs/mcp.md) on loopback port 3333. A local client can launch STDIO directly with `node --env-file-if-exists=.env.local --import tsx src/mcp/stdio.ts`. The [client examples](docs/mcp.md#codex-clients) include Codex TOML and hosted OAuth requirements. No LLM key is needed.
 
