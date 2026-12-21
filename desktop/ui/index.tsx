@@ -121,7 +121,7 @@ function App() {
         <Tabs.Tab className="nav-tab" value="build">Build</Tabs.Tab>
         <Tabs.Tab className="nav-tab" value="setup">Ajustes</Tabs.Tab>
       </Tabs.List>
-      {error && <div className="inline-error" role="alert"><CircleAlert size={16} aria-hidden /> {error}</div>}
+      {error && <div className="inline-error" role="alert"><CircleAlert size={16} aria-hidden /><span>{error}</span></div>}
       {!error && !ready && <div className="loading" role="status">Carregando o estado local…</div>}
       {ready && <ScrollArea.Root className="scroll-region">
         <ScrollArea.Viewport className="scroll-viewport" ref={viewport}>

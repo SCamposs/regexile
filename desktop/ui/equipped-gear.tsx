@@ -14,7 +14,7 @@ export function slotLabel(slot: string) {
     .replace(/^Charm (?=\d)/, "Amuleto de defesa ").replace(/^Jewel (?=\d)/, "Joia ");
 }
 
-type Gear = { slot: string; description: string };
+type Gear = { slot: string; description: string; corrected?: boolean };
 const positions = [
   ["main", ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]], ["head", ["Helmet"]], ["secondary", ["Weapon 2", "Weapon 2 Swap", "Weapon 2 Set 3"]],
   ["gloves", ["Gloves"]], ["body", ["Body Armour"]], ["boots", ["Boots"]],
@@ -36,13 +36,14 @@ export function EquippedGear({ gear, weaponSet, onSlot, selected }: {
       aria-label={`${label} · ${name}`} aria-pressed={selected === item.slot}
       onClick={() => { setViewed(item.slot); onSlot(item.slot); }}>
       <span>{label}</span><strong>{name}</strong>
+      {item.corrected && <small>Corrigido</small>}
     </Button> : <div key={position} className="gear-tile" data-position={position} data-empty="">
-      <span>{label}</span><small>Vazio</small>
+      <span>{label}</span><small>Sem dados</small>
     </div>;
   }
 
   return <section className="build-card gear-loadout" aria-labelledby={title}>
-    <div className="section-heading"><h2 id={title}>Equipamento importado</h2>
+    <div className="section-heading"><h2 id={title}>Equipamento atual</h2>
       {weaponSet != null && <small>Conjunto {weaponSet}</small>}
     </div>
     {gear.length ? <>

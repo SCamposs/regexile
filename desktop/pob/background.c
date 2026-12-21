@@ -1,9 +1,41 @@
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
+#include <shellapi.h>
+#include <shlwapi.h>
 #include <tlhelp32.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+
+/* The MinGW headers omit the documented ASSOCF_IS_PROTOCOL flag. */
+static const ASSOCF assocProtocol = 0x00001000;
+
+static int openAuthorization(const wchar_t *url) {
+    static const wchar_t prefix[] = L"https://www.pathofexile.com/oauth/authorize?";
+    if (wcsncmp(url, prefix, ARRAYSIZE(prefix) - 1) != 0 || wcspbrk(url, L"\"\r\n") != NULL) return 1;
+    HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    SHELLEXECUTEINFOW launch = {
+        .cbSize = sizeof launch, .fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        .lpVerb = L"open", .lpFile = url, .nShow = SW_SHOWNORMAL,
+    };
+    BOOL opened = ShellExecuteExW(&launch);
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (opened) return 0;
+
+    // If shell activation is unavailable, resolve the HTTPS browser explicitly.
+    wchar_t browser[32768], command[32768];
+    DWORD length = ARRAYSIZE(browser);
+    if (AssocQueryStringW(assocProtocol, ASSOCSTR_EXECUTABLE, L"https", L"open", browser, &length) != S_OK)
+        return 8;
+    int written = swprintf(command, ARRAYSIZE(command), L"\"%ls\" \"%ls\"", browser, url);
+    if (written <= 0 || written >= (int)ARRAYSIZE(command)) return 8;
+    STARTUPINFOW startup = { .cb = sizeof startup };
+    PROCESS_INFORMATION child = {0};
+    if (!CreateProcessW(browser, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &child)) return 8;
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    return 0;
+}
 
 static BOOL alreadyRunning(const wchar_t *executable) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -27,6 +59,7 @@ static BOOL alreadyRunning(const wchar_t *executable) {
 int wmain(int argc, wchar_t **argv) {
     if (argc != 3) return 1;
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    if (wcscmp(argv[1], L"--open-authorization") == 0) return openAuthorization(argv[2]);
     wchar_t exe[32768], folder[32768], command[32768], desktopName[48];
     wchar_t *basename;
     DWORD length = GetFullPathNameW(argv[1], ARRAYSIZE(exe), exe, &basename);

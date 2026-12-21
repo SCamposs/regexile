@@ -20,6 +20,7 @@ export interface SheetOptions {
   candidates?: readonly PobSwap[];
   /** Supply only a fresh calculation on this exact build and these candidates. */
   simulation?: Simulation;
+  effective?: boolean;
 }
 
 const metrics = {
@@ -165,7 +166,7 @@ function* sheetLines(build: SheetBuild, options: SheetOptions) {
   yield conditions(build);
   yield* stats(build, options);
   yield "";
-  yield "## Equipamento da referência";
+  yield options.effective ? "## Equipamento da build efetiva" : "## Equipamento da referência";
   yield "";
   yield "Somente o conjunto selecionado. Modificadores reconhecidos em inglês. Confira as linhas omitidas no PoB2.";
   if (!gear.length) yield "Sem equipamento disponível nesta seleção.";

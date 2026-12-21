@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { pobDirectory, PobLinkError } from "./pob-link";
+import { pobDirectory, PobLinkError, refreshFromPob } from "./pob-link";
 
 const marker = "-- BEGIN REGEXILE POB2 LINK";
+const launcherLimit = 256 * 1024;
 const previousLink = "603c774f90417a65699fbdd06b2067f92040404621eff3aee74cdc8c44879dcf";
 const hook = [
   marker,
@@ -35,7 +36,7 @@ async function detect(exe:string) {
   let foundLauncher=false;
   for(const src of programFolders) {
     const launch=join(src,"Launch.lua");
-    const original=await source(launch,256*1024).catch(()=>null);
+    const original=await source(launch,launcherLimit).catch(()=>null);
     if(!original || !/Path of Building \(PoE2\)/.test(original) || !original.includes("function launch:OnFrame(")) continue;
     foundLauncher=true;
     const modules=join(src,"Modules");
@@ -44,6 +45,24 @@ async function detect(exe:string) {
   }
   if(foundLauncher) throw new PobLinkError("O Launch.lua do PoB2 foi encontrado, mas a pasta Modules está indisponível.");
   throw new PobLinkError("Não encontrei um Launch.lua reconhecido. Selecione o executável de uma instalação completa do PoB2.");
+}
+
+async function saveLauncherBackup(backup:string, original:string) {
+  async function save(path:string) {
+    try {
+      await writeFile(path,original,{flag:"wx"});
+      return true;
+    } catch(error) {
+      if((error as NodeJS.ErrnoException).code!=="EEXIST") throw error;
+      return await source(path,launcherLimit)===original;
+    }
+  }
+
+  if(await save(backup)) return;
+  // PoB2 updates can replace Launch.lua while leaving the earlier backup in place.
+  const hash = createHash("sha256").update(original).digest("hex");
+  if(!await save(`${backup}-${hash}`))
+    throw new PobLinkError("O backup desta versão do Launch.lua está diferente. Confira os arquivos da instalação do PoB2.");
 }
 
 export async function installPobLink(exe:string, asset:string) {
@@ -76,12 +95,9 @@ export async function installPobLink(exe:string, asset:string) {
     } else if(existing!==moduleText) {
       throw new PobLinkError("Já existe um arquivo RegexileLink.lua diferente nessa instalação.");
     }
-    await writeFile(backup,original,{flag:"wx"}).catch(async (error:NodeJS.ErrnoException)=>{
-      if(error.code!=="EEXIST" || await source(backup,256*1024)!==original)
-        throw new PobLinkError("Existe um backup diferente do Launch.lua. Confira a instalação antes de instalar a ponte.");
-    });
+    await saveLauncherBackup(backup,original);
     await writeFile(temporary,original+suffix+suffix+hook.replace(/\n/g,suffix)+suffix,{flag:"wx"});
-    if(await source(launch,256*1024)!==original) throw new PobLinkError("O PoB2 atualizou a instalação. Tente de novo.");
+    if(await source(launch,launcherLimit)!==original) throw new PobLinkError("O PoB2 atualizou a instalação. Tente de novo.");
     await rename(temporary,launch);
   } catch(error) {
     if(installedModule) await unlink(plugin).catch(()=>{});
@@ -119,4 +135,14 @@ export async function verifyBackgroundPob(exe:string,asset:string) {
   if (!original.replace(/\r\n/g,"\n").includes(hook) ||
     await source(plugin,64*1024).catch(()=>null)!==await source(asset,64*1024))
     throw new PobLinkError("Reconecte a instalação do PoB2 em Build para atualizar a ponte.");
+}
+
+export async function refreshManagedPob(name:string, {interactive, signal}: {interactive:boolean; signal?:AbortSignal}) {
+  const executable=await backgroundExecutable();
+  if(!executable) throw new PobLinkError("Conecte uma instalação do PoB2 para importar.");
+  const directory=join(__dirname,"pob");
+  await verifyBackgroundPob(executable,join(directory,"regexile-link.lua"));
+  return refreshFromPob(name,interactive ? 105_000 : 40_000,{
+    helper:join(directory,"background.exe"),executable,interactive,signal,
+  });
 }

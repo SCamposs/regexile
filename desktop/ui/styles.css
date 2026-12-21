@@ -169,6 +169,10 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .remote-controls, .remote-step { display: grid; gap: var(--space-3); width: 100%; }
 .remote-step + .remote-step { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
 .remote-step h3 { margin: 0; font-size: .91rem; }
+.build-changes-review, .build-change-item, .build-change-diff { display: grid; gap: var(--space-2); min-width: 0; }
+.build-change-item { padding-block: var(--space-2); border-top: 1px solid var(--border-default); overflow-wrap: anywhere; }
+.build-change-diff { grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+.build-change-item small { color: var(--text-secondary); }
 .remote-status { color: var(--text-secondary); font-size: .84rem; }
 .remote-status[data-phase="connected"] { color: var(--success); }
 .remote-status[data-phase="authentication_failed"] { color: var(--error); }
@@ -188,10 +192,13 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   padding-block: var(--space-3) 4px;
 }
 .section-heading { justify-content: space-between; width: 100%; }
-.inline-error { color: var(--error); }
 .receipt p { font-size: .88rem; margin-top: 2px; }
-.inline-error svg { flex: none; }
-.inline-error { color: var(--error); background: #291b1f; border-bottom: 1px solid #503037; display: flex; gap: 8px; align-items: baseline; padding: 8px 15px; }
+.inline-error {
+  color: var(--error); background: #291b1f; border-bottom: 1px solid #503037;
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  padding: var(--space-2) clamp(16px, 2.6vw, 40px); overflow-wrap: anywhere;
+}
+.inline-error svg { flex: none; margin-block-start: calc((1lh - 16px) / 2); }
 .loading, .empty-note, .aside-note { padding: 10px 0; color: var(--text-secondary); }
 .loading { padding: 10px 18px; }
 .build-workspace, .build-card, .build-gear { display: grid; min-width: 0; align-content: start; gap: var(--space-4); }

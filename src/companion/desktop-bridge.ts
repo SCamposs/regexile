@@ -1,8 +1,8 @@
-import { CharacterError, characterCommand, currentRecommendation } from "./character-state";
+import { CharacterError, characterCommand, currentRecommendation, localBuildChanges } from "./character-state";
 import { join } from "node:path";
 import { z } from "zod";
 import { pobName, PobLinkError, refreshFromPob } from "./pob-link";
-import { backgroundExecutable, installBackgroundPob, verifyBackgroundPob } from "./pob-install";
+import { backgroundExecutable, installBackgroundPob, refreshManagedPob } from "./pob-install";
 import { desktopBuildCommand } from "./build-analysis";
 
 const limit = 12 * 1024 * 1024;
@@ -18,6 +18,7 @@ async function main() {
   }
   const input=JSON.parse(Buffer.concat(chunks).toString("utf8")) as {action?:string};
   if(input?.action==="recommendations.read") return {ok:true,...await currentRecommendation()};
+  if(input?.action==="corrections.status") return localBuildChanges();
   if(input?.action==="characterState")
     return {...await characterCommand(input),pobConfigured:!!await backgroundExecutable()};
   if(input?.action==="pobInstall") {
@@ -31,11 +32,13 @@ async function main() {
     if(state.active?.id!==profileId) throw new CharacterError("Selecione o personagem antes de atualizar.");
     const name=pobName.safeParse(state.active.pobCharacter??state.active.label);
     if(!name.success) throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
-    const executable=await backgroundExecutable();
-    if(!executable) throw new PobLinkError("Conecte uma instalação do PoB2 para importar.");
-    await verifyBackgroundPob(executable,linkAsset);
-    if(!state.active.pobCharacter) await characterCommand({action:"characterPobLink",profileId,name:name.data});
-    const result=await refreshFromPob(name.data,105_000,{helper:join(__dirname,"pob","background.exe"),executable});
+    const result=await refreshManagedPob(name.data,{interactive:true});
+    if(!state.active.pobCharacter) {
+      const latest=await characterCommand({action:"characterState"});
+      if(latest.active?.id!==profileId || (latest.active.pobCharacter && latest.active.pobCharacter!==name.data))
+        throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
+      if(!latest.active.pobCharacter) await characterCommand({action:"characterPobLink",profileId,name:name.data});
+    }
     return {...await characterCommand({action:"characterPobImport",profileId,name:name.data,text:result.code}),pobConfigured:true};
   }
   if(input?.action==="pobRefresh") {

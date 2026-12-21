@@ -117,6 +117,19 @@ export function Setup({ state, act, busy }: {
   state: CharacterState; act: Act; busy: boolean;
 }) {
   return <div className="detail-stack">
+    <section className="setup-section" aria-labelledby="mcp-refresh-title">
+      <div className="section-heading mcp-setting">
+        <div>
+          <h2 id="mcp-refresh-title">Atualização pelo MCP</h2>
+          <p id="mcp-refresh-scope">Clientes conectados podem atualizar a build deste personagem pelo PoB2.</p>
+        </div>
+        <Switch.Root className="mcp-switch" aria-labelledby="mcp-refresh-title" aria-describedby="mcp-refresh-scope"
+          checked={state.refreshEnabled===true} disabled={busy || !state.active}
+          onCheckedChange={enabled=>void act("characterRefreshAccess",{enabled})}>
+          <Switch.Thumb className="mcp-switch-thumb" />
+        </Switch.Root>
+      </div>
+    </section>
     <section className="setup-section" aria-labelledby="mcp-title">
       <h2 id="mcp-title">MCP local</h2>
       <div className="section-heading mcp-setting">
@@ -127,6 +140,17 @@ export function Setup({ state, act, busy }: {
         <Switch.Root className="mcp-switch" aria-labelledby="mcp-activate" aria-describedby="mcp-scope"
           checked={state.analysisEnabled===true} disabled={busy || !state.active}
           onCheckedChange={enabled=>void act("characterAccess",{enabled})}>
+          <Switch.Thumb className="mcp-switch-thumb" />
+        </Switch.Root>
+      </div>
+      <div className="section-heading mcp-setting">
+        <div>
+          <p id="mcp-corrections">Permitir propostas de correção</p>
+          <p id="mcp-corrections-scope">O cliente local envia propostas. As alterações só entram na build após sua aprovação no Companion.</p>
+        </div>
+        <Switch.Root className="mcp-switch" aria-labelledby="mcp-corrections" aria-describedby="mcp-corrections-scope"
+          checked={state.editingEnabled===true} disabled={busy || !state.analysisEnabled}
+          onCheckedChange={enabled=>void act("characterEditsAccess",{enabled})}>
           <Switch.Thumb className="mcp-switch-thumb" />
         </Switch.Root>
       </div>

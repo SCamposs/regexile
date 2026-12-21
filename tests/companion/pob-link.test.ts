@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -88,6 +88,35 @@ test("PoB installer is idempotent and keeps a clean backup",async t=>{
     });
   }
   await assert.rejects(installPobLink(asset,asset),/executável/);
+});
+
+test("reconnecting an updated PoB2 backs up the new launcher and preserves the earlier backup", async t=>{
+  const {root}=await fixture(t);
+  const launcher=join(root,"Launch.lua");
+  const backup=launcher+".regexile-original";
+  const exe=join(root,"Path of Building-PoE2.exe");
+  const asset=join(root,"link.lua");
+  const original='APP_NAME="Path of Building (PoE2)"\r\nfunction launch:OnFrame() end\r\n';
+  const updated=original+"-- Updated launcher\r\n";
+  await mkdir(join(root,"Modules"));
+  await writeFile(exe,"fixture executable");
+  await writeFile(asset,"return {}");
+  await writeFile(launcher,original);
+  await installPobLink(exe,asset);
+
+  await writeFile(launcher,updated);
+  await installPobLink(exe,asset);
+  const patched=await readFile(launcher,"utf8");
+  assert.ok(patched.startsWith(updated));
+  assert.match(patched,/BEGIN REGEXILE POB2 LINK/);
+  assert.equal(await readFile(backup,"utf8"),original);
+  const versioned=await readdir(root).then(names=>names.filter(name=>name.startsWith("Launch.lua.regexile-original-")));
+  assert.equal(versioned.length,1);
+  assert.equal(await readFile(join(root,versioned[0]),"utf8"),updated);
+
+  await writeFile(launcher,updated);
+  await installPobLink(exe,asset);
+  assert.equal(await readFile(launcher,"utf8"),patched);
 });
 
 test("the PoB2 import and export run on a detached build without changing the open build", {

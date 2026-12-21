@@ -8,9 +8,21 @@
 
 O Companion inicia o PoB2 em uma área de trabalho privada do Windows e encerra essa instância após a importação. Se a sessão precisar de autorização, o próprio PoB2 inicia o login da GGG no navegador. O login, o callback e a renovação da sessão ficam no PoB2. A extensão envia ao Companion a build importada, produzida separadamente da build do editor. [Importação no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.26.0/src/Classes/PoEAPI.lua) · [API de personagens](https://www.pathofexile.com/developer/docs/reference#characters-get).
 
-Feche uma janela que já esteja usando a mesma instalação antes de atualizar pelo Companion. Isso evita sessões simultâneas do PoB2 na mesma pasta. A extensão guarda o Launch.lua original em Launch.lua.regexile-original. Se uma atualização do PoB2 retirar a extensão, selecione a instalação novamente em **Build**. Para desinstalá-la, restaure o backup se for da mesma versão ou retire o bloco REGEXILE POB2 LINK do Launch.lua atualizado.
+Feche uma janela que já esteja usando a mesma instalação antes de atualizar pelo Companion. Isso evita sessões simultâneas do PoB2 na mesma pasta. A extensão guarda o Launch.lua original em `Launch.lua.regexile-original`. Se uma atualização do PoB2 retirar a extensão, selecione a instalação novamente em **Build**. A ponte guarda o novo Launch.lua em um backup com o sufixo do hash do conteúdo e preserva o backup anterior. Para desinstalar a ponte, restaure somente o backup que corresponde ao Launch.lua atual ou retire o bloco REGEXILE POB2 LINK do arquivo.
 
-Uma falha de importação preserva a referência anterior. A simulação funciona com a última referência importada. A visão geral mostra a habilidade simulada. **Equipamento** organiza as peças por encaixe e compara uma peça em inglês com o slot selecionado. **Árvore** usa o mapa do PoB2 e simula rotas conectadas de um a cinco pontos para dano ou defesa.
+Uma falha de importação preserva a referência anterior. A simulação usa a build efetiva, formada pela referência do PoB2 e pelas correções confirmadas. **Equipamento** organiza as peças por encaixe e compara uma peça em inglês com o slot selecionado. **Árvore** usa o mapa do PoB2 e simula rotas conectadas de um a cinco pontos para dano ou defesa.
+
+## Corrigir a build
+
+Em **Ajustes → MCP local**, ative a leitura do personagem e ligue **Permitir propostas de correção** se quiser receber propostas do Codex. Copie um item identificado em inglês para o cliente local e indique o slot ou o ID do encaixe da joia. Abra **Build → Revisar proposta do MCP local** para ler o antes e o depois e confirmar ou rejeitar o lote.
+
+Em **Correções e histórico**, use **Desfazer última alteração**, **Reverter esta alteração** ou **Restaurar referência**. A reversão gera outro registro. Se uma mudança posterior afetou o mesmo slot, encaixe ou par de armas, revise essa mudança primeiro. A restauração pede confirmação e recupera a referência importada vigente.
+
+Depois de atualizar pelo PoB2, correções já incluídas na importação aparecem como incorporadas. Correções compatíveis exigem **Manter correção** antes de voltar à build efetiva. Mudanças incompatíveis ou sem posição equivalente ficam suspensas para revisão. Use **Usar referência atual** para descartar uma correção pendente. Propostas abertas expiram quando a referência muda.
+
+Nesta versão, o Companion aceita correções de equipamento e de itens em encaixes alocados. A edição de gemas, grupos e passivas no PoB2 continua no próprio PoB2. Uma comparação é temporária. A confirmação no Companion grava uma correção separada e preserva o snapshot de origem e os arquivos do personagem.
+
+Ao testar uma versão nova, guarde uma cópia de `%LOCALAPPDATA%\Regexile\Companion\characters.json` se precisar voltar à v1.1.0. A versão anterior não lê os novos campos de correções gravados depois da atualização.
 
 ## Receber sugestões do Codex
 

@@ -89,14 +89,18 @@ try {
           } else if (action === "characterCreate") {
             const profile = { label: payload.label, id: "test-profile" };
             state = { ...state, activeId: profile.id, profiles: [profile], active: {
-              ...profile, reference: null,
+              ...profile, reference: null, effectiveRevision:"fixture-initial",
             } };
             data = state;
           } else if (action === "characterDelete" && payload.id === state.activeId) {
             state = { ...state, activeId:null, active:null, accessEnabled:false, profiles:[], notice:"Perfil excluído do Companion." };
             data = state;
           } else if (action === "characterAccess") {
-            state = { ...state, accessEnabled: payload.enabled, analysisEnabled:payload.enabled };
+            state = { ...state, accessEnabled: payload.enabled, analysisEnabled:payload.enabled,
+              refreshEnabled:payload.enabled && state.refreshEnabled };
+            data = state;
+          } else if (action === "characterRefreshAccess") {
+            state = { ...state, refreshEnabled:payload.enabled };
             data = state;
           } else if (action === "characterPobLink") {
             state = { ...state, active:{...state.active,pobCharacter:payload.name} };
@@ -106,6 +110,10 @@ try {
             state={...state,active:{...state.active,focus}};
             data=state;
           } else if (action === "pob.install") {
+            if (window.mockPobInstallError) {
+              window.emit({ id, ok:false, error:window.mockPobInstallError });
+              return;
+            }
             state = { ...state, pobConfigured:true };
             data = state;
           } else if (action === "build.update") {
@@ -117,6 +125,12 @@ try {
             data={profileId:state.activeId,report:state.analysisEnabled && importedAt && window.mockReport ? {
               ...window.mockReport, importedAt, createdAt:at,
             }:null};
+          } else if (action === "corrections.status") {
+            data={profileId:state.activeId,view:window.mockCorrection??null};
+          } else if (action === "buildApprove") {
+            state={...state,active:{...state.active,effectiveRevision:"fixture-corrected"}};
+            window.mockCorrection={...window.mockCorrection,revision:"fixture-corrected",pending:null,active:[{kind:"gear",slot:"Helmet"}]};
+            data=state;
           } else if (action === "build.analysis") {
             data = {
               profileId:payload.profileId, importedAt:state.active.reference.capturedAt, engineAvailable:true,
@@ -148,7 +162,18 @@ try {
   await page.getByRole("button", { name: "Criar perfil" }).click();
   await assertClearance(page.getByRole("combobox", { name: "Personagem" }),
     page.getByRole("button", { name: "Novo personagem" }));
-  await page.getByRole("button",{name:"Conectar PoB2"}).click();
+  const connectPob = page.getByRole("button",{name:"Conectar PoB2"});
+  await page.evaluate(() => { window.mockPobInstallError = "O backup do Launch.lua precisa ser conferido."; });
+  await connectPob.click();
+  const alert = page.getByRole("alert").filter({hasText:"O backup do Launch.lua"});
+  await alert.waitFor();
+  const iconBox = await alert.locator("svg").boundingBox();
+  const textBox = await alert.locator("span").boundingBox();
+  assert.ok(iconBox && textBox && Math.abs(iconBox.y + iconBox.height / 2 - textBox.y - textBox.height / 2) <= 1,
+    "The alert icon should align with the center of the text line");
+  await page.evaluate(() => { window.mockPobInstallError = null; });
+  await connectPob.click();
+  await alert.waitFor({state:"hidden"});
   await page.getByRole("button",{name:"Importar e avaliar"}).click();
   await page.getByRole("heading",{name:"Resultados da simulação"}).waitFor();
   await page.getByRole("button",{name:"Configuração do PoB2"}).click();
@@ -160,7 +185,9 @@ try {
   await page.getByRole("tab", { name: "Ajustes" }).click();
   const mcpSwitch=page.getByRole("switch",{name:"Ativar MCP"});
   await mcpSwitch.click();
-  await page.waitForFunction(()=>document.querySelector('[role="switch"]').getAttribute("aria-checked")==="true");
+  await page.locator('[role="switch"][aria-labelledby="mcp-activate"][aria-checked="true"]').waitFor();
+  await page.getByRole("switch",{name:"Atualização pelo MCP"}).click();
+  await page.locator('[role="switch"][aria-labelledby="mcp-refresh-title"][aria-checked="true"]').waitFor();
   await page.getByRole("button",{name:"Configurar no Codex"}).click();
   await page.getByText(/mcp_servers.regexile_character/).waitFor();
   const remote = page.getByRole("region", { name:"MCP remoto" });
@@ -192,10 +219,24 @@ try {
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   await page.setViewportSize({width:760,height:690});
   await mcpSwitch.click();
-  await page.waitForFunction(()=>document.querySelector('[role="switch"]').getAttribute("aria-checked")==="false");
+  await page.locator('[role="switch"][aria-labelledby="mcp-activate"][aria-checked="false"]').waitFor();
+  await page.locator('[role="switch"][aria-labelledby="mcp-refresh-title"][aria-checked="false"]').waitFor();
   await mcpSwitch.click();
   await page.setViewportSize({ width: 1080, height: 830 });
   await page.getByRole("tab", { name: "Build", exact:true }).click();
+  await page.evaluate(()=>{
+    window.mockCorrection={revision:"fixture-initial",active:[],review:[],history:[],canApprove:true,
+      pending:{id:"fixture-proposal",changes:[{target:{kind:"gear",slot:"Helmet"},
+        before:"Elmo anterior",after:"Elmo corrigido",beforeText:"Rarity: Rare\nElmo anterior",
+        afterText:"Rarity: Rare\nElmo corrigido"}]}};
+  });
+  await page.getByRole("button",{name:"Revisar proposta do MCP local"}).click();
+  await page.getByText("Elmo anterior",{exact:true}).waitFor();
+  await page.getByText("Elmo corrigido",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Aprovar alterações"}).click();
+  await page.getByRole("button",{name:"Correções e histórico"}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.find(entry=>entry.action==="buildApprove")?.payload),
+    {profileId:"test-profile",revision:"fixture-initial",id:"fixture-proposal"});
   const focus=page.getByRole("button",{name:"Definir foco da build"});
   await focus.hover();
   assert.equal(await focus.evaluate(element=>getComputedStyle(element).borderTopColor),"rgba(0, 0, 0, 0)");

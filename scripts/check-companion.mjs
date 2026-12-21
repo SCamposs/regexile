@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,6 +28,58 @@ function request(message) {
 }
 
 const client=new Client({name:"regexile-check",version:"2.0.0"});
+const refreshClients=[];
+
+async function checkManagedRefresh(profileId, code, improved) {
+  const installation=join(scratch,"PoB fixture");
+  const launcher=join(installation,"Path of Building-PoE2.exe");
+  const peer=join(scratch,"pob-peer.json");
+  const preload=join(scratch,"pob-peer.cjs");
+  mkdirSync(join(installation,"Modules"),{recursive:true});
+  copyFileSync(process.execPath,launcher);
+  writeFileSync(join(installation,"Launch.lua"),'APP_NAME="Path of Building (PoE2)"\nfunction launch:OnFrame() end\n');
+  writeFileSync(preload,`
+    if (process.env.REGEXILE_POB_BACKGROUND) void (async () => {
+      const {readFileSync}=require("node:fs"), {join}=require("node:path");
+      const ticket=JSON.parse(readFileSync(join(process.env.LOCALAPPDATA,"Regexile","Companion","pob-background-request.json")));
+      const response=JSON.parse(readFileSync(${JSON.stringify(peer)}));
+      const endpoint="http://127.0.0.1:"+ticket.port;
+      const headers={Authorization:"Bearer "+ticket.key};
+      const {name}=await (await fetch(endpoint+"/request",{headers})).json();
+      if(response.authorize) {
+        await fetch(endpoint+"/authorize",{method:"POST",headers,body:"account:profile"});
+        return;
+      }
+      await fetch(endpoint+"/reply",{method:"POST",headers,body:JSON.stringify({name,league:"Standard",code:response.code})});
+      await new Promise(resolve=>setTimeout(resolve,2000));
+    })();
+  `);
+  request({action:"pobInstall",exe:launcher});
+  request({action:"characterRefreshAccess",enabled:true});
+  for(const remote of [false,true]) {
+    const peerClient=new Client({name:"regexile-test-refresh",version:"1.0.0"});
+    refreshClients.push(peerClient);
+    await peerClient.connect(new StdioClientTransport({
+      command:process.execPath,args:[join(folder,"mcp.cjs"),...(remote?["--remote",profileId]:[])],
+      env:{...local,NODE_OPTIONS:`--require "${preload.replaceAll("\\","/")}"`},
+    }));
+    writeFileSync(peer,JSON.stringify({code:remote?improved:code}));
+    const read=async()=>(await peerClient.callTool({name:"get_current_character",arguments:{}})).structuredContent.character.reference;
+    const before=await read();
+    const refresh=()=>peerClient.callTool({name:"refresh_current_build",arguments:{}});
+    const updated=await refresh();
+    assert.ok(!updated.isError,updated.content[0]?.text);
+    const after=await read();
+    assert.equal(JSON.parse(updated.content[0].text).importedAt,after.capturedAt);
+    assert.notDeepEqual(after.equipment,before.equipment);
+    writeFileSync(peer,JSON.stringify({authorize:true}));
+    const login=await refresh();
+    assert.ok(login.isError);
+    assert.match(login.content[0].text,/precisa entrar na conta/);
+    assert.deepEqual(await read(),after);
+  }
+}
+
 async function simulatedRefresh(profileId,code) {
   const child=spawn(process.execPath,[join(folder,"bridge.cjs")],{env,windowsHide:true,stdio:["pipe","pipe","ignore"]});
   let stdout="";
@@ -78,7 +131,8 @@ try {
     command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
   assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),[
-    "get_current_character","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
+    "get_current_character","refresh_current_build","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
+    "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
   ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
   assert.equal((await read()).access,"disabled");
@@ -102,6 +156,27 @@ try {
   assert.equal(analysis.skill,"Ice Shot");
   assert.ok(Number.isFinite(analysis.metrics?.Life),analysis.metricsError);
   const context={profileId:created.activeId,importedAt:analysis.importedAt,skillKey:analysis.skillKey};
+  const replacement="Rarity: Rare\nFixture Hood\nShabby Hood\nItem Level: 44\n+80 to maximum Life";
+  const comparison=request({action:"build.compare",...context,slot:"Helmet",raw:replacement});
+  const call=async(name,args={})=>{
+    const reply=await client.callTool({name,arguments:args});
+    assert.ok(!reply.isError,reply.content[0]?.text);
+    return JSON.parse(reply.content[0].text);
+  };
+  assert.equal((await call("get_item_details",{key:"slot:Helmet"})).details.base,"Shabby Hood");
+  request({action:"characterEditsAccess",enabled:true});
+  const change=await call("propose_build_changes",{revision:analysis.effectiveRevision,requestId:randomUUID(),
+    changes:[{target:{kind:"gear",slot:"Helmet"},raw:replacement}]});
+  assert.equal((await call("get_build_changes")).revision,analysis.effectiveRevision);
+  assert.equal(change.status,"awaiting_local_approval");
+  request({action:"buildApprove",profileId:created.activeId,id:change.requestId,revision:change.revision});
+  const applied=request({action:"build.analysis",...context});
+  assert.equal(applied.gear.find(item=>item.slot==="Helmet")?.corrected,true);
+  assert.ok(comparison.after.Life>analysis.metrics.Life);
+  assert.equal(applied.metrics?.Life,comparison.after.Life,applied.metricsError);
+  assert.equal(bridgeReply({action:"build.analysis",...context,effectiveRevision:analysis.effectiveRevision}).ok,false);
+  request({action:"buildUndo",profileId:created.activeId,id:change.requestId,revision:applied.effectiveRevision});
+  assert.equal(request({action:"build.analysis",...context}).metrics?.Life,analysis.metrics.Life);
   const tree=request({action:"build.tree",...context,budget:3,objective:"damage"});
   assert.equal(tree.status,"calculated",tree.reason);
   assert.ok(tree.paths.length);
@@ -132,6 +207,7 @@ try {
   assert.equal(request({action:"recommendations.read"}).report?.summary,report.summary);
   request({action:"characterClearFocus",profileId:created.activeId});
   assert.equal((await publish()).isError,true);
+  await checkManagedRefresh(created.activeId,code,improved);
   request({action:"characterAccess",enabled:false});
   assert.equal((await publish()).isError,true);
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
@@ -144,6 +220,7 @@ try {
   assert.deepEqual(request({action:"characterState"}).profiles,[]);
   console.log("Windows package, build focus, PoB2 refresh and passive simulation, packaged geometry, MCP and profile deletion.");
 } finally {
+  await Promise.all(refreshClients.map(peer=>peer.close()));
   await client.close();
   rmSync(scratch,{recursive:true,force:true});
 }

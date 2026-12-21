@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -27,7 +28,8 @@ for (const mode of ["legacy", "auto"] as const) {
     assert.equal(client.getServerVersion()?.name, "regexile-companion");
     const tools = (await client.listTools()).tools;
     assert.deepEqual(tools.map(tool => tool.name), [
-      "get_current_character", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",
+      "get_current_character", "refresh_current_build", "get_item_details", "get_build_changes", "preview_build_changes", "propose_build_changes",
+      "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",
     ]);
     assert.equal(tools[0].annotations?.readOnlyHint, true);
     const read = async () => {
@@ -40,6 +42,13 @@ for (const mode of ["legacy", "auto"] as const) {
     assert.equal((await client.callTool({name:"analyze_current_build",arguments:{}})).isError,true);
     const {activeId:profileId}=await characterCommand({ action:"characterCreate",label:"QA_One" });
     await characterCommand({ action:"characterAccess",enabled:true });
+    const denied = await client.callTool({name:"refresh_current_build",arguments:{}});
+    assert.equal(denied.isError,true);
+    assert.match(JSON.stringify(denied.content),/autorize Atualização pelo MCP/);
+    await characterCommand({action:"characterRefreshAccess",enabled:true});
+    const needsSetup = await client.callTool({name:"refresh_current_build",arguments:{}});
+    assert.equal(needsSetup.isError,true);
+    assert.match(JSON.stringify(needsSetup.content),/Conecte uma instalação/);
     const initial=await read();
     assert.equal(initial?.access,"granted");
     const text=JSON.stringify({name:"Guide",ascendancy:"Ranger1",inventory_slots:[],passives:[{id:"projectiles15"}],skills:[]});
@@ -57,7 +66,7 @@ for (const mode of ["legacy", "auto"] as const) {
   });
 }
 
-test("the remote process has read-only tools and requires its explicitly bound character", async t=>{
+test("the remote process allows only the scoped, opted-in refresh and read tools", async t=>{
   const original=process.env.LOCALAPPDATA;
   const root=await mkdtemp(join(tmpdir(),"regexile-remote-stdio-"));
   process.env.LOCALAPPDATA=root;
@@ -77,13 +86,64 @@ test("the remote process has read-only tools and requires its explicitly bound c
     env:{LOCALAPPDATA:root},
   }));
   const tools=(await client.listTools()).tools;
-  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","analyze_current_build","simulate_gear_swap"]);
-  assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint));
+  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap"]);
+  assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint === (tool.name!=="refresh_current_build")));
   const read=async()=>characterOutputSchema.parse((await client.callTool({name:"get_current_character",arguments:{}})).structuredContent);
   assert.equal((await read()).character?.label,"Remote_QA");
+  assert.equal((await client.callTool({name:"refresh_current_build",arguments:{}})).isError,true);
   await characterCommand({action:"characterCreate",label:"Another_QA"});
+  await characterCommand({action:"characterRefreshAccess",enabled:true});
+  const wrongProfile=await client.callTool({name:"refresh_current_build",arguments:{}});
+  assert.equal(wrongProfile.isError,true);
+  assert.match(JSON.stringify(wrongProfile.content),/autorize Atualização pelo MCP/);
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
   await characterCommand({action:"characterAccess",enabled:true});
   assert.equal((await read()).access,"disabled");
   await assert.rejects(client.callTool({name:"publish_build_recommendations",arguments:{}}), /Tool publish_build_recommendations not found/);
+});
+
+test("local proposal requires desktop approval while a remote reader sees the effective revision",async t=>{
+  const original=process.env.LOCALAPPDATA;
+  const folder=await mkdtemp(join(tmpdir(),"regexile-mcp-edit-"));
+  process.env.LOCALAPPDATA=folder;
+  const local=new Client({name:"local-edit-fixture",version:"1.0"});
+  const remote=new Client({name:"remote-read-fixture",version:"1.0"});
+  t.after(async()=>{
+    if(original===undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA=original;
+    await Promise.all([local.close(),remote.close()]);
+    await rm(folder,{recursive:true,force:true});
+  });
+  const {activeId:profileId}=await characterCommand({action:"characterCreate",label:"Shared fixture"});
+  assert.ok(profileId);
+  const text=await readFile(new URL("../pob/ice-shot.xml",import.meta.url),"utf8");
+  await characterCommand({action:"characterImport",profileId,text});
+  await characterCommand({action:"characterAccess",enabled:true});
+  const transport=(extra:string[])=>new StdioClientTransport({
+    command:process.execPath,args:["--import","tsx","src/companion/stdio.ts",...extra],env:{LOCALAPPDATA:folder},
+  });
+  await Promise.all([local.connect(transport([])),remote.connect(transport(["--remote",profileId]))]);
+  const read=async()=>{
+    const response=await remote.callTool({name:"get_item_details",arguments:{key:"slot:Helmet"}});
+    assert.notEqual(response.isError,true);
+    const first=response.content[0];
+    assert.equal(first?.type,"text");
+    if(first?.type!=="text") throw new Error("Missing detail text");
+    return JSON.parse(first.text);
+  };
+  const before=await read();
+  const args={revision:before.revision,requestId:randomUUID(),changes:[{target:{kind:"gear",slot:"Helmet"},
+    raw:"Rarity: Rare\nFixture Hat\nShabby Hood\nItem Level: 44\n+40 to maximum Life"}]};
+  const propose=()=>local.callTool({name:"propose_build_changes",arguments:args});
+  assert.equal((await propose()).isError,true);
+  await characterCommand({action:"characterEditsAccess",enabled:true});
+  assert.notEqual((await propose()).isError,true);
+  await assert.rejects(local.callTool({name:"buildApprove",arguments:{}}),/not found/);
+  await assert.rejects(remote.callTool({name:"propose_build_changes",arguments:args}),/not found/);
+  assert.deepEqual(await read(),before);
+  await characterCommand({action:"buildApprove",id:args.requestId,profileId,revision:before.revision});
+  const after=await read();
+  assert.equal(after.details.name,"Fixture Hat");
+  assert.notEqual(after.revision,before.revision);
+  assert.equal((await remote.callTool({name:"get_item_details",arguments:{key:"slot:Helmet",revision:before.revision}})).isError,true);
 });

@@ -6,6 +6,7 @@ import { Disclosure } from "../../src/components/disclosure";
 import { CopyButton } from "../../src/components/copy-button";
 import type { RecommendationReport } from "../../src/companion/recommendations";
 import { BuildFocusControl } from "./build-focus";
+import { BuildChanges } from "./build-changes";
 import { EquippedGear, slotLabel } from "./equipped-gear";
 import { BuildTree } from "./build-tree";
 import { ChoiceSelect, Textarea } from "./controls";
@@ -62,20 +63,21 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
   const [focusNode, setFocusNode] = useState<{ id:number; visit:number }>();
   const [result, setResult] = useState<{ key: string; data?: BuildAnalysis; error?: string }>();
   const referenceTime = active.reference?.capturedAt;
-  const key = JSON.stringify([active.id, referenceTime, skillKey, revision]);
+  const effectiveRevision=active.effectiveRevision;
+  const key = JSON.stringify([active.id, referenceTime, effectiveRevision, skillKey, revision]);
   const evaluation = result?.key === key ? result : undefined;
   const analysis = evaluation?.data;
 
   useEffect(() => {
     if (!referenceTime) return;
     let live = true;
-    void request<BuildAnalysis>("build.analysis", { profileId: active.id, importedAt: referenceTime, skillKey }).then(data => {
+    void request<BuildAnalysis>("build.analysis", { profileId: active.id, importedAt: referenceTime, effectiveRevision, skillKey }).then(data => {
       if (live) setResult({ key, data });
     }, error => {
       if (live) setResult({ key, error: reason(error) });
     });
     return () => { live = false; };
-  }, [active.id, key, referenceTime, skillKey]);
+  }, [active.id, key, referenceTime, effectiveRevision, skillKey]);
 
   const evaluating = !!referenceTime && !evaluation;
   const displayedTime = analysis?.importedAt ?? referenceTime;
@@ -98,6 +100,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     </header>
     <BuildFocusControl active={active} act={act} busy={busy || evaluating} />
     <PobLink active={active} busy={busy || evaluating} act={act} notice={notice} configured={pobConfigured} />
+    {referenceTime && <BuildChanges profileId={active.id} revision={effectiveRevision} busy={busy || evaluating} act={act} />}
     {updating && <p role="status" className="build-feedback">Buscando a build no PoB2. Se o navegador abrir, conclua a autorização da GGG.</p>}
     {evaluating && <p role="status" className="build-feedback">Reavaliando a build no PoB2…</p>}
     {evaluation?.error && <div className="build-feedback build-error">
@@ -128,7 +131,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         </Tabs.List>
         <Tabs.Panel value="overview" className="build-panel build-brief">
           <Overview analysis={analysis} />
-          <CodexRecommendations key={referenceTime} analysis={analysis} enabled={analysisEnabled} onMcp={onMcp}
+          <CodexRecommendations key={effectiveRevision??referenceTime} analysis={analysis} enabled={analysisEnabled} onMcp={onMcp}
             onNode={id=>{
               setFocusNode(current=>({id,visit:(current?.visit??0)+1}));
               setOpenedTree(true);
@@ -228,7 +231,8 @@ function GearCompare({ analysis, disabled }: { analysis: BuildAnalysis; disabled
     setError("");
     try {
       const values = await request<BuildComparison>("build.compare", {
-        profileId: analysis.profileId, skillKey: analysis.skillKey ?? undefined, importedAt: analysis.importedAt, slot, raw: raw.trim(),
+        profileId: analysis.profileId, skillKey: analysis.skillKey ?? undefined, importedAt: analysis.importedAt,
+        effectiveRevision:analysis.effectiveRevision,slot, raw: raw.trim(),
       });
       const name = raw.trim().split(/\r?\n/).find((line, i, lines) => i > 0 && /^Rarity:/i.test(lines[i - 1])) ?? "Item proposto";
       setComparison({ slot, name, values });
@@ -290,7 +294,7 @@ function TreeAnalysis({ analysis, disabled, focusNode }: { analysis: BuildAnalys
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: BuildTreeAnalysis; error?: string }>();
   const capable = analysis.engineAvailable && !!analysis.tree;
-  const key = JSON.stringify([analysis.profileId, analysis.importedAt, analysis.skillKey, budget, objective, revision]);
+  const key = JSON.stringify([analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective, revision]);
   const current = result?.key === key ? result : undefined;
   const paths = current?.data;
   const loading = capable && !current;
@@ -299,14 +303,15 @@ function TreeAnalysis({ analysis, disabled, focusNode }: { analysis: BuildAnalys
     if (!capable) return;
     let live = true;
     void request<BuildTreeAnalysis>("build.tree", {
-      profileId: analysis.profileId, importedAt: analysis.importedAt, skillKey: analysis.skillKey ?? undefined, budget: Number(budget), objective,
+      profileId: analysis.profileId, importedAt: analysis.importedAt, effectiveRevision:analysis.effectiveRevision,
+      skillKey: analysis.skillKey ?? undefined, budget: Number(budget), objective,
     }).then(data => {
       if (live) setResult({ key, data });
     }, error => {
       if (live) setResult({ key, error: reason(error) });
     });
     return () => { live = false; };
-  }, [capable, key, analysis.profileId, analysis.importedAt, analysis.skillKey, budget, objective]);
+  }, [capable, key, analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective]);
 
   const locked = disabled || loading || !capable;
   return <section className="build-card build-tree-card" aria-labelledby="build-passives">

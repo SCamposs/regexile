@@ -18,6 +18,7 @@ export type Character = Profile & {
   pobCharacter?: string;
   reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
   focus?: BuildFocus;
+  effectiveRevision?: string;
 };
 
 export type CharacterState = {
@@ -26,6 +27,8 @@ export type CharacterState = {
   active: Character | null;
   accessEnabled: boolean;
   analysisEnabled?: boolean;
+  editingEnabled?: boolean;
+  refreshEnabled?: boolean;
   notice?: string;
   mcpCommand?: string;
   pobNotice?: string;
@@ -38,11 +41,12 @@ export type BuildMetrics = Record<string, number>;
 export type BuildAnalysis = {
   profileId:string;
   importedAt:string;
+  effectiveRevision?:string;
   version:string;
   engineAvailable:boolean;
   level:number|null;
   skill:string|null;
-  gear:{ slot:string; description:string }[];
+  gear:{ slot:string; description:string; corrected?:boolean }[];
   skills:{ id:string; label:string }[];
   skillKey:string|null;
   tree:PobTree|null;

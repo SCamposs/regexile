@@ -4,7 +4,7 @@ import { equippedItems } from "./equipment";
 import type { PobBuild, PobContext, PobSwap } from "./types";
 import { checkSecrets, child, elements, POB_INPUT_BYTES, POB_XML_BYTES, readPob, serialize, type Xml } from "./xml";
 
-function replaceItems(root: Xml, inventory: Xml, activeSet: Xml, build: PobBuild, swaps: readonly PobSwap[]) {
+function itemAllocator(root:Xml, inventory:Xml) {
   const itemNodes = elements(inventory, "Item");
   let nextId = 1;
   const used = new Set(itemNodes.map(node => node.attrs.id));
@@ -15,10 +15,23 @@ function replaceItems(root: Xml, inventory: Xml, activeSet: Xml, build: PobBuild
     for (const nested of elements(node)) reserveReferences(nested);
   }
   reserveReferences(root);
+  let count=itemNodes.length;
+  return (raw:string)=>{
+    if (count++>=4096) throw new Error("Too many items for PoB2 export.");
+    while (used.has(String(nextId))) nextId++;
+    const id=String(nextId++);
+    used.add(id);
+    inventory.content.push({name:"Item",attrs:{id},content:[raw]});
+    return id;
+  };
+}
+
+function replaceItems(root: Xml, inventory: Xml, activeSet: Xml, build: PobBuild, swaps: readonly PobSwap[]) {
+  const allocate=itemAllocator(root,inventory);
   const equipped = new Set(equippedItems(build).map(item => item.slot));
   const slots = new Map(elements(activeSet, "Slot").map(slot => [slot.attrs.name, slot]));
   const changed = new Set<string>();
-  if (swaps.length > 32 || itemNodes.length + swaps.length > 4096) {
+  if (swaps.length > 32) {
     throw new Error("Too many items for a single PoB2 export.");
   }
   for (const { slot, raw } of swaps) {
@@ -31,11 +44,8 @@ function replaceItems(root: Xml, inventory: Xml, activeSet: Xml, build: PobBuild
     }
     checkSecrets(raw);
     changed.add(slot);
-    while (used.has(String(nextId))) nextId++;
-    const id = String(nextId++);
     // A PoB2 item may be shared with other sets. Redirect this slot to a new item.
-    inventory.content.push({ name: "Item", attrs: { id }, content: [raw.trim().replaceAll("\r\n", "\n")] });
-    target.attrs.itemId = id;
+    target.attrs.itemId = allocate(raw.trim().replaceAll("\r\n","\n"));
     delete target.attrs.itemPbURL;
     delete target.attrs.note;
   }
@@ -134,4 +144,48 @@ export function exportPobCode(build: PobBuild, swaps: readonly PobSwap[] = []): 
   const code = deflateSync(exportPob(build, swaps)).toString("base64").replaceAll("+", "-").replaceAll("/", "_");
   if (code.length > POB_INPUT_BYTES) throw new Error("The updated share code exceeds 1 MiB. Download the XML instead.");
   return code;
+}
+
+type EffectiveEdit={raw:string|null}&({slot:string;itemSetId:string}|{nodeId:number;treeId:string});
+
+/** Derive a private copy with slot/socket references changed, retaining the source XML in the snapshot. */
+export function applyEffectiveItems(build:PobBuild, edits:readonly EffectiveEdit[]) {
+  const {root}=readPob(build.original);
+  const inventory=child(root,"Items");
+  if (!inventory) throw new Error("No inventory in the PoB2 snapshot.");
+  const allocate=itemAllocator(root,inventory);
+  const sets=elements(inventory,"ItemSet");
+  const trees=elements(child(root,"Tree")??root,"Spec");
+  for (const edit of edits) {
+    if (edit.raw!==null) checkSecrets(edit.raw);
+    if ("slot" in edit) {
+      const set=sets.find(node=>node.attrs.id===edit.itemSetId) ?? (!sets.length&&edit.itemSetId==="1"?inventory:undefined);
+      if (!set) throw new Error("Item set not found.");
+      let target=elements(set,"Slot").find(node=>node.attrs.name===edit.slot);
+      if (!target && edit.raw!==null) {
+        target={name:"Slot",attrs:{name:edit.slot},content:[]};
+        set.content.push(target);
+      }
+      if (target) {
+        target.attrs.itemId=edit.raw===null ? "0" : allocate(edit.raw);
+        delete target.attrs.itemPbURL;
+        delete target.attrs.note;
+      }
+      const runeBase=edit.slot==="Body Armour"?"Body":edit.slot;
+      set.content=set.content.filter(node=>typeof node==="string" || node.name!=="RuneSlot" ||
+        !(node.attrs.slotName??"").startsWith(runeBase+" Rune "));
+    } else {
+      const spec=trees[Number(edit.treeId)-1];
+      const sockets=child(spec,"Sockets");
+      const socket=elements(sockets,"Socket").find(node=>node.attrs.nodeId===String(edit.nodeId));
+      if (!sockets || !socket) throw new Error("Jewel socket not found.");
+      if (edit.raw===null) sockets.content=sockets.content.filter(node=>node!==socket);
+      else socket.attrs.itemId=allocate(edit.raw);
+    }
+  }
+  const metadata=child(root,"Build")!;
+  metadata.content=metadata.content.filter(node=>typeof node==="string" || !["PlayerStat","MinionStat","FullDPSSkill"].includes(node.name));
+  const xml=serialize(root);
+  if(Buffer.byteLength(xml)>POB_XML_BYTES) throw new Error("Derived PoB2 XML exceeds the allowed size.");
+  return xml;
 }

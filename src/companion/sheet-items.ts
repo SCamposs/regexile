@@ -10,7 +10,7 @@ export function gameName(value: string | null) {
 }
 
 export function isGearSlot(slot: string) {
-  return Object.hasOwn(ids.slots, slot) || /^(?:Arm|Leg) [12]$/.test(slot);
+  return Object.hasOwn(ids.slots, slot) || /^(?:(?:Arm|Leg) [12]|Charm [4-6])$/.test(slot);
 }
 
 // These lines are useful for review but never added to character totals. The

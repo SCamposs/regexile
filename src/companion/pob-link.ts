@@ -51,9 +51,9 @@ async function parseReply(request:IncomingMessage) {
 }
 
 type Snapshot = { name:string; league:string; code:string };
-type Background = { helper:string; executable:string };
+type Background = { helper:string; executable:string; interactive?:boolean; signal?:AbortSignal };
 
-function openAuthorization(address:string) {
+async function openAuthorization(helper:string,address:string) {
   const url=new URL(address);
   const redirect=new URL(url.searchParams.get("redirect_uri")??"");
   if (url.origin!=="https://www.pathofexile.com" || url.pathname!=="/oauth/authorize" ||
@@ -63,8 +63,12 @@ function openAuthorization(address:string) {
     !/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get("code_challenge")??"") ||
     !/^http:\/\/localhost:4908[234]\/?$/.test(redirect.href))
     throw new PobLinkError("O endereço de login retornado pelo PoB2 não foi reconhecido.");
-  if (!process.env.SystemRoot) throw new PobLinkError("Não foi possível abrir o navegador.");
-  execFile(join(process.env.SystemRoot,"explorer.exe"),[url.href],{windowsHide:true},()=>{});
+  await new Promise<void>((resolve,reject)=>{
+    execFile(helper,["--open-authorization",url.href],{windowsHide:true,timeout:10_000},error=>{
+      if(error) reject(new PobLinkError("O Windows não conseguiu abrir o endereço da GGG. Confira o navegador padrão."));
+      else resolve();
+    });
+  });
 }
 
 export async function refreshFromPob(name:string, timeoutMs=30_000, background?:Background):Promise<Snapshot> {
@@ -85,12 +89,16 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
     }
     if (background && request.method==="POST" && request.url==="/authorize" && claimed && !replied && !authorizationOpened) {
       authorizationOpened=true;
-      void readAuthorization(request).then(address=>{
-        openAuthorization(address);
+      if(background.interactive===false) {
+        response.writeHead(403).end();
+        fail(new PobLinkError("O PoB2 precisa entrar na conta. Use Atualizar e reavaliar no Companion e tente novamente pelo MCP."));
+        return;
+      }
+      void readAuthorization(request).then(address=>openAuthorization(background.helper,address)).then(()=>{
         response.writeHead(204).end();
-      }).catch(()=>{
+      }).catch(error=>{
         response.writeHead(400).end();
-        fail(new PobLinkError("Não foi possível abrir a autorização do PoB2 no navegador."));
+        fail(error instanceof PobLinkError ? error : new PobLinkError("Não foi possível abrir a autorização do PoB2 no navegador."));
       });
       return;
     }
@@ -121,7 +129,10 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
   let timer:ReturnType<typeof setTimeout>|undefined;
   let published=false;
   let worker:ChildProcess|undefined;
+  const cancel = () => fail(new PobLinkError("Atualização do PoB2 cancelada."));
   try {
+    if(background?.signal?.aborted) throw new PobLinkError("Atualização do PoB2 cancelada.");
+    background?.signal?.addEventListener("abort",cancel,{once:true});
     await new Promise<void>((resolve,reject)=>{
       server.once("error",reject);
       server.listen(0,"127.0.0.1",resolve);
@@ -142,7 +153,7 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
       throw error;
     });
     published=true;
-    if (background) {
+    if (background && !background.signal?.aborted) {
       worker=spawn(background.helper,[background.executable,String(process.pid)],{
         windowsHide:true,stdio:"ignore",env:{...process.env,REGEXILE_POB_BACKGROUND:secret},
       });
@@ -162,6 +173,7 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
       "Abra o PoB2 com a ponte instalada e tente novamente.")),timeoutMs);
     return await answer;
   } finally {
+    background?.signal?.removeEventListener("abort",cancel);
     if(timer) clearTimeout(timer);
     worker?.kill();
     server.close();

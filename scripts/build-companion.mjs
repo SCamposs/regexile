@@ -30,7 +30,7 @@ if(parsedTreeLayout.source!=="pob2" || parsedTreeLayout.version!=="1.0.0")
   throw new Error("Unexpected layout from the pinned PoB2 passive tree.");
 writeFileSync(join(ui,"game-assets","poe2-pob-tree-1-0.json"),treeLayout);
 copyFileSync("desktop/pob/regexile-link.lua",join(out,"pob","regexile-link.lua"));
-execFileSync("gcc",["-O2","-Wall","-Werror","-municode","-o",join(out,"pob","background.exe"),"desktop/pob/background.c","-luser32"],
+execFileSync("gcc",["-O2","-Wall","-Werror","-municode","-o",join(out,"pob","background.exe"),"desktop/pob/background.c","-luser32","-lshell32","-lshlwapi","-lole32"],
   {windowsHide:true,stdio:"inherit"});
 const framework=join(process.env.SystemRoot,"Microsoft.NET/Framework64/v4.0.30319");
 if(process.argv.includes("--with-remote-mcp")) {

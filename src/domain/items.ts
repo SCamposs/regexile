@@ -103,7 +103,7 @@ export function itemFacts(raw: string) {
 
 const offhandOnly = new Set(["Quiver","Focus","TowerShield","CrestShield","Buckler","Targe"]);
 const armour = new Set(["Helmet","Body Armour","Boots","Gloves","Ring","Belt","Amulet"]);
-function compatible(item:ReturnType<typeof itemFacts>, slot:string) {
+export function compatibleItem(item:ReturnType<typeof itemFacts>, slot:string) {
   if(multipleItems(item.raw)) throw new Error("Paste one item per candidate.");
   const kind=bases.get(item.base?.toLowerCase()??"")?.kind;
   if (/\b(?:tablet|waystone|currency|map fragment)s?\b/i.test([item.itemClass,item.base].join(" ")))
@@ -120,7 +120,7 @@ function compatible(item:ReturnType<typeof itemFacts>, slot:string) {
   } else if(kind==="Ring") valid=/^Ring [123]$/.test(slot);
   else if(kind==="LifeFlask") valid=slot==="Flask 1";
   else if(kind==="ManaFlask") valid=slot==="Flask 2";
-  else if(kind==="UtilityFlask") valid=/^Charm [123]$/.test(slot) && !!item.base?.endsWith("Charm");
+  else if(kind==="UtilityFlask") valid=/^Charm [1-6]$/.test(slot) && !!item.base?.endsWith("Charm");
   else valid=armour.has(kind) && slot===kind;
 
   const declared = item.itemClass?.toLowerCase().replace(/\s/g,"");
@@ -157,7 +157,7 @@ export function compareItems(equipment: PobEquipment[], candidates: Candidate[],
     const old = equipment.find(e => e.slot === slot);
     if (!old || !item) throw new Error("Choose an equipped slot and a saved item from this workspace.");
     const after = itemFacts(item.raw);
-    const recognized=compatible(after,slot);
+    const recognized=compatibleItem(after,slot);
     return { slot, itemId, recognized, owned, before: itemFacts(old.raw), after, price: item.price ?? null };
   });
   if (new Set(changes.map(c=>c.slot)).size !== changes.length || new Set(changes.map(c=>c.itemId)).size !== changes.length)

@@ -11,6 +11,7 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -32,9 +33,12 @@ namespace Regexile {
     readonly Window window;
     readonly WebView2 view = new WebView2();
     readonly RemoteTunnel remote;
+    readonly DispatcherTimer stateWatcher = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+    readonly string characterFile;
+    DateTime observedWrite;
     HwndSource source;
     Process bridge;
-    bool busy, closing, closeWhenIdle;
+    bool busy, closing, closeWhenIdle, readingState;
 
     Host() {
       window = new Window {
@@ -44,6 +48,10 @@ namespace Regexile {
         Background = new SolidColorBrush(Color.FromRgb(16,17,22))
       };
       string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+      characterFile=Path.Combine(local,"Regexile","Companion","characters.json");
+      observedWrite=File.GetLastWriteTimeUtc(characterFile);
+      stateWatcher.Tick += async (_,e) => await ObserveCharacterFile();
+      window.Closed += (_,e) => stateWatcher.Stop();
       remote=new RemoteTunnel(folder,Path.Combine(local,"Regexile","RemoteMcp"),NodeExecutable,
         data=>Post(new {@event="remote",data}));
       CompanionWindowFrame.Attach(window,view);
@@ -87,6 +95,22 @@ namespace Regexile {
       };
       core.WebMessageReceived += Receive;
       core.Navigate(Page);
+      stateWatcher.Start();
+    }
+
+    async Task ObserveCharacterFile() {
+      if (busy || readingState || !IsSafePage()) return;
+      readingState=true;
+      try {
+        var updated=File.GetLastWriteTimeUtc(characterFile);
+        if (updated==observedWrite) return;
+        var state=await Call(new {action="characterState"},10,false);
+        if (!busy && IsSafePage() && File.GetLastWriteTimeUtc(characterFile)==updated) {
+          observedWrite=updated;
+          Post(new {@event="state",data=state});
+        }
+      } catch (UserError) {} catch (IOException) {} catch (TimeoutException) {}
+      finally { readingState=false; }
     }
 
     bool IsSafePage() { return !closing && view.CoreWebView2 != null && view.CoreWebView2.Source == Page; }
@@ -141,6 +165,7 @@ namespace Regexile {
         case "window.close": window.Close(); return null;
         case "window.pin": window.Topmost=Flag(payload,"pinned"); WindowState(); return null;
         case "recommendations.read": return await Call(new {action},10,false);
+        case "corrections.status": return await Call(new {action},10,false);
         case "remote.status": return remote.View();
         case "remote.help": OpenMcpHelp(Property(payload,"page")); return null;
         case "remote.configure":
@@ -182,6 +207,8 @@ namespace Regexile {
           case "characterSetFocus": case "characterClearFocus":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
           case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
+          case "characterEditsAccess": case "characterRefreshAccess": case "buildApprove": case "buildReject": case "buildUndo":
+          case "buildRestore": case "buildReconcile": break;
           default: throw new InvalidDataException();
         }
         var result=await Call(Merge(payload,"action",action));

@@ -10,6 +10,7 @@ const context = {
   profileId: z.uuid(),
   skillKey: z.string().min(1).max(128).optional(),
   importedAt: z.iso.datetime().optional(),
+  effectiveRevision: z.uuid().optional(),
 };
 const analysisInput = z.discriminatedUnion("action", [
   z.strictObject({ action:z.literal("build.analysis"), ...context }),
@@ -24,7 +25,7 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
   const parsed=analysisInput.safeParse(request);
   if(!parsed.success) throw new CharacterError("Seleção de análise inválida.");
   const { data }=parsed;
-  const snapshot=await readBuildSnapshot(data.profileId,data.importedAt);
+  const snapshot=await readBuildSnapshot(data.profileId,data.importedAt,data.effectiveRevision);
   const imported=parsePob(snapshot.input);
   const activeSet=imported.skillSets.find(set=>set.id===imported.active.skillSetId);
   const groups=activeSet?.groups.filter(group=>group.enabled && group.gems.some(gem=>gem.enabled) &&
@@ -48,20 +49,24 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
   const selectedChoice=main ?? named.find(({group})=>group.id===imported.active.mainSkillId) ?? named[0];
   const selected=selectedChoice?.group;
   const build=selected ? selectContext(imported,{ mainSkillId:selected.id }) : imported;
+  const extraCharms=snapshot.extendedCharms.length ? "O motor PoB2 empacotado só calcula três slots numerados de charm. Os slots adicionais ficam disponíveis na inspeção." : null;
+  const verifySnapshot=()=>readBuildSnapshot(data.profileId,snapshot.importedAt,snapshot.effectiveRevision);
 
   if(data.action==="build.tree") {
+    if (extraCharms) return {ok:true,status:"unavailable" as const,reason:extraCharms};
     const paths=await recommendPassives(build,{
       budget:data.budget,objective:data.objective,allowUnmodelledExisting:true,
     },AbortSignal.timeout(options.treeTimeoutMs ?? 100_000));
-    await readBuildSnapshot(data.profileId,snapshot.importedAt);
+    await verifySnapshot();
     return {ok:true,...paths};
   }
   if(data.action==="build.compare") {
+    if(extraCharms) throw new CharacterError(extraCharms);
     const swaps=[{slot:data.slot,raw:data.raw}];
     try { comparison(build,swaps); }
     catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Item incompatível com este espaço."); }
     const result=await simulate(build,swaps,AbortSignal.timeout(32_000));
-    await readBuildSnapshot(data.profileId,snapshot.importedAt);
+    await verifySnapshot();
     if(result.status==="unavailable") throw new CharacterError(result.reason);
     const before=result.baseline.metrics,after=result.candidate.metrics;
     const delta=Object.fromEntries(Object.entries(after)
@@ -70,19 +75,21 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
   }
 
   const engine=engineInfo();
-  const baseline=await simulate(build,[],AbortSignal.timeout(27_000),{allowUnmodelledExisting:true});
-  await readBuildSnapshot(data.profileId,snapshot.importedAt);
+  const baseline=extraCharms ? {status:"unavailable" as const,reason:extraCharms} :
+    await simulate(build,[],AbortSignal.timeout(27_000),{allowUnmodelledExisting:true});
+  await verifySnapshot();
   const activeItems=build.itemSets.find(set=>set.id===build.active.itemSetId);
   const usableSlots=new Set(activeItems?.slots.filter(slot=>!slot.weaponSet || slot.weaponSet===build.active.weaponSet).map(slot=>slot.name));
   return {
     ok:true,
-    profileId:data.profileId,importedAt:snapshot.importedAt,version:engine.version,engineAvailable:engine.available,
+    profileId:data.profileId,importedAt:snapshot.importedAt,effectiveRevision:snapshot.effectiveRevision,version:engine.version,engineAvailable:engine.available,
     level:build.level,skill:baseline.status==="calculated"?baseline.baseline.skill:selected?.label??null,
     skillKey:selectedChoice?.id??null,skills:named.map(({id,group})=>({
       id,label:group.label || group.gems.find(gem=>gem.enabled)?.name || `Grupo ${group.id}`,
     })),
     gear:equippedItems(build).filter(item=>isGearSlot(item.slot)&&usableSlots.has(item.slot))
-      .map(item=>({slot:item.slot,description:itemSummary(item.raw)})),
+      .map(item=>({slot:item.slot,description:itemSummary(item.raw),
+        corrected:snapshot.corrected.some(target=>target.kind==="gear"&&target.slot===item.slot)})),
     tree:build.trees.find(tree=>tree.id===build.active.treeId)??null,weaponSet:build.active.weaponSet,
     metrics:baseline.status==="calculated"?baseline.baseline.metrics:null,
     metricsError:baseline.status==="unavailable"?baseline.reason:undefined,

@@ -12,7 +12,9 @@ import { gameName, isGearSlot, itemSummary } from "./sheet-items";
 import { readSession } from "./session";
 import { pobName } from "./pob-link";
 import { recommendationRecord, recommendationSubmission } from "./recommendations";
-
+import { applyTransitions, changesInput, changesView, correctionsSchema, emptyCorrections, materializeCorrections,
+  planChanges, reconcile, remember, restoreChanges, reverseChanges, targetKey } from "./build-corrections";
+import { inspectableItems, installedRunes, itemDetails } from "./item-details";
 
 import { buildFocus, parseBuildFocus } from "./build-focus";
 
@@ -43,16 +45,20 @@ const profile = z.strictObject({
   buildInput:z.string().min(1).max(POB_INPUT_BYTES).optional(),
   recommendations:recommendationRecord.optional(),
   focus:buildFocus.optional(),
+  corrections:correctionsSchema.optional(),
 });
 const stateSchema = z.strictObject({
   version:z.literal(2), accessEnabled:z.boolean(), activeId:uuid.nullable(), profiles:z.array(profile).max(12),
   analysisRevision:uuid.optional(),
+  editingGrant:uuid.optional(),
+  refreshGrant:uuid.optional(),
 }).superRefine((state,ctx)=>{
   const ids = new Set(state.profiles.map(p=>p.id));
   const labels = new Set(state.profiles.map(p=>identityKey(p.label)));
   if(ids.size!==state.profiles.length || labels.size!==state.profiles.length ||
     (state.activeId && !ids.has(state.activeId)) ||
-    (state.accessEnabled && !state.activeId) || (state.analysisRevision && !state.accessEnabled))
+    (state.accessEnabled && !state.activeId) || (state.analysisRevision && !state.accessEnabled) ||
+    (state.editingGrant && !state.analysisRevision) || (state.refreshGrant && !state.activeId))
     ctx.addIssue({code:"custom",message:"Invalid profile selection"});
 });
 type State = z.infer<typeof stateSchema>;
@@ -70,6 +76,13 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterSelect"),id:uuid}),
   z.strictObject({action:z.literal("characterDelete"),id:uuid}),
   z.strictObject({action:z.literal("characterAccess"),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("characterEditsAccess"),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("characterRefreshAccess"),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("buildApprove"),profileId:uuid,id:uuid,revision:uuid}),
+  z.strictObject({action:z.literal("buildReject"),profileId:uuid,id:uuid,revision:uuid}),
+  z.strictObject({action:z.literal("buildUndo"),profileId:uuid,id:uuid,revision:uuid}),
+  z.strictObject({action:z.literal("buildRestore"),profileId:uuid,revision:uuid}),
+  z.strictObject({action:z.literal("buildReconcile"),profileId:uuid,revision:uuid,target:z.string().min(1).max(100),keep:z.boolean()}),
   z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES)}),
   z.strictObject({action:z.literal("characterSetFocus"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
   z.strictObject({action:z.literal("characterClearFocus"),profileId:uuid}),
@@ -190,18 +203,75 @@ function view({label,reference,candidates,session,focus}:z.infer<typeof profile>
   return {label,reference,candidates,session,focus};
 }
 
+type Profile=z.infer<typeof profile>;
+function correctionState(active:Profile) {
+  return active.corrections??{...emptyCorrections(active.id,active.id),character:identityKey(active.pobCharacter??active.label)};
+}
+function effectiveBuild(active:Profile) {
+  if (!active.buildInput) throw new CharacterError("Importe a build pelo PoB2.");
+  try { return materializeCorrections(parsePob(active.buildInput),correctionState(active).active); }
+  catch { throw new CharacterError("Não foi possível preparar a build efetiva. Revise as correções e a referência."); }
+}
+
+function effectiveEquipment(build:ReturnType<typeof parsePob>) {
+  return equippedItems(build).filter(x=>isGearSlot(x.slot)).slice(0,30)
+    .map(x=>({slot:x.slot,description:itemSummary(x.raw).slice(0,2400)}));
+}
+
+function effectiveView(active:Profile) {
+  const original=view(active);
+  if (!original.reference || !active.corrections?.active.length) return original;
+  const build=effectiveBuild(active);
+  const confirmed=active.corrections.active.flatMap(entry=>entry.target.kind==="gear" ?
+    [{slot:entry.target.slot,raw:entry.raw??""}] : []);
+  return {...original,reference:{...original.reference,equipment:effectiveEquipment(build),
+    sheet:prepareSheet(build,{importedAt:original.reference.capturedAt,confirmed,effective:true}).markdown}};
+}
+
 function ui(state:State, extra:{notice?:string}={}) {
   const active=activeProfile(state);
   return {
     ok:true as const,
     activeId:state.activeId, accessEnabled:state.accessEnabled,
     analysisEnabled:!!state.analysisRevision,
+    editingEnabled:!!state.editingGrant,
+    refreshEnabled:!!state.refreshGrant,
     profiles:state.profiles.map(({id,label})=>({id,label})),
-    active:active ? frontendShape.parse({ ...view(active), id:active.id, pobCharacter:active.pobCharacter }) : null,
+    active:active ? {...frontendShape.parse({ ...effectiveView(active), id:active.id, pobCharacter:active.pobCharacter }),
+      effectiveRevision:correctionState(active).revision} : null,
     ...extra,
   };
 }
 export type CharacterReply = ReturnType<typeof ui>;
+
+function refreshContext(state:State, remoteProfile?:string) {
+  const active=activeProfile(state);
+  const grant=state.refreshGrant;
+  if (!active || !grant || !(remoteProfile ? remoteProfile===active.id : state.accessEnabled))
+    throw new CharacterError("No Companion, autorize Atualização pelo MCP para o personagem selecionado.");
+  const name=pobName.safeParse(active.pobCharacter??active.label);
+  if (!name.success) throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
+  return {profileId:active.id,name:name.data,grant,reference:active.reference?.capturedAt};
+}
+
+export async function mcpRefreshContext(remoteProfile?:string) {
+  return refreshContext(await currentState(),remoteProfile);
+}
+
+export async function saveMcpRefresh(expected:ReturnType<typeof refreshContext>, text:string, remoteProfile?:string, signal?:AbortSignal) {
+  return change(state=>{
+    const current=refreshContext(state,remoteProfile);
+    if (current.profileId!==expected.profileId || current.name!==expected.name ||
+      current.grant!==expected.grant || current.reference!==expected.reference || signal?.aborted)
+      throw new CharacterError("O perfil, a build ou o acesso mudou. Atualização descartada.");
+    const active=activeProfile(state)!;
+    const importedAt=new Date().toISOString();
+    putImport(active,text,importedAt);
+    active.pobCharacter=current.name;
+    if (state.analysisRevision) state.analysisRevision=randomUUID();
+    return {result:{importedAt,character:active.label},save:true};
+  });
+}
 
 export async function currentRecommendation() {
   const state=await currentState();
@@ -216,7 +286,8 @@ export async function analysisAccess(remoteProfile?: string) {
   const granted=remoteProfile ? remoteProfile===active?.id : !!state.analysisRevision;
   if (!granted || !active?.reference || !active.buildInput)
     throw new CharacterError("Ative o MCP no Companion e importe a build antes de analisar.");
-  return { revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt, focus:active.focus };
+  return { revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt,
+    effectiveRevision:correctionState(active).revision, focus:active.focus };
 }
 
 export async function publishRecommendations(input:unknown) {
@@ -230,7 +301,8 @@ export async function publishRecommendations(input:unknown) {
     const active=activeProfile(state);
     if (state.analysisRevision!==revision || !active?.reference || !active.buildInput)
       throw new CharacterError("A build ou a autorização mudou. Consulte o Companion novamente.");
-    const tree=parsePob(active.buildInput).trees.find(tree=>tree.version==="1_0");
+    const build=effectiveBuild(active);
+    const tree=build.trees.find(tree=>tree.id===build.active.treeId&&tree.version==="1_0");
     if (report.passives.some(item=>tree?.nodes.includes(item.nodeId)))
       throw new CharacterError("A análise inclui passivas que já estão alocadas.");
     active.recommendations={...report,importedAt:active.reference.capturedAt,createdAt:new Date().toISOString()};
@@ -242,10 +314,13 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
   try {
     if(Buffer.byteLength(input)>POB_INPUT_BYTES) throw new Error();
     const build=parsePob(input);
-    const equipment=equippedItems(build).filter(x=>isGearSlot(x.slot)).slice(0,30)
-      .map(x=>({slot:x.slot,description:itemSummary(x.raw).slice(0,2400)}));
+    const equipment=effectiveEquipment(build);
+    const previous=active.corrections;
+    const next={...emptyCorrections(randomUUID(),randomUUID()),character:identityKey(active.pobCharacter??active.label)};
+    if (previous) reconcile(build,previous,next,now,randomUUID());
     active.reference={source:"pob",capturedAt:now,sheet:prepareSheet(build,{importedAt:now}).markdown,equipment};
     active.buildInput=buildSnapshotCode(build);
+    active.corrections=next;
     active.recommendations=undefined;
   } catch {
     throw new CharacterError("Use um arquivo XML ou código do PoB2 de até 1 MiB, sem credenciais.");
@@ -253,14 +328,163 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
 }
 
 // Desktop calculation only. The raw snapshot is deliberately absent from UI and MCP views.
-export async function readBuildSnapshot(profileId:string, importedAt?:string) {
+export async function readBuildSnapshot(profileId:string, importedAt?:string, effectiveRevision?:string) {
   const active=activeProfile(await currentState());
   if(!active || active.id!==profileId) throw new CharacterError("Selecione o personagem antes de analisar a build.");
   if(!active.buildInput || !active.reference)
     throw new CharacterError("Atualize pelo PoB2 ou importe a build novamente para ativar a análise.");
-  if(importedAt && importedAt!==active.reference.capturedAt)
+  const edits=correctionState(active);
+  if(importedAt && importedAt!==active.reference.capturedAt || effectiveRevision && effectiveRevision!==edits.revision)
     throw new CharacterError("A build foi atualizada. Reavalie a referência antes de comparar.");
-  return { input:active.buildInput, importedAt:active.reference.capturedAt };
+  const build=effectiveBuild(active);
+  return { input:build.original, importedAt:active.reference.capturedAt, effectiveRevision:edits.revision,
+    extendedCharms:inspectableItems(build).filter(entry=>/^Charm [4-6]$/.test(entry.slot??"")).map(entry=>entry.slot!),
+    corrected:edits.active.map(entry=>entry.target) };
+}
+
+function authorizedProfile(state:State, remoteProfile?:string) {
+  const active=activeProfile(state);
+  if (!active || !(remoteProfile ? remoteProfile===active.id : state.analysisRevision) || !active.buildInput)
+    throw new CharacterError("Ative o MCP no perfil e importe a build antes de consultar.");
+  return active;
+}
+
+export async function inspectBuildItems(input:{revision?:string;key?:string;offset?:number}, remoteProfile?:string) {
+  const active=authorizedProfile(await currentState(),remoteProfile);
+  const {revision,reference,active:edits}=correctionState(active);
+  if (input.revision&&input.revision!==revision) throw new CharacterError("A revisão mudou. Consulte os itens novamente.");
+  const build=effectiveBuild(active);
+  const entries=inspectableItems(build);
+  const describe=({item,...entry}:typeof entries[number])=>({
+    ...entry,source:edits.some(edit=>targetKey(edit.target)===entry.key) ? "companion_correction" : "pob_snapshot",
+    category:entry.nodeId===null ? "gear" : itemFacts(item?.raw??"").base?.endsWith(" Charm") ? "charm" : "jewel",
+    name:item ? gameName(itemFacts(item.raw).name) : null,
+  });
+  if(input.key) {
+    const entry=entries.find(entry=>entry.key===input.key);
+    if(!entry) throw new CharacterError("Item não disponível no conjunto ativo.");
+    const unsupported=/^Charm [4-6]$/.test(entry.slot??"");
+    return {revision,reference,entry:describe(entry),runeSlots:installedRunes(build,entry.slot),
+      calculationStatus:unsupported?"unmodelled":"unknown",details:entry.item ? itemDetails(entry.item) : null};
+  }
+  const offset=input.offset??0;
+  const page=entries.slice(offset,offset+16);
+  const slots=build.itemSets.find(set=>set.id===build.active.itemSetId)?.slots.filter(slot=>
+    isGearSlot(slot.name)&&(!slot.weaponSet||slot.weaponSet===build.active.weaponSet))??[];
+  const itemIds=new Set(build.items.map(item=>item.id));
+  const armour=slots.find(slot=>slot.name==="Body Armour");
+  return {revision,reference,context:{itemSetId:build.active.itemSetId,weaponSet:build.active.weaponSet,treeId:build.active.treeId},
+    importedAt:active.reference?.capturedAt,total:entries.length,offset,nextOffset:offset+page.length<entries.length?offset+page.length:null,
+    items:page.map(describe),emptySlots:slots.filter(slot=>!slot.itemId).map(slot=>slot.name),
+    unresolvedSlots:slots.filter(slot=>slot.itemId&&!itemIds.has(slot.itemId)).map(slot=>slot.name),
+    bodyArmour:!armour?"not_in_active_snapshot":!armour.itemId?"empty":itemIds.has(armour.itemId)?"equipped":"missing_item"};
+}
+
+export async function buildChangesForMcp(remoteProfile?:string) {
+  const state=await currentState();
+  const edits=correctionState(authorizedProfile(state,remoteProfile));
+  const {pending,history,review,...view}=changesView(edits);
+  if (remoteProfile) return {reference:view.reference,revision:view.revision,active:view.active,canPropose:false};
+  return {...view,canPropose:!remoteProfile&&!!state.editingGrant,
+    review:review.slice(0,12).map(entry=>({...entry,description:entry.description.slice(0,180)})),
+    pending:pending ? {id:pending.id,at:pending.at,revision:pending.revision,count:pending.changes.length} : null,
+    history:history.slice(0,8).map(entry=>({...entry,count:entry.changes.length,
+      changes:entry.changes.slice(0,8).map(change=>({...change,before:change.before.slice(0,180),after:change.after.slice(0,180)}))})),
+    truncated:review.length>12 || review.some(entry=>entry.description.length>180) || history.length>8 || history.slice(0,8).some(entry=>entry.changes.length>8||
+      entry.changes.slice(0,8).some(change=>change.before.length>180||change.after.length>180))};
+}
+
+export async function localBuildChanges() {
+  const state=await currentState();
+  const active=activeProfile(state);
+  if (!active?.buildInput) return {ok:true,profileId:active?.id??null,view:null};
+  const edits=correctionState(active);
+  return {ok:true,profileId:active.id,view:{...changesView(edits,edits.pending?parsePob(active.buildInput):undefined),
+    canApprove:!!state.editingGrant&&edits.pending?.grant===state.editingGrant&&edits.pending.revision===edits.revision}};
+}
+
+const undoInput=z.strictObject({revision:uuid,requestId:uuid,changeId:uuid});
+export async function proposeBuildChange(input:unknown, kind:"edit"|"undo", preview=false) {
+  const request=kind==="edit"?changesInput.parse(input):undoInput.parse(input);
+  if(Buffer.byteLength(JSON.stringify(request))>48*1024)
+    throw new CharacterError("Divida a proposta em lotes menores, de até 48 KiB.");
+  return change(state=>{
+    const active=authorizedProfile(state);
+    if (!state.editingGrant) throw new CharacterError("Habilite as propostas de correção no MCP local.");
+    const edits=correctionState(active);
+    if (edits.revision!==request.revision) throw new CharacterError("A revisão da build mudou. Consulte o estado novamente.");
+    if (edits.pending || edits.history.some(entry=>entry.id===request.requestId))
+      throw new CharacterError("Já existe uma proposta pendente ou este envio já foi processado.");
+    if ("changes" in request && request.changes.some(change=>edits.review.some(entry=>targetKey(entry.patch.target)===targetKey(change.target))))
+      throw new CharacterError("Decida primeiro se quer manter a correção anterior para esse slot ou nó.");
+    let changes;
+    try {
+      const source=parsePob(active.buildInput!);
+      changes="changes" in request ? planChanges(source,edits.active,request.changes) : reverseChanges(source,edits,request.changeId);
+    } catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Alteração inválida."); }
+    if (!preview) {
+      edits.pending={id:request.requestId,at:new Date().toISOString(),reference:edits.reference,revision:edits.revision,
+        grant:state.editingGrant,kind,related:"changeId" in request?request.changeId:undefined,changes};
+      active.corrections=edits;
+    }
+    return {save:!preview,result:{revision:edits.revision,requestId:request.requestId,status:preview?"preview":"awaiting_local_approval",
+      changes:changes.map(({target,beforeLabel,afterLabel})=>({target,before:beforeLabel.slice(0,280),after:afterLabel.slice(0,280)}))}};
+  });
+}
+
+type CorrectionAction=Extract<z.infer<typeof inputSchema>,{action:"buildApprove"|"buildReject"|"buildUndo"|"buildRestore"|"buildReconcile"}>;
+function localCorrection(state:State, active:Profile, input:CorrectionAction, now:string) {
+  const edits=correctionState(active);
+  if(edits.revision!==input.revision) throw new CharacterError("A build mudou. Confira a revisão antes de continuar.");
+  const source=parsePob(active.buildInput??"");
+  const prior=edits.revision;
+  const pending=edits.pending;
+  let update;
+  let kind:"edit"|"undo"|"restore"|"reconcile";
+  let origin:"local_mcp"|"companion"="companion";
+  let status:"approved"|"rejected"="approved";
+  let recordId:string=randomUUID();
+  let related:string|undefined;
+  if(input.action==="buildApprove"||input.action==="buildReject") {
+    if(!pending || pending.id!==input.id) throw new CharacterError("Proposta não encontrada.");
+    if(input.action==="buildApprove"&&(!state.editingGrant || pending.grant!==state.editingGrant ||
+      pending.revision!==edits.revision || pending.reference!==edits.reference))
+      throw new CharacterError("A proposta expirou ou a autorização foi revogada. Rejeite e solicite outra.");
+    update=pending.changes;
+    origin="local_mcp";
+    recordId=pending.id;
+    kind=pending.kind;
+    related=pending.related;
+    status=input.action==="buildReject"?"rejected":"approved";
+    delete edits.pending;
+  } else if(input.action==="buildReconcile") {
+    const review=edits.review.find(entry=>targetKey(entry.patch.target)===input.target);
+    if(!review || (input.keep && review.status!=="compatible")) throw new CharacterError("Revise o conflito no snapshot atual.");
+    update=input.keep ? planChanges(source,edits.active,[review.patch]) : [{
+      target:review.patch.target,before:review.patch,after:null,beforeLabel:itemSummary(review.patch.raw??""),afterLabel:"Referência atual",
+    }];
+    edits.review=edits.review.filter(entry=>entry!==review);
+    kind="reconcile";
+    status=input.keep?"approved":"rejected";
+  } else if(input.action==="buildUndo") {
+    update=reverseChanges(source,edits,input.id);
+    related=input.id;
+    kind="undo";
+  } else {
+    update=restoreChanges(source,edits);
+    if(!update.length) throw new CharacterError("Não há correções ativas para restaurar.");
+    kind="restore";
+  }
+  if (status==="approved") {
+    edits.active=applyTransitions(edits.active,update);
+    if(edits.active.length+edits.review.length>32) throw new CharacterError("Revise correções antigas antes de adicionar outras.");
+    materializeCorrections(source,edits.active);
+    edits.revision=randomUUID();
+    active.recommendations=undefined;
+    if (state.analysisRevision) state.analysisRevision=randomUUID();
+  }
+  remember(edits,{id:recordId,at:now,reference:edits.reference,previous:prior,next:edits.revision,origin,status,kind,related,changes:update});
+  active.corrections=edits;
 }
 
 export function buildCandidate(text:string, now:string) {
@@ -296,6 +520,8 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         state.activeId=id;
         state.accessEnabled=false;
         state.analysisRevision=undefined;
+        state.editingGrant=undefined;
+        state.refreshGrant=undefined;
         break;
       }
       case "characterSelect":
@@ -303,6 +529,8 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         if(state.activeId!==input.id) {
           state.accessEnabled=false;
           state.analysisRevision=undefined;
+          state.editingGrant=undefined;
+          state.refreshGrant=undefined;
         }
         state.activeId=input.id;
         break;
@@ -314,6 +542,8 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
           state.activeId=state.profiles[0]?.id??null;
           state.accessEnabled=false;
           state.analysisRevision=undefined;
+          state.editingGrant=undefined;
+          state.refreshGrant=undefined;
         }
         return {result:ui(state,{notice:"Perfil excluído do Companion."}),save:true};
       }
@@ -321,11 +551,27 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         if(input.enabled && !state.activeId) throw new CharacterError("Selecione um personagem antes de liberar acesso.");
         state.accessEnabled=input.enabled;
         state.analysisRevision=input.enabled ? randomUUID() : undefined;
+        if (!input.enabled) {
+          state.editingGrant=undefined;
+          state.refreshGrant=undefined;
+        }
+        break;
+      case "characterEditsAccess":
+        if(input.enabled && !state.analysisRevision) throw new CharacterError("Ative o acesso MCP local primeiro.");
+        state.editingGrant=input.enabled ? state.editingGrant??randomUUID() : undefined;
+        break;
+      case "characterRefreshAccess":
+        if(input.enabled && !state.activeId) throw new CharacterError("Selecione um personagem antes de liberar acesso.");
+        state.refreshGrant=input.enabled ? state.refreshGrant??randomUUID() : undefined;
         break;
       default: {
         const active=activeProfile(state);
         if(!active || active.id!==input.profileId) throw new CharacterError("Selecione o personagem correto antes de atualizar a ficha.");
         switch(input.action) {
+          case "buildApprove": case "buildReject": case "buildUndo": case "buildRestore": case "buildReconcile":
+            try { localCorrection(state,active,input,now); }
+            catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Não foi possível concluir a correção."); }
+            break;
           case "characterSetFocus":
             try { active.focus=parseBuildFocus(input.text,input.label); }
             catch { throw new CharacterError("Use um arquivo .build compatível ou um código ou XML do PoB2 válido, sem credenciais."); }
@@ -337,6 +583,10 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             break;
           case "characterImport": putImport(active,input.text,now); break;
           case "characterPobLink":
+            if(identityKey(active.pobCharacter??active.label)!==identityKey(input.name)) {
+              state.editingGrant=undefined;
+              state.refreshGrant=undefined;
+            }
             active.pobCharacter=input.name;
             break;
           case "characterPobImport":
@@ -377,7 +627,7 @@ export async function readCharacterForMcp(remoteProfile?:string):Promise<z.infer
     const active=activeProfile(state);
     const granted=remoteProfile ? remoteProfile===active?.id : state.accessEnabled;
     if(!granted) return { game:"PoE2",access:"disabled",character:null };
-    return { game:"PoE2",access:"granted",character:active ? view(active) : null };
+    return { game:"PoE2",access:"granted",character:active ? effectiveView(active) : null };
   } catch {
     return { game:"PoE2",access:"unavailable",character:null };
   }

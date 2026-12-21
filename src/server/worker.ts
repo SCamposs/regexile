@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { PobBuild, PobSkillGroup, PobSwap, PobTree } from "@/src/domain/pob";
 import { engineProjection } from "@/src/domain/pob/export-pob";
-import { allocations } from "@/src/domain/pob/passive-data";
+import { allocations, effectiveAllocation } from "@/src/domain/pob/passive-data";
 
 const webRelease = { version: "0.25.0", revision: "9a094f80853e72e5ca4a71530363dd5ea478dcb0" } as const;
 const desktopRelease = { version: "0.26.0", revision: "3d6df1a6600976d50131baa5698e606f31e51db5" } as const;
@@ -107,8 +107,7 @@ function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>) {
   }
   const jewels = new Map(result.gear.filter(slot => slot.nodeId !== undefined).map(slot => [slot.nodeId, slot]));
   for (const { nodeId, itemId } of tree.jewels) {
-    const weapon = expected.get(nodeId);
-    if (weapon !== undefined && weapon !== 0 && weapon !== result.weaponSet) continue;
+    if (!effectiveAllocation(expected.get(nodeId),result.weaponSet)) continue;
     const actual = jewels.get(nodeId);
     if (!actual || actual.itemId !== itemId) {
       throw new Error("PoB2 could not confirm every jewel in the selected tree. Check socket IDs and modifiers.");

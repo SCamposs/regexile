@@ -9,6 +9,32 @@ O Companion fornece a ficha importada do PoB2, os alvos escolhidos no foco da bu
 | MCP local | Codex e clientes MCP que iniciam servidores via stdio | Consultar, simular e salvar recomendações no Companion |
 | MCP remoto experimental | ChatGPT web ou outro cliente compatível com Secure MCP Tunnel | Consultar e simular para o perfil expressamente autorizado |
 
+## Itens, revisões e permissões
+
+`get_current_character` mantém a ficha resumida. Para buscar texto, propriedades, modificadores, requisitos, variantes, ranges ou runas, comece com `get_item_details` sem argumentos. Depois passe a `key` e a `revision` retornadas para abrir o item. A listagem usa páginas de 16 e fornece `nextOffset`. Itens encaixados na árvore incluem o ID da árvore e do nó. Charms em encaixes aparecem como charms. A ferramenta sinaliza linhas omitidas e limites de tamanho.
+
+`get_build_changes` informa a revisão efetiva, as posições corrigidas, propostas pendentes e histórico recente. Ambos os transportes oferecem leitura e simulação nessa revisão. A publicação de recomendações continua local. As propostas persistentes usam uma permissão local separada, desativada por padrão inclusive após atualizar da v1.1.0.
+
+No Codex, habilite **Permitir propostas de correção** no Companion. Use `preview_build_changes` para validar um lote e `propose_build_changes` para enviá-lo à revisão. O payload usa a revisão efetiva, um UUID de solicitação e até 12 mudanças. Cada mudança aponta para `{kind:"gear",slot:"Helmet"}` ou `{kind:"jewel",nodeId:1234}`. O campo `raw` contém o texto do item ou `null` para solicitar a remoção. `propose_build_undo` envia uma reversão compatível para revisão. Somente o Companion aprova propostas. Para revogar a autorização, desligue a opção de propostas ou o MCP local. Uma proposta antiga precisa ser rejeitada e reenviada para a revisão vigente.
+
+Exemplos de pedidos para o Codex:
+
+- “Liste as joias da build efetiva e mostre os modificadores do nó que eu indicar.”
+- “Compare este elmo com o atual. Depois de mostrar os números, envie uma proposta para eu aprovar.”
+- “Mostre as mudanças recentes e proponha desfazer a última troca.”
+
+No ChatGPT, peça para consultar os detalhes ou comparar um item. O acesso via túnel expõe a revisão e as posições corrigidas da build ativa. O histórico detalhado fica no Companion e no MCP local. Se a conexão existente não listar `get_item_details` ou `refresh_current_build` depois da atualização, atualize a descoberta do servidor nas configurações do plugin ou recrie **a conexão do plugin** com o mesmo Tunnel ID. A configuração do túnel e a chave cadastrada permanecem válidas.
+
+## Atualização pelo MCP
+
+Em **Ajustes → Atualização pelo MCP**, autorize o personagem selecionado. Tanto o cliente local autorizado quanto o túnel desse perfil podem usar `refresh_current_build`. Peça “Atualize minha build e avalie os próximos nós”. A ferramenta espera o PoB2 importar em segundo plano e salva a nova referência antes da análise. Trocar de perfil revoga a autorização.
+
+Se o PoB2 solicitar login, use **Build → Importar e avaliar** ou **Atualizar e reavaliar** para abrir a autorização da GGG no navegador padrão. Conclua o login e repita o pedido. O MCP só usa a sessão existente do PoB2. Uma falha preserva a última build importada.
+
+A inspeção preserva texto de jogo dentro da gramática suportada e omite anotações, URLs, campos privados e linhas ambíguas. Um modificador reconhecido na inspeção pode ficar fora do motor. Variantes e valores condicionais continuam explícitos, e métricas salvas no snapshot original são históricas. Os slots numerados de charm 4–6 são exibidos se a importação os declarar. Enquanto o motor só calcular os três slots numerados que conhece, a simulação de uma build com slots numerados adicionais preenchidos fica indisponível.
+
+O histórico local conserva até 28 registros recentes por perfil, com limite de tamanho. A reversão individual depende desse histórico. **Restaurar referência** continua disponível para todas as correções ativas. Uma nova importação guarda divergências e só reaplica uma correção compatível após confirmação no Companion.
+
 ## Local MCP
 
 Abra **Ajustes → MCP local**, ative o acesso para o personagem selecionado e copie a configuração. O trecho usa os caminhos da instalação em uso. A troca de personagem revoga o acesso local.
@@ -51,7 +77,7 @@ O Companion mostra a disponibilidade do processo, a prontidão do runtime, o pol
 
 - O host nativo recebe a chave no `PasswordBox` do Windows e grava somente o ciphertext protegido pelo DPAPI do usuário atual. O renderer recebe ID, flags e estados. Não há exportação da chave. Uma falha do DPAPI impede a conexão.
 - O executável oficial empacotado é verificado por SHA-256 antes do uso. A chave fica no ambiente do processo do túnel enquanto ele precisa dela. O intermediário nativo remove essa variável antes de iniciar o Node.js. Respostas e erros brutos do cliente não são gravados pelo Companion.
-- O servidor remoto oferece leitura da ficha e simulações. A gravação de sugestões segue disponível no MCP local. A ficha, os itens candidatos e o foco podem chegar à OpenAI e ao cliente que fez a consulta. Textos e atributos de jogo são dados não confiáveis.
+- O servidor remoto oferece leitura, simulações e reimportação do perfil ativo quando autorizada separadamente. A gravação de sugestões segue disponível no MCP local. A ficha, os itens candidatos e o foco podem chegar à OpenAI e ao cliente que fez a consulta. Textos e atributos de jogo são dados não confiáveis.
 - O Companion bloqueia duas instâncias próprias com o mesmo Tunnel ID no perfil Windows. Se você já usa o mesmo túnel por um processo externo, pare esse processo antes de conectar pelo Companion. O app gerencia apenas a árvore de processos que ele iniciou.
 - **Desconectar** encerra o runtime local. **Remover credenciais** apaga a configuração e a chave protegida deste computador. Para invalidar a chave para qualquer uso, revogue-a na [Platform](https://platform.openai.com/settings/organization/api-keys).
 - DPAPI protege a cópia local em repouso. Processos maliciosos sob o mesmo usuário, administradores do computador e comprometimento do sistema ficam fora dessa proteção. O serviço da OpenAI participa do transporte remoto. [Limites de registro da OpenAI](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#logging-boundaries)
