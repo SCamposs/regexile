@@ -7,6 +7,7 @@ import { CircleAlert, Copy, Minus, Pin, Square, X } from "lucide-react";
 import { request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
 import { ProfilePicker, Setup, type Act } from "./sections";
 import { BuildPanel } from "./build-panel";
+import { UpdateConfirmation, UpdateSettings, useCompanionUpdates } from "./updates";
 import brand from "../../src/brand.json";
 import "./styles.css";
 
@@ -20,7 +21,7 @@ window.addEventListener("wheel", event => {
 }, { passive: false });
 const initialState: CharacterState = { profiles: [], activeId: null, active: null, accessEnabled: false };
 
-function Titlebar({ state }: { state: WindowState }) {
+function Titlebar({ state, available, onUpdate }: {state: WindowState;available?:string|null;onUpdate():void}) {
   return <header className="titlebar">
     <div className="title-drag" onMouseDown={event => {
       if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
@@ -32,6 +33,10 @@ function Titlebar({ state }: { state: WindowState }) {
       </picture>
       <small>Companion</small>
     </div>
+    {available && <Button className="window-update" aria-label={`Nova versão ${available} disponível`}
+      title={`Atualizar para ${available}`} onClick={onUpdate}>
+      <span className="window-update-dot" aria-hidden /><span>Atualização disponível</span>
+    </Button>}
     <div className="window-actions" role="group" aria-label="Controles da janela">
       <Button className="window-button pin" aria-label="Fixar janela" aria-pressed={state.pinned}
         title="Fixar janela" onClick={() => sendWindowAction("window.pin", { pinned: !state.pinned })}>
@@ -52,6 +57,7 @@ function Titlebar({ state }: { state: WindowState }) {
 }
 
 function App() {
+  const updates=useCompanionUpdates();
   const [state, setState] = useState(initialState);
   const [windowState, setWindowState] = useState(initialWindow);
   const [tab, setTab] = useState("build");
@@ -112,10 +118,11 @@ function App() {
   };
 
   const { active } = state;
-  const interact = busy || !ready;
+  const interact = busy || !ready || updates.state?.phase==="downloading" || updates.state?.phase==="restarting";
 
   return <div className="frame">
-    <Titlebar state={windowState} />
+    <Titlebar state={windowState} available={updates.state?.available} onUpdate={updates.show} />
+    <UpdateConfirmation updates={updates} busy={busy} />
     <Tabs.Root className="workspace" render={<main />} value={tab} onValueChange={openTab}>
       <Tabs.List className="nav" aria-label="Seções do Companion">
         <Tabs.Tab className="nav-tab" value="build">Build</Tabs.Tab>
@@ -137,6 +144,7 @@ function App() {
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="setup">
                 <div className="character-heading"><h1>Ajustes</h1></div>
+                <UpdateSettings updates={updates} />
                 <Setup state={state} busy={interact} act={act} />
               </Tabs.Panel>
             </div>

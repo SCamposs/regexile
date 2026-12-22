@@ -1,5 +1,13 @@
 # Regexile Companion para Windows
 
+## Atualizações do aplicativo
+
+O Companion verifica as releases públicas do Regexile ao abrir. Em **Ajustes → Atualizações**, use **Verificar agora** ou desligue a verificação de hora em hora. A verificação ao abrir continua ativa.
+
+Quando houver uma versão estável mais recente, a barra superior mostra um indicador. Abra o aviso e escolha **Atualizar e reiniciar**. O Companion baixa o ZIP oficial, confere o SHA-256, substitui os arquivos do aplicativo e reabre na mesma pasta. Isso também funciona com o ZIP portátil. Os perfis ficam no armazenamento local do Companion.
+
+O canal usa releases públicas do GitHub e dispensa conta ou token. Para publicar uma versão atualizável, avance `desktop/companion-version.json` e publique a tag `companion-vX.Y.Z` com o ZIP `Regexile-Companion-vX.Y.Z-windows-x64.zip` e o digest SHA-256 fornecido pelo GitHub. Uma instalação anterior à inclusão do atualizador recebe a primeira versão compatível pelo instalador ou pelo ZIP.
+
 ## Importar e reavaliar
 
 1. Abra o Companion e crie um perfil com o nome exato do personagem.

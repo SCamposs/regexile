@@ -33,6 +33,7 @@ namespace Regexile {
     readonly Window window;
     readonly WebView2 view = new WebView2();
     readonly RemoteTunnel remote;
+    readonly CompanionUpdates updates;
     readonly DispatcherTimer stateWatcher = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
     readonly string characterFile;
     DateTime observedWrite;
@@ -54,6 +55,7 @@ namespace Regexile {
       window.Closed += (_,e) => stateWatcher.Stop();
       remote=new RemoteTunnel(folder,Path.Combine(local,"Regexile","RemoteMcp"),NodeExecutable,
         data=>Post(new {@event="remote",data}));
+      updates=new CompanionUpdates(folder,data=>Post(new {@event="updates",data}),shutdown.Token);
       CompanionWindowFrame.Attach(window,view);
       window.SourceInitialized += (_,e) => {
         source = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
@@ -96,6 +98,7 @@ namespace Regexile {
       core.WebMessageReceived += Receive;
       core.Navigate(Page);
       stateWatcher.Start();
+      updates.Start();
     }
 
     async Task ObserveCharacterFile() {
@@ -164,6 +167,13 @@ namespace Regexile {
           return null;
         case "window.close": window.Close(); return null;
         case "window.pin": window.Topmost=Flag(payload,"pinned"); WindowState(); return null;
+        case "updates.status": return updates.View();
+        case "updates.check": return await updates.Check(true);
+        case "updates.periodic": return updates.SetPeriodic(Flag(payload,"enabled"));
+        case "updates.install": return await updates.Install(Property(payload,"version"),()=>!busy && bridge==null,RestartAfterUpdate);
+      }
+      if (updates.Installing) throw new UserError("Aguarde a atualização do Companion.");
+      switch (action) {
         case "recommendations.read": return await Call(new {action},10,false);
         case "corrections.status": return await Call(new {action},10,false);
         case "remote.status": return remote.View();
@@ -217,6 +227,10 @@ namespace Regexile {
           remote.SelectProfile(Property(result,"activeId"),false);
         return result;
       } finally { busy = false; }
+    }
+    async void RestartAfterUpdate() {
+      await Task.Delay(450);
+      if (!closing) QueueClose();
     }
     static void RemoteAction(Action action) {
       try { action(); }
@@ -328,6 +342,7 @@ namespace Regexile {
       }
       closing=true;
       shutdown.Cancel();
+      updates.Dispose();
       remote.Dispose();
       Stop(bridge);
       view.Dispose();
@@ -335,6 +350,10 @@ namespace Regexile {
 
     sealed class UserError : Exception { public UserError(string message):base(message) {} }
     [STAThread] public static int Main(string[] args) {
+      using (var update=new Mutex(false,CompanionUpdateFiles.LockName(CompanionUpdateFiles.Folder(AppDomain.CurrentDomain.BaseDirectory)))) {
+        try { if (!update.WaitOne(0)) return 0; } catch (AbandonedMutexException) {}
+        update.ReleaseMutex();
+      }
       var app = new Application();
       return app.Run(new Host().window);
     }

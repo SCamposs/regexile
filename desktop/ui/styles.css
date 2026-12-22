@@ -63,6 +63,10 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .title-drag picture { display: block; flex: none; }
 .title-drag img { display: block; width: 116px; height: auto; }
 .title-drag small { color: var(--text-muted); font-size: inherit; font-weight: 400; }
+.window-update { display: inline-flex; align-self: center; align-items: center; gap: 7px; padding: 6px 9px; margin-inline-end: 6px; border: 1px solid transparent; border-radius: 5px; color: var(--text-secondary); font-size: .77rem; }
+.window-update:is(:hover,:focus-visible) { background: var(--gold-tint); border-color: var(--gold); color: var(--gold-bright); }
+.window-update-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-bright); }
+@media (max-width: 560px) { .window-update > span:last-child { display: none; } }
 .window-actions { display: flex; align-items: stretch; }
 .window-button { display: grid; place-items: center; min-width: 42px; border: 0; color: var(--text-secondary); }
 .window-button:hover, .window-button[aria-pressed="true"] { color: var(--gold-bright); background: var(--surface-elevated); }
@@ -128,6 +132,12 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .confirm-popup h2 { overflow-wrap: anywhere; }
 .confirm-actions { justify-content: flex-end; margin-top: var(--space-2); }
 .confirm-error { color: var(--error); }
+.update-settings { margin-block-end: var(--space-4); }
+.update-settings .mcp-setting { gap: var(--space-3); }
+.update-popup h2, .update-popup p { margin: 0; }
+.update-progress { display: grid; gap: var(--space-2); }
+.update-progress [role="progressbar"] { height: 6px; border-radius: 4px; overflow: hidden; background: var(--surface-elevated); }
+.update-progress [role="progressbar"] span { display: block; height: 100%; background: var(--gold-bright); }
 .mcp-setting { justify-content: space-between; gap: var(--space-4); }
 .mcp-setting > div { flex: 1; min-width: 160px; }
 #mcp-activate { color: var(--text-primary); font-weight: 650; }

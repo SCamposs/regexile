@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 
@@ -8,8 +8,10 @@ const output = resolve(process.argv[3] ?? "build/Regexile-Companion-Preview-Setu
 const makensis = process.env.REGEXILE_MAKENSIS ?? "makensis.exe";
 const release = process.argv[4];
 if (release && !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(release)) throw new Error("Expected a version such as 1.1.0.");
+const {version}=JSON.parse(readFileSync(join(payload,"companion-version.json"),"utf8"));
+if (release && release!==version) throw new Error("The installer version must match the Companion payload.");
 const appName = release ? "Regexile Companion" : "Regexile Companion Preview";
-for (const file of ["Regexile Companion.exe", "tunnel/tunnel-client-runtime.exe", "MCP-INTEGRATION.txt"]) {
+for (const file of ["Regexile Companion.exe", "Companion Update.exe", "tunnel/tunnel-client-runtime.exe", "MCP-INTEGRATION.txt"]) {
   if (!existsSync(join(payload, file))) throw new Error(`Missing installer payload: ${file}`);
 }
 
@@ -35,7 +37,7 @@ try {
   writeFileSync(manifest, uninstallCommands(payload).join("\n") + "\n");
   execFileSync(makensis, [
     "/WX", `/DPAYLOAD=${payload}`, `/DOUTPUT=${output}`, `/DREMOVE_PAYLOAD=${manifest}`,
-    `/DAPP_NAME=${appName}`, `/DDISPLAY_VERSION=${release ?? "1.0.0 preview"}`, `/DPRODUCT_VERSION=${release ?? "1.0.0"}.0`,
+    `/DAPP_NAME=${appName}`, `/DDISPLAY_VERSION=${release ?? `${version} preview`}`, `/DPRODUCT_VERSION=${version}.0`,
     resolve("desktop/companion-preview.nsi"),
   ], { windowsHide: true, stdio: "inherit" });
 } finally {

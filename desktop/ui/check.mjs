@@ -66,6 +66,7 @@ try {
       mcpCommand: '[mcp_servers.regexile_character]\ncommand = "node"\nargs = ["mcp.cjs"]' };
     const remoteInitial = { tunnelId:null, automatic:false, phase:"not_configured", error:null, available:true };
     let remote = remoteInitial;
+    let updateState={version:"1.4.0",available:null,phase:"up_to_date",periodic:true,progress:0,error:null,result:null,lastChecked:null};
     window.mockRequestLog = [];
     window.emit = data => listeners.forEach(listener => listener({ data }));
     window.mockPlanUpdate = () => {
@@ -90,7 +91,21 @@ try {
         window.mockRequestLog.push({ action, payload });
         queueMicrotask(() => {
           let data = state;
-          if (action.startsWith("remote.")) {
+          if (action.startsWith("updates.")) {
+            if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
+            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.5.0"};
+            if(action === "updates.install") {
+              updateState={...updateState,phase:"downloading",progress:40};
+              window.emit({event:"updates",data:updateState});
+              setTimeout(()=>{
+                updateState={...updateState,phase:"restarting",progress:100};
+                window.emit({event:"updates",data:updateState});
+                window.emit({id,ok:true,data:updateState});
+              },300);
+              return;
+            }
+            data=updateState;
+          } else if (action.startsWith("remote.")) {
             if (action === "remote.configure") remote = { ...remote, tunnelId:payload.tunnelId, phase:"disconnected" };
             if (action === "remote.automatic") remote = { ...remote, automatic:payload.enabled };
             if (action === "remote.connect") remote = { ...remote, phase:"connecting", processRunning:true };
@@ -391,6 +406,26 @@ try {
   await page.getByText("Perfil excluído do Companion.").waitFor();
   assert.equal(await remove.count(),0);
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.filter(event => event.action === "characterDelete").map(event => event.payload)), [{ id:"test-profile" }]);
+  await page.setViewportSize({width:760,height:690});
+  await page.getByRole("tab",{name:"Ajustes"}).click();
+  const updater=page.getByRole("region",{name:"Atualizações"});
+  await updater.getByText("Versão instalada 1.4.0").waitFor();
+  const periodic=updater.getByRole("switch",{name:"Verificar a cada hora"});
+  await periodic.click();
+  await updater.locator('[aria-labelledby="updates-periodic"][aria-checked="false"]').waitFor();
+  await updater.getByRole("button",{name:"Verificar agora"}).click();
+  const upgrade=page.getByRole("button",{name:"Nova versão 1.5.0 disponível"});
+  await upgrade.click();
+  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.5.0?"});
+  await confirm.getByText(/reiniciar assim que/).waitFor();
+  await confirm.screenshot({path:resolve(out,"update-confirmation.png")});
+  await confirm.getByRole("button",{name:"Agora não"}).click();
+  assert.equal(await page.evaluate(()=>window.mockRequestLog.some(event=>event.action==="updates.install")),false);
+  await upgrade.click();
+  await confirm.getByRole("button",{name:"Atualizar e reiniciar"}).click();
+  await confirm.getByRole("progressbar",{name:"Progresso do download"}).waitFor();
+  await confirm.getByText("Reiniciando o Companion…").waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.5.0"}]);
   assert.deepEqual(issues, []);
   console.log("Companion · MCP remoto, foco de build, equipamento, navegação, rolagem da árvore e Axe");
 } finally {

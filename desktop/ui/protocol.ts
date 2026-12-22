@@ -39,6 +39,16 @@ export type CharacterState = {
 };
 
 export type WindowState = { maximized: boolean; pinned: boolean };
+export type UpdateState = {
+  version: string;
+  available: string | null;
+  phase: "idle" | "checking" | "up_to_date" | "available" | "downloading" | "restarting";
+  periodic: boolean;
+  progress: number;
+  error: string | null;
+  result: string | null;
+  lastChecked: string | null;
+};
 
 export type BuildMetrics = Record<string, number>;
 export type BuildAnalysis = {
@@ -75,6 +85,7 @@ type Response =
 export type HostEvent =
   | { event: "state"; data: CharacterState }
   | { event: "remote"; data: RemoteMcpState }
+  | { event: "updates"; data: UpdateState }
   | { event: "window"; data: WindowState };
 
 type Request = { id: string; action: string; payload?: object };

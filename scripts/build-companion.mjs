@@ -1,12 +1,17 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import brand from "../src/brand.json" with { type: "json" };
+import companion from "../desktop/companion-version.json" with { type: "json" };
+
+const {version}=companion;
 import { prepareWebView2 } from "./webview2-sdk.mjs";
 import { prepareTunnelRuntime } from "./tunnel-runtime.mjs";
 
 if (process.platform!=="win32" || process.arch!=="x64") throw new Error("Build on Windows x64.");
+if (!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) throw new Error("Invalid Companion version.");
 const out=resolve(process.argv.slice(2).find(arg=>!arg.startsWith("--"))??"build/companion-managed");
 const ui=join(out,"ui");
 const engineSource=resolve(".local/engine-desktop");
@@ -87,14 +92,26 @@ for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 
 const webview=prepareWebView2(out);
-const systemRefs=["System","System.Core","System.Security","System.Web.Extensions","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
+const systemRefs=["System","System.Core","System.Security","System.Web.Extensions","System.Net.Http","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
 const exe=join(out,"Regexile Companion.exe");
-execFileSync(join(framework,"csc.exe"),[
-  "/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001","/warnaserror+",
-  "/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),
-  "/resource:"+resolve("desktop/NativeDialogStyles.xaml")+",Regexile.NativeDialogStyles.xaml",
-  ...systemRefs.map(name=>"/reference:"+join(framework,name+".dll")),
-  ...webview.map(path=>"/reference:"+path),
-  ...["Host.cs","CompanionWindowFrame.cs","RemoteTunnel.cs","RemoteCredentialDialog.cs"].map(file=>resolve("desktop",file)),
-],{stdio:"inherit",windowsHide:true});
+const compiler=join(framework,"csc.exe");
+const compilerFlags=["/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001","/warnaserror+"];
+const compilerOptions={stdio:"inherit",windowsHide:true};
+const reference=name=>"/reference:"+join(framework,name+".dll");
+const scratch=mkdtempSync(join(tmpdir(),"regexile-companion-version-"));
+const versionSource=join(scratch,"Version.cs");
+try {
+  writeFileSync(versionSource,`[assembly: System.Reflection.AssemblyVersion("${version}.0")]\n[assembly: System.Reflection.AssemblyFileVersion("${version}.0")]\n`);
+  execFileSync(compiler,[
+    ...compilerFlags,"/out:"+exe,"/win32icon:"+resolve("app/favicon.ico"),
+    "/resource:"+resolve("desktop/NativeDialogStyles.xaml")+",Regexile.NativeDialogStyles.xaml",
+    ...systemRefs.map(reference),...webview.map(path=>"/reference:"+path),versionSource,
+    ...["Host.cs","CompanionWindowFrame.cs","RemoteTunnel.cs","RemoteCredentialDialog.cs","CompanionUpdates.cs","CompanionUpdateFiles.cs"]
+      .map(file=>resolve("desktop",file)),
+  ],compilerOptions);
+  execFileSync(compiler,[...compilerFlags,"/out:"+join(out,"Companion Update.exe"),
+    reference("System.IO.Compression"),...['CompanionUpdateFiles.cs','CompanionUpdateApply.cs'].map(file=>resolve("desktop",file)),
+  ],compilerOptions);
+} finally { rmSync(versionSource,{force:true}); rmdirSync(scratch); }
+writeFileSync(join(out,"companion-version.json"),JSON.stringify({version})+"\n");
 console.log(exe);
