@@ -42,6 +42,8 @@ export type WindowState = { maximized: boolean; pinned: boolean };
 export type UpdateState = {
   version: string;
   available: string | null;
+  highlights: string[];
+  justUpdated: boolean;
   phase: "idle" | "checking" | "up_to_date" | "available" | "downloading" | "restarting";
   periodic: boolean;
   progress: number;

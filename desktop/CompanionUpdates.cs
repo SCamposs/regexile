@@ -27,7 +27,7 @@ namespace Regexile {
     readonly CancellationToken shutdown;
     readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
     readonly HttpClient http;
-    bool started, disposed, periodic = true;
+    bool started, disposed, justUpdated, periodic = true;
     string phase="idle", error, result;
     DateTime? lastChecked;
     int progress;
@@ -38,6 +38,7 @@ namespace Regexile {
       internal Uri Url;
       internal long Size;
       internal string Hash;
+      internal string[] Highlights;
     }
 
     internal CompanionUpdates(string folder,Action<object> changed,CancellationToken shutdown) {
@@ -57,7 +58,8 @@ namespace Regexile {
 
     internal bool Installing { get { return phase=="downloading" || phase=="restarting"; } }
     internal object View() {
-      return new {version=current.ToString(),available=available==null?null:available.Version.ToString(),
+      return new {version=current.ToString(),available=available==null?null:available.Version.ToString(),justUpdated,
+        highlights=available==null?new string[0]:available.Highlights,
         phase,periodic,progress,error,result,lastChecked=lastChecked.HasValue?lastChecked.Value.ToString("o"):null};
     }
     void Notify() { if (!disposed) changed(View()); }
@@ -79,7 +81,8 @@ namespace Regexile {
         if (!File.Exists(receipt) || new FileInfo(receipt).Length>64) return;
         var lines=File.ReadAllLines(receipt);
         if (lines.Length!=2 || !Regex.IsMatch(lines[1],@"^[a-f0-9]{32}$")) return;
-        result=lines[0]=="ok" ? "Companion atualizado." : "Não foi possível aplicar a atualização. Tente novamente.";
+        justUpdated=lines[0]=="ok";
+        result=justUpdated ? "Companion atualizado." : "Não foi possível aplicar a atualização. Tente novamente.";
         if (!clean) return;
         var staging=Path.Combine(CompanionUpdateFiles.CacheRoot,lines[1]);
         CompanionUpdateFiles.CheckAncestors(staging);
@@ -118,12 +121,37 @@ namespace Regexile {
           var length=Field(asset,"size");
           long size=length is int ? (int)length : length is long ? (long)length : 0;
           if (!Digest.IsMatch(digest) || size<=0 || size>CompanionUpdateFiles.MaxArchive) continue;
-          latest=new Candidate {Version=target,Size=size,Hash=digest.Substring(7),
+          latest=new Candidate {Version=target,Size=size,Hash=digest.Substring(7),Highlights=ReadHighlights(Field(release,"body") as string),
             Url=new Uri("https://github.com/"+Repository+"/releases/download/"+match.Value+"/"+assetName)};
           break;
         }
       }
       return latest;
+    }
+    internal static string[] ReadHighlights(string body) {
+      if (String.IsNullOrWhiteSpace(body)) return new string[0];
+      var items=new List<string>();
+      var fallback=new List<string>();
+      bool inSection=false, hasSection=false, inFence=false;
+      foreach(var raw in body.Substring(0,Math.Min(body.Length,32768)).Split('\n')) {
+        var line=raw.Trim();
+        if (line.StartsWith("```",StringComparison.Ordinal) || line.StartsWith("~~~",StringComparison.Ordinal)) {
+          inFence=!inFence;
+          continue;
+        }
+        if(inFence) continue;
+        if(line.StartsWith("#",StringComparison.Ordinal)) {
+          if(inSection) break;
+          inSection=String.Equals(line.TrimStart('#').Trim(),"Novidades",StringComparison.OrdinalIgnoreCase);
+          hasSection=hasSection||inSection;
+        }
+        if(!line.StartsWith("- ",StringComparison.Ordinal) && !line.StartsWith("* ",StringComparison.Ordinal)) continue;
+        var text=line.Substring(2).Replace("**","").Replace("`","").Trim();
+        if(text.Length==0 || text.StartsWith("<",StringComparison.Ordinal) || text.StartsWith("![",StringComparison.Ordinal)) continue;
+        var list=inSection?items:fallback;
+        if(list.Count<6) list.Add(text.Length>280?text.Substring(0,279)+"…":text);
+      }
+      return (hasSection?items:fallback).ToArray();
     }
     static object Field(Dictionary<string,object> value,string key) {
       object field;

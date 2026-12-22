@@ -1,3 +1,7 @@
 {
-  "version": "1.4.0"
+  "version": "1.4.1",
+  "highlights": [
+    "Veja o que mudou no aviso da próxima atualização, antes de confirmar o download.",
+    "Ao reabrir depois de uma atualização, o Companion mostra as novidades da versão instalada. Você também pode consultá-las em Ajustes."
+  ]
 }

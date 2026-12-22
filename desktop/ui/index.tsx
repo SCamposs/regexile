@@ -121,7 +121,7 @@ function App() {
   const interact = busy || !ready || updates.state?.phase==="downloading" || updates.state?.phase==="restarting";
 
   return <div className="frame">
-    <Titlebar state={windowState} available={updates.state?.available} onUpdate={updates.show} />
+    <Titlebar state={windowState} available={updates.state?.available} onUpdate={()=>updates.show()} />
     <UpdateConfirmation updates={updates} busy={busy} />
     <Tabs.Root className="workspace" render={<main />} value={tab} onValueChange={openTab}>
       <Tabs.List className="nav" aria-label="Seções do Companion">

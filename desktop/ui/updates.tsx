@@ -3,12 +3,16 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Button } from "@base-ui/react/button";
 import { Switch } from "@base-ui/react/switch";
 import { request, subscribe, type UpdateState } from "./protocol";
+import companion from "../companion-version.json";
 
 export function useCompanionUpdates() {
   const [state,setState]=useState<UpdateState>();
   const [failure,setFailure]=useState("");
-  const [open,setOpen]=useState(false);
+  const [dialog,setDialog]=useState<"update"|"installed"|null>(null);
+  const [dismissed,setDismissed]=useState(false);
   const trigger=useRef<HTMLElement|null>(null);
+  const installedHighlights=state?.version===companion.version ? companion.highlights : [];
+  const activeDialog=dialog??(!dismissed && state?.justUpdated && installedHighlights.length ? "installed" : null);
   useEffect(()=>{
     let live=true;
     let receivedEvent=false;
@@ -29,14 +33,25 @@ export function useCompanionUpdates() {
     try { setState(await request<UpdateState>(action,payload)); }
     catch { setFailure("A atualização não pôde continuar. Tente novamente."); }
   }
-  function show() {
+  function show(mode:"update"|"installed"="update") {
     trigger.current=document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setOpen(true);
+    setDialog(mode);
   }
-  return {state,failure,open,setOpen,show,trigger,command};
+  function dismiss() {
+    setDismissed(true);
+    setDialog(null);
+  }
+  return {state,failure,activeDialog,installedHighlights,dismiss,show,trigger,command};
 }
 
 type Updates = ReturnType<typeof useCompanionUpdates>;
+
+function ReleaseHighlights({ items }: {items?: readonly string[]}) {
+  if (!items?.length) return null;
+  return <div className="update-highlights"><h3>Novidades</h3>
+    <ul>{items.map((item,index)=><li key={index}>{item}</li>)}</ul>
+  </div>;
+}
 
 export function UpdateSettings({ updates }: {updates:Updates}) {
   const {state,failure,command,show}=updates;
@@ -49,11 +64,15 @@ export function UpdateSettings({ updates }: {updates:Updates}) {
         <Button className="action" disabled={checking||installing} onClick={()=>void command("updates.check")}>
           {checking ? "Verificando…" : "Verificar agora"}
         </Button>
-        {state?.available && <Button className="action primary" disabled={checking||installing} onClick={show}>
+        {state?.available && <Button className="action primary" disabled={checking||installing} onClick={()=>show()}>
           Atualizar para {state.available}
+        </Button>}
+        {!state?.available && !!updates.installedHighlights.length && <Button className="action" onClick={()=>show("installed")}>
+          Novidades desta versão
         </Button>}
       </div>
     </div>
+    {state?.available && <ReleaseHighlights items={state.highlights} />}
     <div className="section-heading mcp-setting">
       <div><p id="updates-periodic">Verificar a cada hora</p>
         <p id="updates-periodic-description">O Companion também verifica ao abrir.</p></div>
@@ -71,15 +90,27 @@ export function UpdateSettings({ updates }: {updates:Updates}) {
 }
 
 export function UpdateConfirmation({ updates, busy }: {updates:Updates;busy:boolean}) {
-  const {state,failure,open,setOpen,trigger,command}=updates;
+  const {state,failure,activeDialog,installedHighlights,dismiss,trigger,command}=updates;
   const cancel=useRef<HTMLButtonElement>(null);
   const installing=state?.phase==="downloading" || state?.phase==="restarting";
-  return <AlertDialog.Root open={open} onOpenChange={next=>{if(!installing)setOpen(next);}}>
+  if (activeDialog==="installed") return <AlertDialog.Root open onOpenChange={next=>{if(!next)dismiss();}}>
+    <AlertDialog.Portal>
+      <AlertDialog.Backdrop className="confirm-backdrop" />
+      <AlertDialog.Popup className="confirm-popup update-popup" finalFocus={()=>trigger.current??true}>
+        <AlertDialog.Title>Regexile Companion {state?.version}</AlertDialog.Title>
+        <AlertDialog.Description>Confira as mudanças desta versão.</AlertDialog.Description>
+        <ReleaseHighlights items={installedHighlights} />
+        <div className="toolbar confirm-actions"><AlertDialog.Close className="action primary">Tudo certo</AlertDialog.Close></div>
+      </AlertDialog.Popup>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>;
+  return <AlertDialog.Root open={activeDialog==="update"} onOpenChange={next=>{if(!next&&!installing)dismiss();}}>
     <AlertDialog.Portal>
       <AlertDialog.Backdrop className="confirm-backdrop" />
       <AlertDialog.Popup className="confirm-popup update-popup" initialFocus={cancel} finalFocus={()=>trigger.current??true}>
         <AlertDialog.Title>{state?.available ? `Atualizar para ${state.available}?` : "Atualizar o Companion"}</AlertDialog.Title>
         <AlertDialog.Description>O Companion vai baixar a nova versão e reiniciar assim que a atualização estiver pronta.</AlertDialog.Description>
+        {!installing && <ReleaseHighlights items={state?.highlights} />}
         {installing && <div className="update-progress">
           <p role="status">{state.phase==="restarting" ? "Reiniciando o Companion…" : `Baixando atualização · ${state.progress}%`}</p>
           <div role="progressbar" aria-label="Progresso do download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.progress}>

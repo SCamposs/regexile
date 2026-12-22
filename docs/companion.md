@@ -8,6 +8,8 @@ Quando houver uma versão estável mais recente, a barra superior mostra um indi
 
 O canal usa releases públicas do GitHub e dispensa conta ou token. Para publicar uma versão atualizável, avance `desktop/companion-version.json` e publique a tag `companion-vX.Y.Z` com o ZIP `Regexile-Companion-vX.Y.Z-windows-x64.zip` e o digest SHA-256 fornecido pelo GitHub. Uma instalação anterior à inclusão do atualizador recebe a primeira versão compatível pelo instalador ou pelo ZIP.
 
+Registre os destaques em `highlights` no manifesto da versão e em uma lista sob **Novidades** na release do GitHub. As notas da próxima versão aparecem em **Ajustes** e na confirmação do download. As notas incluídas no pacote aparecem após um reinício de atualização e podem ser reabertas em **Ajustes**.
+
 ## Importar e reavaliar
 
 1. Abra o Companion e crie um perfil com o nome exato do personagem.

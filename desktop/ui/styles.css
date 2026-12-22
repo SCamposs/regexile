@@ -135,6 +135,9 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .update-settings { margin-block-end: var(--space-4); }
 .update-settings .mcp-setting { gap: var(--space-3); }
 .update-popup h2, .update-popup p { margin: 0; }
+.update-highlights { display: grid; gap: 7px; padding: var(--space-3); border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-secondary); }
+.update-highlights h3 { margin: 0; color: var(--gold-bright); font-size: .82rem; }
+.update-highlights ul { display: grid; gap: 5px; margin: 0; padding-inline-start: 18px; color: var(--text-secondary); font-size: .86rem; overflow-wrap: anywhere; }
 .update-progress { display: grid; gap: var(--space-2); }
 .update-progress [role="progressbar"] { height: 6px; border-radius: 4px; overflow: hidden; background: var(--surface-elevated); }
 .update-progress [role="progressbar"] span { display: block; height: 100%; background: var(--gold-bright); }

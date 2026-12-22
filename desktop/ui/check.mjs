@@ -66,7 +66,11 @@ try {
       mcpCommand: '[mcp_servers.regexile_character]\ncommand = "node"\nargs = ["mcp.cjs"]' };
     const remoteInitial = { tunnelId:null, automatic:false, phase:"not_configured", error:null, available:true };
     let remote = remoteInitial;
-    let updateState={version:"1.4.0",available:null,phase:"up_to_date",periodic:true,progress:0,error:null,result:null,lastChecked:null};
+    let updateState={version:"1.4.1",available:null,highlights:[],justUpdated:false,phase:"up_to_date",periodic:true,progress:0,error:null,result:null,lastChecked:null};
+    window.mockUpdatedCompanion=()=>{
+      updateState={...updateState,available:null,phase:"up_to_date",justUpdated:true};
+      window.emit({event:"updates",data:updateState});
+    };
     window.mockRequestLog = [];
     window.emit = data => listeners.forEach(listener => listener({ data }));
     window.mockPlanUpdate = () => {
@@ -93,7 +97,7 @@ try {
           let data = state;
           if (action.startsWith("updates.")) {
             if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
-            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.5.0"};
+            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.5.0",highlights:["Uma novidade da próxima versão."]};
             if(action === "updates.install") {
               updateState={...updateState,phase:"downloading",progress:40};
               window.emit({event:"updates",data:updateState});
@@ -409,15 +413,17 @@ try {
   await page.setViewportSize({width:760,height:690});
   await page.getByRole("tab",{name:"Ajustes"}).click();
   const updater=page.getByRole("region",{name:"Atualizações"});
-  await updater.getByText("Versão instalada 1.4.0").waitFor();
+  await updater.getByText("Versão instalada 1.4.1").waitFor();
   const periodic=updater.getByRole("switch",{name:"Verificar a cada hora"});
   await periodic.click();
   await updater.locator('[aria-labelledby="updates-periodic"][aria-checked="false"]').waitFor();
   await updater.getByRole("button",{name:"Verificar agora"}).click();
+  await updater.getByText("Uma novidade da próxima versão.").waitFor();
   const upgrade=page.getByRole("button",{name:"Nova versão 1.5.0 disponível"});
   await upgrade.click();
   const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.5.0?"});
   await confirm.getByText(/reiniciar assim que/).waitFor();
+  await confirm.getByText("Uma novidade da próxima versão.").waitFor();
   await confirm.screenshot({path:resolve(out,"update-confirmation.png")});
   await confirm.getByRole("button",{name:"Agora não"}).click();
   assert.equal(await page.evaluate(()=>window.mockRequestLog.some(event=>event.action==="updates.install")),false);
@@ -426,6 +432,14 @@ try {
   await confirm.getByRole("progressbar",{name:"Progresso do download"}).waitFor();
   await confirm.getByText("Reiniciando o Companion…").waitFor();
   assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.5.0"}]);
+  // Simulate a fresh renderer seeing the successful update receipt at startup.
+  await page.reload();
+  await page.getByRole("button",{name:"Novo personagem"}).waitFor();
+  await page.evaluate(()=>window.mockUpdatedCompanion());
+  const installed=page.getByRole("alertdialog",{name:"Regexile Companion 1.4.1"});
+  await installed.getByText(/Veja o que mudou/).waitFor();
+  await installed.getByRole("button",{name:"Tudo certo"}).click();
+  await installed.waitFor({state:"hidden"});
   assert.deepEqual(issues, []);
   console.log("Companion · MCP remoto, foco de build, equipamento, navegação, rolagem da árvore e Axe");
 } finally {

@@ -21,6 +21,9 @@ namespace Regexile {
       Require(latest!=null && latest.Version==new Version(1,10,0),"Only verified stable releases should win by version.");
       Require(latest.Url.Host=="github.com"&&latest.Url.AbsolutePath.StartsWith("/SCamposs/regexile/"),"Asset location must be pinned.");
       Require(CompanionUpdates.Select("["+release("1.3.0",false,digest)+"]",new Version(1,3,0))==null,"Do not offer an installed or older release.");
+      var notes=CompanionUpdates.ReadHighlights("- Old bullets\n## Novidades\n- **Atualiza** o `app`.\n```\n- Blocked\n```\n- Próxima mudança\n## Instalação\n- Fora das notas");
+      Require(notes.Length==2 && notes[0]=="Atualiza o app."&&notes[1]=="Próxima mudança","Keep only release highlights outside code fences.");
+      Require(CompanionUpdates.ReadHighlights("Resumo\n- Novidade sem cabeçalho").Length==1,"Allow older release notes without the heading.");
 
       var zip=Path.Combine(work,"release.zip");
       ZipFile.CreateFromDirectory(payload,zip);
