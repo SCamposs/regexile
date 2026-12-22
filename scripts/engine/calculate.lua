@@ -3,6 +3,8 @@ arg = {}
 package.path = "./?.lua;../runtime/lua/?.lua;../runtime/lua/?/init.lua"
 package.cpath = "../runtime/?.dll"
 local xml = io.read("*a")
+local requestedPassives, payload = xml:match("^REGEXILE_TREE_CHECK:([%d,]*)\n(.*)$")
+if requestedPassives then xml = payload end
 local budget, objective, body = xml:match("^REGEXILE_PASSIVES:([1-5]):(%a+)\n(.*)$")
 if budget then
   assert(objective == "damage" or objective == "defence", "objective")
@@ -78,6 +80,7 @@ local result = {
   classInternalId = tostring(character.integerId),
   ascendancyInternalId = ascendancy and ascendancy.internalId or "",
   passives = {},
+  unresolvedPassives = {},
   gems = {},
   gear = {},
   metrics = {},
@@ -88,6 +91,10 @@ for id, node in pairs(spec.allocNodes) do
   if not (node.isGrantedPassive and node.isFreeAllocate) then
     table.insert(result.passives, { id = id, weapon = spec.nodes[id].allocMode or 0 })
   end
+end
+for id in (requestedPassives or ""):gmatch("%d+") do
+  id = tonumber(id)
+  if not spec.nodes[id] then table.insert(result.unresolvedPassives, id) end
 end
 
 -- Compare the original sockets before temporary buffs, gem bonuses and corruption.
@@ -104,6 +111,8 @@ for index, gem in ipairs(group and group.gemList or {}) do
     effectId = granted and granted.id or "",
     level = gem.level or 0, quality = gem.quality or 0,
     enabled = gem.enabled == true, support = granted and granted.support == true or false,
+    grantedItemId = index == 1 and group.sourceItem and group.sourceItem.id and tostring(group.sourceItem.id) or nil,
+    grantedSlot = index == 1 and group.sourceItem and group.slot or nil,
     applied = applied,
   })
 end

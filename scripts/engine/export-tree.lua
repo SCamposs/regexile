@@ -20,6 +20,8 @@ for _, value in pairs(tree.nodes) do
       id = value.id, name = value.dn or "", key = value.iname or tostring(value.id),
       x = value.x, y = value.y, type = kind[value.type] or value.type,
       stats = value.sd or {}, out = {},
+      planEligible = (value.type == "Normal" or value.type == "Notable" or value.type == "Keystone" or value.type == "Socket")
+        and not (value.ascendancyName or value.isGrantedPassive or value.isMultipleChoiceVariant or value.isSwitchable or value.isMastery),
     }
     table.insert(nodes, node)
     byId[node.id] = node

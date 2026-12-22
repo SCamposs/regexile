@@ -131,7 +131,7 @@ try {
     command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
   assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),[
-    "get_current_character","refresh_current_build","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
+    "get_current_character","refresh_current_build","search_passive_nodes","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
     "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
   ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
@@ -205,7 +205,32 @@ try {
   const publish=()=>client.callTool({name:"publish_build_recommendations",arguments:report});
   assert.ok(!(await publish()).isError);
   assert.equal(request({action:"recommendations.read"}).report?.summary,report.summary);
+  const node=paths.paths[0];
+  const priorities=[{nodeId:node.nodeId,reason:"Prioridade de defesa após comparar rotas."}];
+  const planInput={revision,strategy:"independent",pointBudget:5,priorities};
+  const deniedPlan=await client.callTool({name:"publish_passive_plan",arguments:planInput});
+  assert.equal(deniedPlan.isError,true);
+  assert.match(deniedPlan.content[0].text,/Autorize Sugestões na árvore/);
+  request({action:"characterPassivePlanAccess",enabled:true});
+  const plan=await call("publish_passive_plan",planInput);
+  assert.equal(plan.simulation,"not_run");
+  assert.equal(plan.priorities[0].path.at(-1),node.nodeId);
+  assert.equal(request({action:"characterState"}).passivePlan.points,plan.priorities[0].path.length-1);
+  const remotePlanClient=new Client({name:"regexile-remote-plan",version:"1.0.0"});
+  refreshClients.push(remotePlanClient);
+  await remotePlanClient.connect(new StdioClientTransport({
+    command:process.execPath,args:[join(folder,"mcp.cjs"),"--remote",created.activeId],cwd:process.cwd(),env:local,
+  }));
+  const search=await remotePlanClient.callTool({name:"search_passive_nodes",arguments:{query:`#${node.nodeId}`}});
+  assert.ok(!search.isError,search.content[0]?.text);
+  const remoteResult=JSON.parse(search.content[0].text);
+  assert.equal(remoteResult.nodes[0].id,node.nodeId);
+  const remoteSaved=await remotePlanClient.callTool({name:"publish_passive_plan",arguments:{...planInput,revision:remoteResult.revision}});
+  assert.ok(!remoteSaved.isError,remoteSaved.content[0]?.text);
+  assert.deepEqual(request({action:"characterState"}).passivePlan.priorities[0].path,
+    JSON.parse(remoteSaved.content[0].text).priorities[0].path);
   request({action:"characterClearFocus",profileId:created.activeId});
+  assert.equal(request({action:"characterState"}).passivePlan,null);
   assert.equal((await publish()).isError,true);
   await checkManagedRefresh(created.activeId,code,improved);
   request({action:"characterAccess",enabled:false});

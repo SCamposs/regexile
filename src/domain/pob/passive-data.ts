@@ -10,6 +10,7 @@ export interface Passive {
   stats: string[];
   icon?: [number, number, number, number];
   out: number[];
+  planEligible?: boolean;
 }
 
 export interface PassiveIndex {

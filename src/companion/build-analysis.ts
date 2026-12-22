@@ -55,7 +55,7 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
   if(data.action==="build.tree") {
     if (extraCharms) return {ok:true,status:"unavailable" as const,reason:extraCharms};
     const paths=await recommendPassives(build,{
-      budget:data.budget,objective:data.objective,allowUnmodelledExisting:true,
+      budget:data.budget,objective:data.objective,allowUnmodelledExisting:true,allowUnresolvedPassives:true,
     },AbortSignal.timeout(options.treeTimeoutMs ?? 100_000));
     await verifySnapshot();
     return {ok:true,...paths};
@@ -76,7 +76,7 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
 
   const engine=engineInfo();
   const baseline=extraCharms ? {status:"unavailable" as const,reason:extraCharms} :
-    await simulate(build,[],AbortSignal.timeout(27_000),{allowUnmodelledExisting:true});
+    await simulate(build,[],AbortSignal.timeout(27_000),{allowUnmodelledExisting:true,allowUnresolvedPassives:true});
   await verifySnapshot();
   const activeItems=build.itemSets.find(set=>set.id===build.active.itemSetId);
   const usableSlots=new Set(activeItems?.slots.filter(slot=>!slot.weaponSet || slot.weaponSet===build.active.weaponSet).map(slot=>slot.name));
@@ -94,6 +94,7 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
     metrics:baseline.status==="calculated"?baseline.baseline.metrics:null,
     metricsError:baseline.status==="unavailable"?baseline.reason:undefined,
     unmodelledSlots:baseline.status==="calculated"?baseline.unmodelledSlots:undefined,
+    unresolvedPassives:baseline.status==="calculated"?baseline.unresolvedPassives:undefined,
     limitations:baseline.status==="calculated"?baseline.limitations:undefined,
   };
 }

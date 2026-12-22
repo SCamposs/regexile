@@ -161,6 +161,17 @@ export function Setup({ state, act, busy }: {
         <Button className="action" onClick={() => void request("remote.help", { page: "local-guide" })}>Guia do MCP local</Button>
       </Disclosure>}
     </section>
+    <section className="setup-section" aria-labelledby="mcp-plan-title">
+      <div className="section-heading mcp-setting">
+        <div><h2 id="mcp-plan-title">Sugestões na árvore</h2>
+          <p id="mcp-plan-scope">Permite ao Codex e ao ChatGPT salvar prioridades de passivas para o personagem selecionado.</p></div>
+        <Switch.Root className="mcp-switch" aria-labelledby="mcp-plan-title" aria-describedby="mcp-plan-scope"
+          checked={state.passivePlanEnabled===true} disabled={busy || !state.active}
+          onCheckedChange={enabled=>void act("characterPassivePlanAccess",{enabled})}>
+          <Switch.Thumb className="mcp-switch-thumb" />
+        </Switch.Root>
+      </div>
+    </section>
     <RemoteMcp active={state.active} />
     <footer className="companion-attribution">
       <p>Regexile Companion é um projeto independente, sem afiliação ou endosso da Grinding Gear Games.</p>

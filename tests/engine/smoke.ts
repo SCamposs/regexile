@@ -81,6 +81,21 @@ test("PoB2 ranks connected passive paths without modifying the original tree", a
   assert.equal(invalid.status, "unavailable");
 });
 
+test("an unresolved passive is labelled partial only when the caller permits it",async()=>{
+  const xml=readFileSync("tests/pob/ice-shot.xml","utf8").replace('nodes="1140,13828,38143,46990,50459,56651"',
+    'nodes="1140,13828,38143,46990,50459,56651,7855"')
+    .replace(/(<Spec [^>]*title="Endgame \{B\}"[\s\S]*?<Overrides>)/,
+      '$1<VariantOverride nodeId="7855" effectId="UnknownVariant"/>');
+  const imported=parsePob(xml);
+  const strict=await recommendPassives(imported);
+  assert.equal(strict.status,"unavailable");
+  assert.match(strict.status==="unavailable"?strict.reason:"",/changed passive nodes/);
+  const partial=await recommendPassives(imported,{allowUnresolvedPassives:true});
+  assert.ok(partial.status==="calculated",JSON.stringify(partial));
+  assert.deepEqual(partial.unresolvedPassives,[7855]);
+  assert.match(partial.limitations,/Partial estimate/);
+});
+
 test("a socketed jewel with an unmodelled modifier only permits a labelled partial estimate", async () => {
   const xml = readFileSync("tests/pob/ice-shot.xml", "utf-8");
   const jewel = [

@@ -1,4 +1,5 @@
 import type { BuildFocus } from "../../src/companion/build-focus";
+import type { PassivePlan } from "../../src/companion/passive-plan";
 import type { PobTree } from "../../src/domain/pob/types";
 
 export type Profile = { id: string; label: string };
@@ -29,6 +30,8 @@ export type CharacterState = {
   analysisEnabled?: boolean;
   editingEnabled?: boolean;
   refreshEnabled?: boolean;
+  passivePlanEnabled?: boolean;
+  passivePlan?: PassivePlan | null;
   notice?: string;
   mcpCommand?: string;
   pobNotice?: string;
@@ -54,6 +57,7 @@ export type BuildAnalysis = {
   metrics:BuildMetrics|null;
   metricsError?:string;
   unmodelledSlots?:string[];
+  unresolvedPassives?:number[];
   limitations?:string;
 };
 export type BuildComparison = { before:BuildMetrics; after:BuildMetrics; delta:BuildMetrics; limitations:string };
@@ -61,7 +65,7 @@ export type BuildTreeAnalysis =
   | { status:"calculated"; paths:{
       nodeId:number; path:number[]; points:number; changes:Record<string,number|undefined>; attributes:number[];
       metric:string; percent:number; percentPerPoint:number; dpsPercent?:number; dpsPercentPerPoint?:number;
-    }[]; examined:number; eligible:number; limitations:string; unmodelledSlots?:string[] }
+    }[]; examined:number; eligible:number; limitations:string; unmodelledSlots?:string[]; unresolvedPassives?:number[] }
   | { status:"unavailable"; reason:string };
 
 type Response =

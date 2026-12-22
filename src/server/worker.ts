@@ -35,9 +35,11 @@ const output = z.strictObject({
   sourceIndex: z.int(), mainActiveSkill: z.int(), effectId: z.string(), gemId: z.string(), variantId: z.string(),
   level: z.int(), classInternalId: z.string(), ascendancyInternalId: z.string(),
   passives: z.array(z.strictObject({ id: z.int(), weapon: z.int() })),
+  unresolvedPassives: z.array(z.int().positive()),
   gems: z.array(z.strictObject({
     gemId: z.string(), variantId: z.string(), effectId: z.string(),
     level: z.int(), quality: z.int(), enabled: z.boolean(), support: z.boolean(), applied: z.boolean(),
+    grantedItemId: z.string().optional(), grantedSlot: z.string().optional(),
   })),
   gear: z.array(z.strictObject({ slot: z.string(), itemId: z.string(), partial: z.boolean(), nodeId: z.int().optional() })),
   recommendations: z.strictObject({
@@ -65,10 +67,11 @@ export function engineInfo(): { name: string; version: string; revision: string;
     !process.env.VERCEL && process.env.REGEXILE_ENGINE !== "off" && runtime.every(file => existsSync(file)) && matchesRelease() };
 }
 
-function evaluate(xml: string, signal?: AbortSignal, passives?: PassiveRequest) {
+function evaluate(xml: string, tree: PobTree, signal?: AbortSignal, passives?: PassiveRequest) {
   if (signal?.aborted) throw new Error("Calculation cancelled.");
   const {host, script, cwd, release} = runtimePaths();
-  const input = passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}\n${xml}` : xml;
+  const check = `REGEXILE_TREE_CHECK:${tree.nodes.join(",")}\n`;
+  const input = check + (passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}\n${xml}` : xml);
   const key = createHash("sha256").update(release.revision).update(host).update(input).digest("hex");
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
@@ -95,13 +98,19 @@ function evaluate(xml: string, signal?: AbortSignal, passives?: PassiveRequest) 
   });
 }
 
-function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>) {
+function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>, allowUnresolvedPassives = false) {
   const { classInternalId, ascendancyInternalId } = tree.attributes;
   if ((classInternalId !== undefined && result.classInternalId !== classInternalId) ||
       (ascendancyInternalId !== undefined && result.ascendancyInternalId !== ascendancyInternalId)) {
     throw new Error("PoB2 selected a different class or ascendancy. Check the active tree.");
   }
   const expected = allocations(tree);
+  const unresolved = new Set(result.unresolvedPassives);
+  if (allowUnresolvedPassives) for (const id of unresolved) {
+    // The engine confirmed these IDs do not exist in its loaded spec, even if the
+    // imported snapshot includes a variant on one of them. Keep the estimate partial.
+    if (expected.get(id) === 0 && !tree.jewels.some(socket => socket.nodeId === id)) expected.delete(id);
+  }
   if (expected.size !== result.passives.length || result.passives.some(node => expected.get(node.id) !== node.weapon)) {
     throw new Error("PoB2 changed passive nodes or their weapon assignments. Check the active tree in PoB2.");
   }
@@ -119,15 +128,19 @@ function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>) {
   }
 }
 
-function validateGems(result: Result, group: PobSkillGroup) {
+function validateGems(result: Result, group: PobSkillGroup, projection: Projection) {
   for (const [index, gem] of group.gems.entries()) {
     if (!gem.enabled) continue;
     const actual = result.gems[index];
+    // Imported item skills can carry level 1 as a placeholder. Verify the
+    // granting item in the projected slot before accepting its computed level.
+    const itemLevel = index === 0 && gem.level === 1 && actual?.grantedItemId && actual.grantedSlot &&
+      actual.grantedSlot === group.attributes.slot && projection.slots.get(actual.grantedSlot) === actual.grantedItemId;
     if (!actual?.enabled || !actual.effectId ||
         (gem.gemId && actual.gemId !== gem.gemId) ||
         (gem.attributes.variantId && actual.variantId !== gem.attributes.variantId) ||
         (gem.attributes.skillId && actual.effectId !== gem.attributes.skillId) ||
-        (gem.level !== null && actual.level !== gem.level) ||
+        (gem.level !== null && actual.level !== gem.level && !itemLevel) ||
         (gem.quality !== null && actual.quality !== gem.quality)) {
       throw new Error("PoB2 could not confirm every enabled gem in the main group. Check IDs, levels and quality.");
     }
@@ -138,7 +151,7 @@ function validateGems(result: Result, group: PobSkillGroup) {
 }
 
 function validate(result: Result, projection: Projection, build: PobBuild, tree: PobTree, group: PobSkillGroup, required: Set<string>,
-  unmodelled?: Set<string>, strictSlots: ReadonlySet<string> = new Set()) {
+  unmodelled?: Set<string>, strictSlots: ReadonlySet<string> = new Set(), allowUnresolvedPassives = false) {
   const fields = ["itemSetId", "skillSetId", "treeId", "configSetId", "weaponSet", "mainSkillId"] as const;
   if (result.selectedWeaponSet !== build.active.weaponSet || fields.some(key => result[key] !== build.active[key])) {
     throw new Error("PoB2 selected a different context. Resolve the loadout and skill weapon set first.");
@@ -146,7 +159,7 @@ function validate(result: Result, projection: Projection, build: PobBuild, tree:
   if (result.level !== build.level) {
     throw new Error("PoB2 recalculated a different character level. Re-export the build with a fixed level.");
   }
-  validateTree(result, tree, unmodelled);
+  validateTree(result, tree, unmodelled, allowUnresolvedPassives);
   // The engine can substitute an unarmed attack without changing mainSocketGroup.
   // The worker only returns a positive sourceIndex for a gem belonging to that group.
   const gem = group.gems[result.sourceIndex - 1];
@@ -157,7 +170,7 @@ function validate(result: Result, projection: Projection, build: PobBuild, tree:
       || (effect && result.mainActiveSkill === 1 && effect !== result.effectId)) {
     throw new Error("PoB2 could not confirm the intended main skill. Check the selected group, gem and weapon.");
   }
-  validateGems(result, group);
+  validateGems(result, group, projection);
   const gear = new Map(result.gear.map(item => [item.slot, item]));
   for (const name of required) {
     const actual = gear.get(name);
@@ -179,14 +192,14 @@ function report(result: Result) {
   return { skill, itemSetId, skillSetId, treeId, configSetId, mainSkillId, weaponSet, metrics: { ...metrics } };
 }
 
-type EstimateOptions = { allowUnmodelledExisting?: boolean };
+type EstimateOptions = { allowUnmodelledExisting?: boolean; allowUnresolvedPassives?: boolean };
 
 function describeUnmodelled(slots: readonly string[]) {
   return slots.length ? " Partial estimate. PoB2 did not model all modifiers on: " + slots.join(", ") + "." : "";
 }
 
 async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal,
-  { allowUnmodelledExisting, passives }: EstimateOptions & { passives?: PassiveRequest } = {}) {
+  { allowUnmodelledExisting, allowUnresolvedPassives, passives }: EstimateOptions & { passives?: PassiveRequest } = {}) {
   const engine = engineInfo();
   const unavailable = (reason: string) => ({ status: "unavailable" as const, engine, reason });
   if (signal?.aborted) return unavailable("Calculation cancelled.");
@@ -217,10 +230,12 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
     const unmodelled = allowUnmodelledExisting ? new Set<string>() : undefined;
     const original = engineProjection(build);
     const updated = engineProjection(build, changes);
-    const baseline = await evaluate(original.xml, signal, passives);
-    validate(baseline, original, build, tree, group, required, unmodelled, swapped);
-    const candidate = passives ? baseline : await evaluate(updated.xml, signal);
-    if (!passives) validate(candidate, updated, build, tree, group, required, unmodelled, swapped);
+    const baseline = await evaluate(original.xml, tree, signal, passives);
+    validate(baseline, original, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
+    const candidate = passives ? baseline : await evaluate(updated.xml, tree, signal);
+    if (!passives) validate(candidate, updated, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
+    if (baseline.unresolvedPassives.join(",") !== candidate.unresolvedPassives.join(","))
+      return unavailable("PoB2 could not compare the same passive context.");
     if (baseline.effectId !== candidate.effectId || baseline.sourceIndex !== candidate.sourceIndex ||
         baseline.skill !== candidate.skill || baseline.gemId !== candidate.gemId || baseline.variantId !== candidate.variantId)
       return unavailable("PoB2 changed the calculated skill. Check granted skills before comparing.");
@@ -228,10 +243,12 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
       baseline.metrics[metric] === undefined || candidate.metrics[metric] === undefined);
     const unmodelledSlots = [...(unmodelled ?? [])];
     return { status: "calculated" as const, engine, baseline: report(baseline), candidate: report(candidate), unmodelledSlots,
+      unresolvedPassives: baseline.unresolvedPassives,
       recommendations: baseline.recommendations,
       limitations: (omitted.length ? `Unavailable metrics · ${omitted.join(", ")}. ` : "") +
         "PoB2 main skill only. TotalDPS is the configured skill output. Burst, secondary projectiles, triggers, freeze uptime and proc overlap need separate review." +
-        describeUnmodelled(unmodelledSlots) };
+        describeUnmodelled(unmodelledSlots) + (baseline.unresolvedPassives.length ?
+          ` Partial estimate. The installed PoB2 could not model ${baseline.unresolvedPassives.length} imported passive IDs.` : "") };
   } catch (error) {
     return unavailable(error instanceof Error ? error.message : "PoB2 could not complete this calculation.");
   } finally { busy = false; }
@@ -240,8 +257,9 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
 export async function simulate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal, options?: EstimateOptions) {
   const result = await calculate(build, changes, signal, options);
   if (result.status === "unavailable") return result;
-  const { status, engine, baseline, candidate, limitations, unmodelledSlots } = result;
-  return { status, engine, baseline, candidate, limitations, ...(unmodelledSlots.length ? { unmodelledSlots } : {}) };
+  const { status, engine, baseline, candidate, limitations, unmodelledSlots, unresolvedPassives } = result;
+  return { status, engine, baseline, candidate, limitations, ...(unmodelledSlots.length ? { unmodelledSlots } : {}),
+    ...(unresolvedPassives.length ? { unresolvedPassives } : {}) };
 }
 
 export async function recommendPassives(build: PobBuild, options: EstimateOptions & { budget?: number; objective?: PassiveRequest["objective"] } = {}, signal?: AbortSignal) {
@@ -255,8 +273,9 @@ export async function recommendPassives(build: PobBuild, options: EstimateOption
   if (!result.recommendations) return { status: "unavailable" as const, engine: result.engine, reason: "The installed engine does not support passive analysis." };
   return {
     status: "calculated" as const, engine: result.engine, ...structuredClone(result.recommendations),
-    unmodelledSlots: result.unmodelledSlots,
+    unmodelledSlots: result.unmodelledSlots, unresolvedPassives: result.unresolvedPassives,
     limitations: "Paths are ranked by improvement per shared passive point for the configured build. Attribute travel nodes are simulated as Strength. Ascendancy, weapon-set allocations, jewel effects and other choice nodes require separate review." +
-      describeUnmodelled(result.unmodelledSlots),
+      describeUnmodelled(result.unmodelledSlots) + (result.unresolvedPassives.length ?
+        ` Partial estimate. ${result.unresolvedPassives.length} imported passive IDs are missing in the installed PoB2.` : ""),
   };
 }

@@ -207,7 +207,8 @@ namespace Regexile {
           case "characterSetFocus": case "characterClearFocus":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
           case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
-          case "characterEditsAccess": case "characterRefreshAccess": case "buildApprove": case "buildReject": case "buildUndo":
+          case "characterEditsAccess": case "characterRefreshAccess": case "characterPassivePlanAccess":
+          case "characterClearPassivePlan": case "buildApprove": case "buildReject": case "buildUndo":
           case "buildRestore": case "buildReconcile": break;
           default: throw new InvalidDataException();
         }

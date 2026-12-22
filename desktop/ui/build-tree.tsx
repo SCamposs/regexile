@@ -1,11 +1,16 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
+import { Switch } from "@base-ui/react/switch";
 import { LocateFixed, Minus, Plus, Scan, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   allocations, effectiveAllocation, indexPassives, searchPassives, type Passive, type PassiveIndex,
 } from "../../src/domain/pob/passive-data";
 import type { PobTree } from "../../src/domain/pob/types";
+import type { BuildFocus } from "../../src/companion/build-focus";
+import type { PassivePlan } from "../../src/companion/passive-plan";
+import { compareFocusTree, focusTreeAllocations } from "../../src/companion/focus-tree";
+import { ChoiceSelect } from "./controls";
 import "./build-tree.css";
 
 export type TreeRecommendation = {
@@ -19,6 +24,7 @@ export type TreeRecommendation = {
   percentPerPoint?: number;
   dpsPercent?: number;
   dpsPercentPerPoint?: number;
+  reason?: string;
 };
 
 type BuildTreeProps = {
@@ -29,6 +35,9 @@ type BuildTreeProps = {
   busy?: boolean;
   requestRecommendations?: () => void;
   initialNode?: number;
+  focus?: BuildFocus;
+  level?: number | null;
+  plan?: PassivePlan;
 };
 
 type View = { x: number; y: number; scale: number };
@@ -44,6 +53,10 @@ type Display = {
   recommendations: Map<number, number>;
   path: readonly number[];
   selected: number;
+  focus?: ReturnType<typeof compareFocusTree>;
+  target: ReadonlyMap<number, number>;
+  planned: boolean;
+  completed: ReadonlySet<number>;
 };
 
 const sprite = "./game-assets/poe2-passives-1-0.webp";
@@ -55,6 +68,7 @@ const maxSearchResults = 24;
 const emptyRecommendations: readonly TreeRecommendation[] = [];
 const cap = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const connectorKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+const colors = { plan:"#dbb9ff", simulation:"#8be0cc", target:"#9bbdff", outside:"#e19b94", reassign:"#ebc49a" };
 
 function bounds(nodes: readonly Passive[]): Box {
   return nodes.reduce((box, node) => ({
@@ -124,16 +138,26 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
     ctx.lineTo(x(b), y(b));
   };
   ctx.lineCap = "round";
-  for (const allocated of [false, true]) {
-    ctx.strokeStyle = allocated ? "#c9a85e" : "#3b414c";
-    ctx.lineWidth = allocated ? 2.1 : .75;
+  const focus = ui.focus;
+  const edgeStyle = (a: Passive,b: Passive) => {
+    if (active(a.id) && active(b.id)) return focus && (focus.outside.has(a.id) || focus.outside.has(b.id)) ? "outside" : "allocated";
+    if (focus && ui.target.has(a.id) && ui.target.has(b.id) &&
+        (focus.missing.has(a.id) || focus.missing.has(b.id) || focus.reassigned.has(a.id) || focus.reassigned.has(b.id))) return "target";
+    return "base";
+  };
+  for (const style of ["base", "allocated", "target", "outside"] as const) {
+    ctx.strokeStyle = style==="base" ? "#3b414c" : style==="allocated" ? "#c9a85e" : colors[style];
+    ctx.lineWidth = style==="base" ? .75 : 2.1;
+    ctx.setLineDash(style==="outside" ? [2,5] : []);
     ctx.beginPath();
     for (const [a, b] of ui.graph.edges) {
-      if ((active(a.id) && active(b.id)) === allocated && (visible(a) || visible(b))) trace(a, b);
+      if ((visible(a) || visible(b)) && edgeStyle(a,b)===style) trace(a, b);
     }
     ctx.stroke();
   }
-  ctx.strokeStyle = "#8be0cc";
+  ctx.setLineDash([]);
+  const pathColor = ui.planned ? colors.plan : colors.simulation;
+  ctx.strokeStyle = pathColor;
   ctx.lineWidth = 3;
   ctx.beginPath();
   for (let index = 1; index < ui.path.length; index++) {
@@ -146,7 +170,9 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
   for (const node of ui.graph.nodes) {
     if (!visible(node)) continue;
     const cx = x(node), cy = y(node), r = radius(node, view.scale);
-    const color = active(node.id) ? "#d7b773" : ui.allocated.has(node.id) ? "#ac9379" : "#69717e";
+    const outside = focus?.outside.has(node.id), needed = focus?.missing.has(node.id), reassigned = focus?.reassigned.has(node.id);
+    const color = outside ? colors.outside : needed ? colors.target : reassigned ? colors.reassign :
+      active(node.id) ? "#d7b773" : ui.allocated.has(node.id) ? "#ac9379" : "#69717e";
     const ring = (size: number) => {
       ctx.beginPath();
       ctx.arc(cx, cy, size, 0, 2 * Math.PI);
@@ -157,34 +183,52 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
     if (texture && node.icon && r >= 4) {
       ctx.save();
       ctx.clip();
-      ctx.globalAlpha = active(node.id) || path.has(node.id) ? 1 : .56;
+      ctx.globalAlpha = active(node.id) || needed || path.has(node.id) ? 1 : .56;
       ctx.drawImage(texture, ...node.icon, cx - r, cy - r, r * 2, r * 2);
       ctx.restore();
     }
     ctx.strokeStyle = color;
-    ctx.lineWidth = active(node.id) ? 1.6 : .8;
-    if (ui.allocated.has(node.id) && !active(node.id)) ctx.setLineDash([2, 2]);
+    ctx.lineWidth = needed || reassigned || active(node.id) ? 1.8 : .8;
+    if (outside || (ui.allocated.has(node.id) && !active(node.id))) ctx.setLineDash([2, 2]);
     ctx.stroke();
     ctx.setLineDash([]);
 
     const rank = ui.recommendations.get(node.id);
+    const completed = ui.completed.has(node.id);
     if (rank || path.has(node.id) || node.id === ui.selected) {
       ring(r + (rank || node.id === ui.selected ? 5 : 2.4));
-      ctx.strokeStyle = node.id === ui.selected ? "#fff1c7" : "#8be0cc";
+      ctx.strokeStyle = completed ? "#a898bd" : rank ? pathColor : node.id === ui.selected ? "#fff1c7" : pathColor;
       ctx.lineWidth = rank || node.id === ui.selected ? 2 : 1;
       ctx.stroke();
     }
-    if (rank && view.scale > .022) {
-      ctx.font = "600 10px Segoe UI, sans-serif";
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#1e514a";
-      ctx.beginPath();
-      ctx.arc(cx + r + 6, cy - r - 5, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#dbfff7";
-      ctx.fillText(String(rank), cx + r + 6, cy - r - 5);
-    }
+  }
+  if (view.scale <= .022) return true;
+  const targets = [...ui.recommendations].flatMap(([id, rank])=>{
+    const node=ui.graph.byId.get(id);
+    return node && visible(node) ? [{x:x(node),y:y(node),r:radius(node,view.scale),rank}] : [];
+  });
+  const occupied = [...targets];
+  ctx.font = "650 10px Segoe UI, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  for (const target of targets) {
+    const offset=target.r+13;
+    const choices=[[1,-1],[-1,-1],[1,1],[-1,1],[0,-1],[0,1]].map(([dx,dy])=>({
+      x:target.x+dx*offset,y:target.y+dy*offset,r:8,
+    }));
+    const badge=choices.find(pos=>pos.x>=8&&pos.x<=w-8&&pos.y>=8&&pos.y<=h-8&&
+      occupied.every(other=>Math.hypot(other.x-pos.x,other.y-pos.y)>=other.r+pos.r+2));
+    if (!badge) continue;
+    occupied.push({...badge,rank:target.rank});
+    ctx.beginPath();
+    ctx.arc(badge.x,badge.y,badge.r,0,Math.PI*2);
+    ctx.fillStyle=ui.planned ? "#594276" : "#1e514a";
+    ctx.fill();
+    ctx.strokeStyle=pathColor;
+    ctx.lineWidth=1;
+    ctx.stroke();
+    ctx.fillStyle=ui.planned ? "#fbf0ff" : "#dbfff7";
+    ctx.fillText(String(target.rank),badge.x,badge.y);
   }
   return true;
 }
@@ -343,8 +387,8 @@ const statsLabels: Record<string, string> = {
   ChaosResist: "Res. caos", Str: "Força", Dex: "Destreza", Int: "Inteligência",
 };
 
-function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponSet = null, initialNode,
-  status, busy, requestRecommendations }: BuildTreeProps & { tree: PobTree; graph: PobGraph }) {
+function Explorer({ tree, graph, recommendations: simulated = emptyRecommendations, weaponSet = null, initialNode,
+  status, busy, requestRecommendations, focus, level=null, plan }: BuildTreeProps & { tree: PobTree; graph: PobGraph }) {
   const owned = useMemo(() => allocations(tree), [tree]);
   const world = useMemo(() => bounds(graph.nodes), [graph]);
   const first = (initialNode===undefined ? undefined : graph.byId.get(initialNode)) ??
@@ -356,11 +400,39 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
   const [query, setQuery] = useState("");
   const [chosenRoute, setRoute] = useState<number>();
   const [limit, setLimit] = useState(maxSearchResults);
+  const [showFocus,setShowFocus] = useState(false);
+  const [stage,setStage] = useState<number>();
+  const focusLevel = stage ?? plan?.focusLevel ?? level;
+  const visible = useMemo(()=>new Set(graph.nodes.filter(node=>node.type!=="Class start"&&node.type!=="Ascendancy").map(node=>node.id)),[graph]);
+  const target = useMemo(()=>focusTreeAllocations(focus,focusLevel),[focus,focusLevel]);
+  const canCompare = [...target.keys()].some(id=>visible.has(id));
+  const difference = useMemo(()=>showFocus && canCompare ? compareFocusTree(owned,target,visible):undefined,[showFocus,canCompare,owned,target,visible]);
+  const stageLevels = useMemo(()=>{
+    if (focus?.source!=="planner") return [];
+    const levels=new Set([level,plan?.focusLevel].filter(value=>value!=null));
+    for (const {level_interval:range} of focus.passives) {
+      if (typeof range==="number" && range>0) levels.add(range);
+      if (Array.isArray(range)) {
+        if (range[0]>0) levels.add(range[0]);
+        if (range[1]<100) levels.add(range[1]+1);
+      }
+    }
+    return [...levels].sort((a,b)=>a-b).map(value=>({value:String(value),label:`Nível ${value}`}));
+  },[focus,level,plan?.focusLevel]);
+  const recommendations = useMemo<readonly TreeRecommendation[]>(()=>plan ?
+    plan.priorities.map(item=>({...item,changes:{}})):simulated,[plan,simulated]);
+  const consecutiveTotal = useMemo(()=>recommendations.reduce<number[]>((sums,item)=>{
+    sums.push((sums.at(-1)??0)+item.points);
+    return sums;
+  },[]),[recommendations]);
+  const progression = useMemo(()=>new Map(plan?.priorities.map(({nodeId,path})=>[nodeId,path.slice(1).filter(id=>owned.get(id)===0).length])),[plan,owned]);
+  const completed = useMemo(()=>new Set(plan?.priorities.filter(item=>progression.get(item.nodeId)===item.points).map(item=>item.nodeId)),[plan,progression]);
+  const spent = [...progression.values()].reduce((sum,points)=>sum+points,0);
   const ranks = useMemo(() => new Map(recommendations.map((item, i) => [item.nodeId, i + 1])), [recommendations]);
   const route = recommendations.find(item => item.nodeId === chosenRoute);
   const node = graph.byId.get(selected) ?? first;
-  const display = useMemo(() => ({ graph, allocated: owned, weaponSet, recommendations: ranks, path: route?.path ?? [], selected }),
-    [graph, owned, weaponSet, ranks, route, selected]);
+  const display = useMemo(() => ({ graph, allocated: owned, weaponSet, recommendations: ranks, path: route?.path ?? [], selected,
+    target, focus:difference, planned:!!plan, completed }),[graph, owned, weaponSet, ranks, route, selected, target, difference, plan, completed]);
   const matches = useMemo(() => query.trim() ? searchPassives(graph, owned, null, weaponSet, "all", query) : [],
     [graph, owned, query, weaponSet]);
   const selectedNodes = route?.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value)) ?? [];
@@ -378,7 +450,7 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
   function choose(id: number) {
     const recommendation = recommendations.find(item => item.nodeId === id);
     if (recommendation) focusRoute(recommendation);
-    else select(id);
+    else { select(id); setRoute(undefined); }
   }
   function showNode(target: Passive) {
     choose(target.id);
@@ -389,12 +461,28 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
   const allocationLabel = allocation === undefined ? "Não alocado" : allocation === 0 ? "Compartilhado" : `Conjunto de armas ${allocation}`;
   const missing = tree.nodes.filter(id => !graph.byId.has(id)).length;
 
-  return <section className="build-tree" aria-label="Árvore de passivas">
+  return <section className="build-tree" aria-label="Árvore de passivas" data-planned={!!plan}>
     <div className="build-tree-heading">
       <div><h2>Árvore de passivas</h2><p>{owned.size} {owned.size === 1 ? "alocação" : "alocações"} · {weaponSet ? `Conjunto ${weaponSet}` : "Conjunto de armas não informado"}</p></div>
-      <div className="build-tree-legend"><span>Alocado</span><span>Recomendado</span></div>
+      {focus && (canCompare || stageLevels.length>1) && <div className="build-tree-focus-controls">
+        {showFocus && stageLevels.length>1 && <ChoiceSelect label="Etapa do foco" value={focusLevel!==null?String(focusLevel):null}
+          items={stageLevels} onChange={value=>setStage(Number(value))} />}
+        <label><Switch.Root className="mcp-switch" aria-label="Comparar com o foco" checked={showFocus} onCheckedChange={setShowFocus}>
+          <Switch.Thumb className="mcp-switch-thumb" />
+        </Switch.Root><span>Comparar com o foco</span></label>
+      </div>}
     </div>
     {missing > 0 && <p className="build-tree-note">{missing} alocações não têm posição no mapa da versão 1.0.</p>}
+    <div className="build-tree-legend" aria-label="Legenda da árvore">
+          <span data-legend="allocated">Alocado</span>
+          {!!recommendations.length && <span data-legend="priority">{plan ? "Prioridade" : "Simulado"}</span>}
+          {difference && <>
+            <span data-legend="target">{difference.missing.size} a pegar</span>
+            <span data-legend="outside">{difference.outside.size} fora do foco</span>
+            {!!difference.reassigned.size && <span data-legend="reassign">{difference.reassigned.size} em outro conjunto</span>}
+          </>}
+          {showFocus && !canCompare && <span>O foco não tem nós reconhecidos nesta etapa.</span>}
+    </div>
     <div className="build-tree-grid">
       <div ref={map}>
         <TreeCanvas display={display} view={view} move={move} choose={choose}
@@ -403,6 +491,9 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
         <div className="build-tree-inspector" aria-live="polite">
           <NodeIcon node={node} />
           <div><h3>{node.name}</h3><p>{allocationLabel} · #{node.id}</p>
+            {difference?.missing.has(node.id) && <p>Falta alocar para seguir o foco.</p>}
+            {difference?.outside.has(node.id) && <p>Alocado fora do foco selecionado.</p>}
+            {difference?.reassigned.has(node.id) && <p>O foco usa outra alocação de conjunto de armas.</p>}
             {node.stats.length ? <ul>{node.stats.map((stat, i) => <li key={i}>{stat}</li>)}</ul> : null}
             {tree.jewels.some(jewel => jewel.nodeId === node.id) && <p>Joia encaixada neste nó.</p>}
           </div>
@@ -410,9 +501,14 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
       </div>
       <aside className="build-tree-sidebar" aria-label="Sugestões e busca de passivas">
         <div className="build-tree-sidebar-head">
-          <h3>Próximos pontos</h3>
+          <h3>{plan ? "Prioridades" : "Próximos pontos"}</h3>
           {requestRecommendations && <Button className="action" type="button" disabled={busy} onClick={requestRecommendations}>Recalcular</Button>}
         </div>
+        {plan && <p className="build-tree-plan-summary">{plan.strategy==="focus" ? `Seguindo o foco${plan.focusLevel ? ` · nível ${plan.focusLevel}` : ""}` : "Plano independente"}
+          <strong>{spent}/{plan.points} pts</strong></p>}
+        {plan && <div className="build-tree-plan-progress" role="progressbar" aria-label="Pontos do plano alocados"
+          aria-valuenow={spent} aria-valuemin={0} aria-valuemax={plan.points}><span style={{inlineSize:`${spent / plan.points * 100}%`}} /></div>}
+        {plan && <p className="build-tree-note">Caminhos verificados. Ganhos não simulados.</p>}
         {status && <p role="status" className="build-tree-note">{status}</p>}
         {recommendations.length > 0 && <ol className="build-tree-routes">
           {recommendations.map((item, index) => {
@@ -423,7 +519,9 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
               <Button type="button" onClick={() => focusRoute(item)} aria-pressed={route?.nodeId === item.nodeId} disabled={!target}>
                 <span className="build-tree-rank" aria-hidden>{index + 1}</span>
                 <span><strong>{target?.name ?? `Nó #${item.nodeId}`}</strong>
-                  <small>{item.points} {item.points === 1 ? "ponto" : "pontos"}
+                  <small>{completed.has(item.nodeId) ? "Concluído" : plan && progression.get(item.nodeId) ?
+                    `${item.points-(progression.get(item.nodeId)??0)} pts restantes` : `${item.points} ${item.points===1?"ponto":"pontos"}`}
+                    {plan && !completed.has(item.nodeId) && ` · ${consecutiveTotal[index]} no total`}
                     {gain !== undefined && ` · ${formatter.format(gain)}% ${metric}`}</small>
                 </span>
               </Button>
@@ -432,6 +530,7 @@ function Explorer({ tree, graph, recommendations = emptyRecommendations, weaponS
         </ol>}
         {route && <div className="build-tree-route-detail">
           <h3>Caminho selecionado</h3>
+          {route.reason && <p>{route.reason}</p>}
           <p>{selectedNodes.map(value => route.attributes?.includes(value.id) ? `${value.name} (Força)` : value.name).join(" → ")}</p>
           {route.percentPerPoint !== undefined && route.metric &&
             <p>{formatter.format(route.percentPerPoint)}% {statsLabels[route.metric] ?? route.metric} por ponto</p>}

@@ -68,6 +68,17 @@ try {
     let remote = remoteInitial;
     window.mockRequestLog = [];
     window.emit = data => listeners.forEach(listener => listener({ data }));
+    window.mockPlanUpdate = () => {
+      const importedAt=state.active.reference.capturedAt;
+      state={...state,active:{...state.active,focus:{source:"pob",label:"Foco de teste",treeVersion:"1_0",
+        nodes:[1140,15507,48401,35987,19470],weaponNodes:[],skills:[],equipment:[]}},passivePlan:{
+        strategy:"focus",focusLevel:null,importedAt,createdAt:importedAt,points:4,priorities:[
+          {nodeId:35987,path:[1140,15507,48401,35987],points:3,reason:"Mobilidade e defesa na primeira etapa."},
+          {nodeId:19470,path:[35987,19470],points:1,reason:"Finalize o grupo após Blur."},
+        ],
+      }};
+      window.emit({event:"state",data:state});
+    };
     const at = new Date().toISOString();
     let refreshes = 0;
     window.chrome ??= {};
@@ -101,6 +112,9 @@ try {
             data = state;
           } else if (action === "characterRefreshAccess") {
             state = { ...state, refreshEnabled:payload.enabled };
+            data = state;
+          } else if (action === "characterClearPassivePlan") {
+            state = { ...state, passivePlan:null };
             data = state;
           } else if (action === "characterPobLink") {
             state = { ...state, active:{...state.active,pobCharacter:payload.name} };
@@ -136,7 +150,7 @@ try {
               profileId:payload.profileId, importedAt:state.active.reference.capturedAt, engineAvailable:true,
               version:"0.26.0", level:44, skill:"Ice Shot", skillKey:"1", skills:[{id:"1",label:"Ice Shot"}],
               weaponSet:1, gear:[{slot:"Helmet",description:"Test Hat · 49 Life"}], metrics:{Life:669,TotalDPS:1200,FireResist:-33},
-              tree:{id:"1",title:"Principal",version:"1_0",nodes:[1140],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
+              tree:{id:"1",title:"Principal",version:"1_0",nodes:[1140,13828],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
             };
           } else if (action === "build.compare") {
             data = {before:{Life:669,FireResist:-33},after:{Life:706,FireResist:-42},delta:{Life:37,FireResist:-9}};
@@ -340,6 +354,27 @@ try {
   await page.screenshot({ path: resolve(out, "build-tree.png") });
   const buildAxe=await new AxeBuilder({page}).analyze();
   assert.deepEqual(buildAxe.violations.map(issue=>issue.id),[]);
+  await page.setViewportSize({width:1280,height:1000});
+  await page.evaluate(()=>window.mockPlanUpdate());
+  await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor();
+  const focusSwitch=page.getByRole("switch",{name:"Comparar com o foco"});
+  assert.equal(await focusSwitch.getAttribute("aria-checked"),"false");
+  assert.equal(await page.getByText("1 fora do foco",{exact:true}).count(),0);
+  await focusSwitch.click();
+  await page.getByText("1 fora do foco",{exact:true}).waitFor();
+  await page.getByText("4 a pegar",{exact:true}).waitFor();
+  await page.getByRole("button",{name:/Blur.*3 pontos/}).click();
+  await page.getByText("Mobilidade e defesa na primeira etapa.").waitFor();
+  const plannedTree=page.getByRole("region",{name:"Árvore de passivas"});
+  await plannedTree.screenshot({path:resolve(out,"build-tree-plan.png")});
+  const planAxe=await new AxeBuilder({page}).include(".build-tree").analyze();
+  assert.deepEqual(planAxe.violations.map(issue=>issue.id),[]);
+  await page.setViewportSize({width:390,height:670});
+  assert.equal(await viewport.evaluate(view=>view.scrollWidth<=view.clientWidth),true);
+  await focusSwitch.click();
+  await page.getByText("1 fora do foco",{exact:true}).waitFor({state:"hidden"});
+  await page.getByRole("button",{name:"Retirar plano"}).click();
+  await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor({state:"hidden"});
   await page.setViewportSize({width:330,height:590});
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   const remove = page.getByRole("button", { name:"Excluir perfil", exact:true });

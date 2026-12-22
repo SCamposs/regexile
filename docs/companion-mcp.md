@@ -7,7 +7,7 @@ O Companion fornece a ficha importada do PoB2, os alvos escolhidos no foco da bu
 | Integração | Onde usar | O que fica disponível |
 | --- | --- | --- |
 | MCP local | Codex e clientes MCP que iniciam servidores via stdio | Consultar, simular e salvar recomendações no Companion |
-| MCP remoto experimental | ChatGPT web ou outro cliente compatível com Secure MCP Tunnel | Consultar e simular para o perfil expressamente autorizado |
+| MCP remoto experimental | ChatGPT web ou outro cliente compatível com Secure MCP Tunnel | Consultar, simular e, com autorização adicional, atualizar a build e enviar planos de passivas |
 
 ## Itens, revisões e permissões
 
@@ -30,6 +30,14 @@ No ChatGPT, peça para consultar os detalhes ou comparar um item. O acesso via t
 Em **Ajustes → Atualização pelo MCP**, autorize o personagem selecionado. Tanto o cliente local autorizado quanto o túnel desse perfil podem usar `refresh_current_build`. Peça “Atualize minha build e avalie os próximos nós”. A ferramenta espera o PoB2 importar em segundo plano e salva a nova referência antes da análise. Trocar de perfil revoga a autorização.
 
 Se o PoB2 solicitar login, use **Build → Importar e avaliar** ou **Atualizar e reavaliar** para abrir a autorização da GGG no navegador padrão. Conclua o login e repita o pedido. O MCP só usa a sessão existente do PoB2. Uma falha preserva a última build importada.
+
+## Prioridades de passivas
+
+Ative **Ajustes → Sugestões na árvore** para receber um plano do Codex ou do ChatGPT no perfil selecionado. Use `search_passive_nodes` para confirmar os IDs, a etapa do foco e a revisão. `publish_passive_plan` envia até 24 prioridades ordenadas com um orçamento total de pontos. O Companion traça os caminhos conectados e conta cada ponto uma vez. Em modo `focus`, os novos pontos pertencem à etapa selecionada do foco. Em `independent`, o plano pode seguir outra rota de leveling.
+
+Em **Build → Árvore**, selecione uma prioridade para centralizar e inspecionar o caminho. **Comparar com o foco** sobrepõe os nós que faltam e pontilha as conexões em uso que saem do foco. A simulação do PoB2 fica em uma camada própria. Uma reimportação compatível atualiza o progresso do plano pelas alocações reais. Trocar o foco, aplicar uma correção no equipamento ou remover a base de uma rota limpa o plano. Nenhum ponto é alocado no jogo.
+
+Exemplo de pedido: “Monte uma rota de até 20 pontos para Radiance, mesmo que fuja do foco, e envie para a árvore do Companion.” A busca e o plano usam a geometria da árvore instalada. As estimativas do PoB2 sinalizam como parcial uma build com IDs importados ausentes do motor. Alocações conhecidas e seus conjuntos de armas continuam sujeitos à verificação estrita.
 
 A inspeção preserva texto de jogo dentro da gramática suportada e omite anotações, URLs, campos privados e linhas ambíguas. Um modificador reconhecido na inspeção pode ficar fora do motor. Variantes e valores condicionais continuam explícitos, e métricas salvas no snapshot original são históricas. Os slots numerados de charm 4–6 são exibidos se a importação os declarar. Enquanto o motor só calcular os três slots numerados que conhece, a simulação de uma build com slots numerados adicionais preenchidos fica indisponível.
 
@@ -77,7 +85,7 @@ O Companion mostra a disponibilidade do processo, a prontidão do runtime, o pol
 
 - O host nativo recebe a chave no `PasswordBox` do Windows e grava somente o ciphertext protegido pelo DPAPI do usuário atual. O renderer recebe ID, flags e estados. Não há exportação da chave. Uma falha do DPAPI impede a conexão.
 - O executável oficial empacotado é verificado por SHA-256 antes do uso. A chave fica no ambiente do processo do túnel enquanto ele precisa dela. O intermediário nativo remove essa variável antes de iniciar o Node.js. Respostas e erros brutos do cliente não são gravados pelo Companion.
-- O servidor remoto oferece leitura, simulações e reimportação do perfil ativo quando autorizada separadamente. A gravação de sugestões segue disponível no MCP local. A ficha, os itens candidatos e o foco podem chegar à OpenAI e ao cliente que fez a consulta. Textos e atributos de jogo são dados não confiáveis.
+- O servidor remoto oferece leitura, simulações, reimportação e planos de passivas para o perfil ativo. Reimportação e gravação de planos exigem autorizações separadas. Sugestões de equipamento e propostas de correção são locais. A ficha, os itens candidatos e o foco podem chegar à OpenAI e ao cliente que fez a consulta. Textos e atributos de jogo são dados não confiáveis.
 - O Companion bloqueia duas instâncias próprias com o mesmo Tunnel ID no perfil Windows. Se você já usa o mesmo túnel por um processo externo, pare esse processo antes de conectar pelo Companion. O app gerencia apenas a árvore de processos que ele iniciou.
 - **Desconectar** encerra o runtime local. **Remover credenciais** apaga a configuração e a chave protegida deste computador. Para invalidar a chave para qualquer uso, revogue-a na [Platform](https://platform.openai.com/settings/organization/api-keys).
 - DPAPI protege a cópia local em repouso. Processos maliciosos sob o mesmo usuário, administradores do computador e comprometimento do sistema ficam fora dessa proteção. O serviço da OpenAI participa do transporte remoto. [Limites de registro da OpenAI](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#logging-boundaries)

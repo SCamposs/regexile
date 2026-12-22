@@ -17,6 +17,8 @@ import { applyTransitions, changesInput, changesView, correctionsSchema, emptyCo
 import { inspectableItems, installedRunes, itemDetails } from "./item-details";
 
 import { buildFocus, parseBuildFocus } from "./build-focus";
+import { passivePlanRecord, retainPassivePlan, type PassivePlan } from "./passive-plan";
+import { allocations } from "../domain/pob/passive-data";
 
 const uuid = z.uuid();
 const at = z.iso.datetime();
@@ -45,6 +47,7 @@ const profile = z.strictObject({
   buildInput:z.string().min(1).max(POB_INPUT_BYTES).optional(),
   recommendations:recommendationRecord.optional(),
   focus:buildFocus.optional(),
+  passivePlan:passivePlanRecord.optional(),
   corrections:correctionsSchema.optional(),
 });
 const stateSchema = z.strictObject({
@@ -52,6 +55,7 @@ const stateSchema = z.strictObject({
   analysisRevision:uuid.optional(),
   editingGrant:uuid.optional(),
   refreshGrant:uuid.optional(),
+  passivePlanEnabled:z.boolean().optional(),
 }).superRefine((state,ctx)=>{
   const ids = new Set(state.profiles.map(p=>p.id));
   const labels = new Set(state.profiles.map(p=>identityKey(p.label)));
@@ -78,6 +82,8 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterAccess"),enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterEditsAccess"),enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterRefreshAccess"),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("characterPassivePlanAccess"),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("characterClearPassivePlan"),profileId:uuid}),
   z.strictObject({action:z.literal("buildApprove"),profileId:uuid,id:uuid,revision:uuid}),
   z.strictObject({action:z.literal("buildReject"),profileId:uuid,id:uuid,revision:uuid}),
   z.strictObject({action:z.literal("buildUndo"),profileId:uuid,id:uuid,revision:uuid}),
@@ -236,6 +242,8 @@ function ui(state:State, extra:{notice?:string}={}) {
     analysisEnabled:!!state.analysisRevision,
     editingEnabled:!!state.editingGrant,
     refreshEnabled:!!state.refreshGrant,
+    passivePlanEnabled:state.passivePlanEnabled===true,
+    passivePlan:active?.passivePlan?.importedAt===active?.reference?.capturedAt ? active?.passivePlan??null : null,
     profiles:state.profiles.map(({id,label})=>({id,label})),
     active:active ? {...frontendShape.parse({ ...effectiveView(active), id:active.id, pobCharacter:active.pobCharacter }),
       effectiveRevision:correctionState(active).revision} : null,
@@ -290,6 +298,24 @@ export async function analysisAccess(remoteProfile?: string) {
     effectiveRevision:correctionState(active).revision, focus:active.focus };
 }
 
+export async function savePassivePlan(expected:{profileId:string; importedAt:string; effectiveRevision:string; focus?:z.infer<typeof buildFocus>},
+  plan:PassivePlan, remoteProfile?:string) {
+  for (const {reason} of plan.priorities) {
+    try { checkSecrets(reason); }
+    catch { throw new CharacterError("Remova informações privadas da sugestão."); }
+  }
+  return change(state=>{
+    const active=activeProfile(state);
+    if(!state.passivePlanEnabled || !(remoteProfile ? remoteProfile===active?.id : state.analysisRevision))
+      throw new CharacterError("Autorize Sugestões na árvore em Ajustes no Companion.");
+    if(!active || active.id!==expected.profileId || active.reference?.capturedAt!==expected.importedAt ||
+      correctionState(active).revision!==expected.effectiveRevision || JSON.stringify(active.focus)!==JSON.stringify(expected.focus))
+      throw new CharacterError("A build ou o foco mudou. Consulte a árvore antes de enviar outro plano.");
+    active.passivePlan=passivePlanRecord.parse(plan);
+    return {result:active.passivePlan,save:true};
+  });
+}
+
 export async function publishRecommendations(input:unknown) {
   const { revision, ...report }=recommendationSubmission.parse(input);
   for (const text of [report.summary, ...report.passives.flatMap(item=>[item.name,item.reason]),
@@ -314,6 +340,13 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
   try {
     if(Buffer.byteLength(input)>POB_INPUT_BYTES) throw new Error();
     const build=parsePob(input);
+    let passivePlan:PassivePlan|undefined;
+    if(active.passivePlan && active.buildInput) {
+      const previousBuild=parsePob(active.buildInput);
+      const target=build.trees.find(tree=>tree.id===build.active.treeId);
+      if(target?.version==="1_0" && previousBuild.className===build.className && previousBuild.ascendancy===build.ascendancy)
+        passivePlan=retainPassivePlan(active.passivePlan,allocations(target),now);
+    }
     const equipment=effectiveEquipment(build);
     const previous=active.corrections;
     const next={...emptyCorrections(randomUUID(),randomUUID()),character:identityKey(active.pobCharacter??active.label)};
@@ -322,6 +355,7 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
     active.buildInput=buildSnapshotCode(build);
     active.corrections=next;
     active.recommendations=undefined;
+    active.passivePlan=passivePlan;
   } catch {
     throw new CharacterError("Use um arquivo XML ou código do PoB2 de até 1 MiB, sem credenciais.");
   }
@@ -481,6 +515,7 @@ function localCorrection(state:State, active:Profile, input:CorrectionAction, no
     materializeCorrections(source,edits.active);
     edits.revision=randomUUID();
     active.recommendations=undefined;
+    active.passivePlan=undefined;
     if (state.analysisRevision) state.analysisRevision=randomUUID();
   }
   remember(edits,{id:recordId,at:now,reference:edits.reference,previous:prior,next:edits.revision,origin,status,kind,related,changes:update});
@@ -522,6 +557,7 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         state.analysisRevision=undefined;
         state.editingGrant=undefined;
         state.refreshGrant=undefined;
+        state.passivePlanEnabled=false;
         break;
       }
       case "characterSelect":
@@ -531,6 +567,7 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
           state.analysisRevision=undefined;
           state.editingGrant=undefined;
           state.refreshGrant=undefined;
+          state.passivePlanEnabled=false;
         }
         state.activeId=input.id;
         break;
@@ -544,6 +581,7 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
           state.analysisRevision=undefined;
           state.editingGrant=undefined;
           state.refreshGrant=undefined;
+          state.passivePlanEnabled=false;
         }
         return {result:ui(state,{notice:"Perfil excluído do Companion."}),save:true};
       }
@@ -554,6 +592,7 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
         if (!input.enabled) {
           state.editingGrant=undefined;
           state.refreshGrant=undefined;
+          state.passivePlanEnabled=false;
         }
         break;
       case "characterEditsAccess":
@@ -563,6 +602,10 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
       case "characterRefreshAccess":
         if(input.enabled && !state.activeId) throw new CharacterError("Selecione um personagem antes de liberar acesso.");
         state.refreshGrant=input.enabled ? state.refreshGrant??randomUUID() : undefined;
+        break;
+      case "characterPassivePlanAccess":
+        if(input.enabled && !state.activeId) throw new CharacterError("Selecione um personagem antes de autorizar sugestões.");
+        state.passivePlanEnabled=input.enabled;
         break;
       default: {
         const active=activeProfile(state);
@@ -576,16 +619,20 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             try { active.focus=parseBuildFocus(input.text,input.label); }
             catch { throw new CharacterError("Use um arquivo .build compatível ou um código ou XML do PoB2 válido, sem credenciais."); }
             active.recommendations=undefined;
+            active.passivePlan=undefined;
             break;
           case "characterClearFocus":
             active.focus=undefined;
             active.recommendations=undefined;
+            active.passivePlan=undefined;
             break;
+          case "characterClearPassivePlan": active.passivePlan=undefined; break;
           case "characterImport": putImport(active,input.text,now); break;
           case "characterPobLink":
             if(identityKey(active.pobCharacter??active.label)!==identityKey(input.name)) {
               state.editingGrant=undefined;
               state.refreshGrant=undefined;
+              active.passivePlan=undefined;
             }
             active.pobCharacter=input.name;
             break;
