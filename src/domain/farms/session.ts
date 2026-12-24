@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { logSchema } from "@/src/domain/economy/log";
 import { farmInputSchema, farmRecipeSchema, type FarmRecipe } from "./recipes";
-import { ritualRevision } from "./ritual";
+import { isRitualSetupRecipe, ritualTributeRevision, ritualVariantFor, type RitualVariant } from "./ritual";
 
 const marks = z.array(z.string().min(1).max(96)).max(32);
 
@@ -42,10 +42,10 @@ export const sessionSchema = sessionDraftSchema.safeExtend({
 export type SessionDraft = z.infer<typeof sessionDraftSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 
-export function createSession(recipe: FarmRecipe): SessionDraft {
+export function createSession(recipe: FarmRecipe, ritualVariant?: RitualVariant): SessionDraft {
   return {
     name: recipe.title, slug: recipe.slug, recipe, context: "",
-    input: { tablets: ["", "", ""], waystone: "" },
+    input: { tablets: ["", "", ""], waystone: "", ...(recipe.version === ritualTributeRevision && ritualVariant && { ritualVariant }) },
     mode: "prepare", prepared: [], completed: [], maps: 0,
   };
 }
@@ -60,7 +60,7 @@ export function repeatSetup({ recipe, name, context, input }: SessionDraft): Ses
 export function comparableLogs(draft: SessionDraft, sessions: Session[], id: string) {
   const options = (session: SessionDraft) => JSON.stringify([
     [...(session.input.extraRequirements ?? [])].sort(),
-    session.recipe.version === ritualRevision ? session.input.ritualVariant ?? "standard" : undefined,
+    isRitualSetupRecipe(session.recipe.version) ? ritualVariantFor(session.recipe.version, session.input.ritualVariant) : undefined,
   ]);
   const selected = options(draft);
   const recipe = JSON.stringify(draft.recipe);
@@ -79,19 +79,23 @@ export function updateRecipe(draft: SessionDraft, next: FarmRecipe): SessionDraf
       const old = draft.recipe[section].find(row => row.id === id);
       return old && next[section].some(row => row.id === id && row.label === old.label);
     });
+  const input = { ...draft.input };
+  if (isRitualSetupRecipe(draft.recipe.version) && next.version === ritualTributeRevision) {
+    input.ritualVariant = ritualVariantFor(draft.recipe.version, input.ritualVariant);
+  }
   return {
     ...draft,
     recipe: next,
     mode: "prepare",
     prepared: keep(draft.prepared, "preparation"),
     completed: keep(draft.completed, "execution"),
-    input: draft.input.extraRequirements ? {
-      ...draft.input,
-      extraRequirements: draft.input.extraRequirements.filter(id => {
+    input: input.extraRequirements ? {
+      ...input,
+      extraRequirements: input.extraRequirements.filter(id => {
         const old = draft.recipe.requirements.find(r => r.id === id);
         return old && next.requirements.some(r => r.id === id && !r.required && r.scope === old.scope &&
           r.label === old.label && r.detail === old.detail && r.entryIds.join() === old.entryIds.join());
       }),
-    } : draft.input,
+    } : input,
   };
 }

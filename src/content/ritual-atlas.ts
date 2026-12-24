@@ -92,3 +92,18 @@ export const ritualAtlas = {
     { id: "deferral", label: "Deferral first", nodes: starter },
   ],
 } satisfies MechanicTreeData;
+
+
+const tributeFull = routeToTargets(root, edges, [
+  patientDevotion, 50899, 20223, 58867, 62860, 62996, 41045, 57558, 26375,
+]);
+
+export const tributeAtlas = {
+  ...ritualAtlas,
+  routes: [
+    { id: "farm", label: "Tribute Economy", nodes: tributeFull, choices: {
+      [travellersWoe]: "Tainted", 20223: "Contrition",
+    } },
+    ritualAtlas.routes[1],
+  ],
+} satisfies MechanicTreeData;

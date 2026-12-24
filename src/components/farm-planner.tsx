@@ -16,7 +16,7 @@ import {
   comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe, type Session, type SessionDraft,
 } from "@/src/domain/farms/session";
 import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
-import { ritualRevision, ritualTabletRoles, ritualVariants } from "@/src/domain/farms/ritual";
+import { isRitualSetupRecipe, ritualTabletRoles, ritualTributeRevision, ritualVariantFor, ritualVariants, type RitualVariant } from "@/src/domain/farms/ritual";
 import { RitualDeferral, RitualVariantSelect } from "./ritual-setup";
 import { CheckboxField, NumericField, SelectField, Textarea } from "./form-controls";
 import styles from "./farm-planner.module.css";
@@ -75,6 +75,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
   const validated = farmInputSchema.safeParse(input);
   if (!validated.success) return <p className={styles.warn} role="alert">Check the slots and use at most 8 KiB per item. Your paste is still here.</p>;
   const report = checkFarm(recipe.slug, validated.data, recipe.version);
+  const variant = ritualVariantFor(recipe.version, input.ritualVariant);
   const extras = input.extraRequirements ?? [];
   const status = { met: "Item requirements met", unmet: "Item requirements unmet", unknown: "Item requirements unknown" };
   return (
@@ -117,7 +118,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
                 <summary>{requirement.entryIds.length > 0 ? "Details and filters" : "Details"}</summary>
                 <p>{check.detail}</p>
                 {requirement.entryIds.map(id => {
-                  const entry = recipe.version === ritualRevision ? getRegexEntry(id) : getTechnicalFarmFilter(id);
+                  const entry = isRitualSetupRecipe(recipe.version) ? getRegexEntry(id) : getTechnicalFarmFilter(id);
                   return entry && (
                     <div className={styles.filter} key={id}>
                       <span>{entry.title}</span>
@@ -131,7 +132,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
           );
         })}
       </ul>
-      {report.ritual && <RitualDeferral key={input.ritualVariant ?? "standard"} variant={input.ritualVariant ?? "standard"} pasted={report.ritual} />}
+      {report.ritual && <RitualDeferral key={variant} variant={variant} pasted={report.ritual} />}
     </section>
   );
 }
@@ -141,15 +142,16 @@ function Preparation({ draft, current, items, edit }: {
 }) {
   const { input, recipe } = draft;
   const tablets = items.filter(i => /\bTablet\b/i.test(i.raw));
-  const ritual = recipe.version === ritualRevision;
-  const variant = input.ritualVariant ?? "standard";
+  const ritual = isRitualSetupRecipe(recipe.version);
+  const variant = ritualVariantFor(recipe.version, input.ritualVariant);
   const roles = ritual ? ritualTabletRoles(variant) : [];
   const slots = Array.from({ length: ritual ? ritualVariants[variant].slots : Math.max(3, input.tablets.length) }, (_, i) => input.tablets[i] ?? "");
   return (
     <>
-      {ritual && <RitualVariantSelect value={variant} onChange={next => edit({ input: {
+      {ritual && <RitualVariantSelect value={variant} includeTribute={recipe.version === ritualTributeRevision} onChange={next => edit({ input: {
         ...input, ritualVariant: next,
-        tablets: [input.tablets[0] ?? "", input.tablets[1] ?? "", input.tablets[3] ?? "", input.tablets[2] ?? ""],
+        tablets: next === variant || (next !== "city" && variant !== "city") ? input.tablets :
+          [input.tablets[0] ?? "", input.tablets[1] ?? "", input.tablets[3] ?? "", input.tablets[2] ?? ""],
       } })} />}
       <div className={styles.grid}>
         <label>Atlas context
@@ -392,8 +394,8 @@ function PrivateLog({ log, others, setLog }: {
   );
 }
 
-function draftFor(recipe: FarmRecipe, session?: SessionDraft) {
-  if (!session) return createSession(recipe);
+function draftFor(recipe: FarmRecipe, session?: SessionDraft, initialVariant?: RitualVariant) {
+  if (!session) return createSession(recipe, initialVariant);
   const { name, slug, recipe: saved, context, input, prepared, completed, maps, mode, log } = session;
   return { name, slug, recipe: saved, context, input, prepared, completed, maps, mode, log };
 }
@@ -412,12 +414,14 @@ function Revision({ draft, recipe, edit }: { draft: SessionDraft; recipe: FarmRe
   );
 }
 
-function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: FarmRecipe; save: Save }) {
+function Editor({ workspace, recipe, save, initialVariant }: {
+  workspace: Workspace; recipe: FarmRecipe; save: Save; initialVariant?: RitualVariant;
+}) {
   const sessions = workspace.sessions.filter(s => s.slug === recipe.slug);
   const initial = sessions.find(session => session.recipe.version === recipe.version) ??
     (recipe.slug === "ritual" ? undefined : sessions[0]);
   const [id, setId] = useState(initial?.id ?? "");
-  const [original, setOriginal] = useState<SessionDraft>(() => draftFor(recipe, initial));
+  const [original, setOriginal] = useState<SessionDraft>(() => draftFor(recipe, initial, initialVariant));
   const [draft, setDraft] = useState(original);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -441,7 +445,7 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
 
   function open(next: string) {
     const selected = sessions.find(row => row.id === next);
-    const nextDraft = draftFor(recipe, selected);
+    const nextDraft = draftFor(recipe, selected, initialVariant);
     setId(selected?.id ?? "");
     setDraft(nextDraft);
     setOriginal(nextDraft);
@@ -563,12 +567,14 @@ function Editor({ workspace, recipe, save }: { workspace: Workspace; recipe: Far
   );
 }
 
-export default function FarmPlanner({ guide, version }: { guide: FarmGuide; version: string }) {
+export default function FarmPlanner({ guide, version, initialVariant }: {
+  guide: FarmGuide; version: string; initialVariant?: RitualVariant;
+}) {
   const recipe = getFarmRecipe(guide.slug, version);
   if (!recipe) return <p role="status">No recipe is available for this guide.</p>;
   return (
     <PrivateAccess farm={recipe.slug}>
-      {(workspace, run) => <Editor key={guide.slug} workspace={workspace} recipe={recipe}
+      {(workspace, run) => <Editor key={guide.slug} workspace={workspace} recipe={recipe} initialVariant={initialVariant}
         save={input => run("saveSession", input)} />}
     </PrivateAccess>
   );

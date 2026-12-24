@@ -1,9 +1,20 @@
 export const ritualRevision = "poe2-1.0.0c-ritual-v2.0";
+export const ritualTributeRevision = "poe2-1.0.0c-ritual-v2.1";
 export const ritualVariants = {
+  tribute: { label: "Tribute Economy", slots: 3, targetDeferral: 25, defaultDeferral: 29 },
   standard: { label: "Standard Maps", slots: 3, targetDeferral: 28, defaultDeferral: 30 },
   city: { label: "City Maps", slots: 4, targetDeferral: 25, defaultDeferral: 27 },
 } as const;
 export type RitualVariant = keyof typeof ritualVariants;
+
+export function isRitualSetupRecipe(version: string) {
+  return version === ritualRevision || version === ritualTributeRevision;
+}
+
+export function ritualVariantFor(version: string, variant?: RitualVariant): RitualVariant {
+  if (version === ritualTributeRevision) return variant ?? "tribute";
+  return variant === "city" ? "city" : "standard";
+}
 
 export const ritualRates = {
   patientDevotion: 50,
@@ -17,6 +28,7 @@ export const ritualRates = {
 } as const;
 
 const roles = {
+  tribute: { label: "Tribute Engine", filter: "ritual-tribute-deferral", mods: ["RitualRerollCostIncrease", "RitualDeferCostIncrease"] },
   reroll: { label: "Reroll Engine", filter: "ritual-rerolls-deferral", mods: ["RitualAdditionalReroll", "RitualDeferCostIncrease"] },
   omen: { label: "Omen Engine", filter: "ritual-omen-deferral", mods: ["RitualOmenChance", "RitualDeferCostIncrease"] },
   extraOmen: { label: "Additional Omen Engine", filter: "ritual-omen-deferral", mods: ["RitualOmenChance", "RitualDeferCostIncrease"] },
@@ -25,7 +37,7 @@ const roles = {
 
 export function ritualTabletRoles(variant: RitualVariant) {
   return variant === "city" ? [roles.reroll, roles.omen, roles.extraOmen, roles.freedom] :
-    [roles.reroll, roles.omen, roles.freedom];
+    [variant === "tribute" ? roles.tribute : roles.reroll, roles.omen, roles.freedom];
 }
 
 export type RitualDeferralOptions = {

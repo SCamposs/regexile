@@ -38,8 +38,8 @@ test("exact clauses, disjunction, independent tier and revive checks, splitting 
   assert.ok(split.searches.length>1 && split.searches.every(s=>s.length<=SEARCH_LIMIT));
   assert.ok(split.guidance);
   assert.deepEqual(compose({entryIds:[all[0]]}).searches,[canonical(getRegexEntry(all[0])!)]);
-  assert.equal(compose({entryIds:all.slice(0,2),mode:"or"},waystone).matches,true);
-  assert.equal(compose({entryIds:all.slice(2,4),mode:"or"},waystone).searches.length,2);
+  assert.equal(compose({entryIds:["maps-item-rarity","maps-pack-size"],mode:"or"},waystone).matches,true);
+  assert.equal(compose({entryIds:["maps-ritual-density-shortlist","maps-ritual-pack-size-monster-rarity-25"],mode:"or"},waystone).searches.length,2);
   assert.throws(()=>compose({entryIds:["(a+)+$"]}));
   assert.throws(()=>compose({entryIds:["general-random-modifier"],minimums:{tier:3}}));
 });

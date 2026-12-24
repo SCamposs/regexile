@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { technicalFarmRevision, technicalFarms } from "@/src/content/farm-archive";
-import { ritualGuide } from "@/src/content/ritual";
-import { ritualEconomyFilter, ritualRevision } from "./ritual";
+import { ritualGuide, ritualV2Sources } from "@/src/content/ritual";
+import { ritualEconomyFilter, ritualRevision, ritualTributeRevision } from "./ritual";
 
 // One paste per field. Preserve raw whitespace for the user's saved session.
 const itemText = z.string().max(8192).refine(
@@ -14,7 +14,7 @@ export const farmInputSchema = z.strictObject({
   waystone: itemText,
   slots: z.int().min(0).max(4).optional(),
   extraRequirements: z.array(identifier).max(24).optional(),
-  ritualVariant: z.enum(["standard", "city"]).optional(),
+  ritualVariant: z.enum(["tribute", "standard", "city"]).optional(),
 });
 export type FarmInput = z.infer<typeof farmInputSchema>;
 
@@ -115,11 +115,11 @@ export const farmRecipes: FarmRecipe[] = technicalFarms.map(({ guide }) => {
     execution: guide.flow.slice(split),
   });
 });
-farmRecipes.push(farmRecipeSchema.parse({
+const ritualV2Recipe = farmRecipeSchema.parse({
   slug: ritualGuide.slug,
   version: ritualRevision,
   title: ritualGuide.title,
-  sources: ritualGuide.sources,
+  sources: ritualV2Sources,
   requirements: [
     tier,
     tablet("reroll-engine", "Reroll Engine", "Rare Ritual Tablet with additional rerolls and reduced deferral cost.", ["ritual-rerolls-deferral"]),
@@ -131,10 +131,23 @@ farmRecipes.push(farmRecipeSchema.parse({
   ],
   preparation: ritualGuide.flow.slice(0, 3),
   execution: ritualGuide.flow.slice(3),
+});
+farmRecipes.push(ritualV2Recipe, farmRecipeSchema.parse({
+  ...ritualV2Recipe,
+  version: ritualTributeRevision,
+  sources: ritualGuide.sources,
+  requirements: [
+    ...ritualV2Recipe.requirements,
+    tablet("tribute-engine", "Tribute Engine", "Rare Ritual Tablet with reduced reroll and deferral costs.", ["ritual-tribute-deferral"]),
+    { id: "tribute-pack-size", label: "Pack Size ≥ 30%", required: false, scope: "waystone",
+      entryIds: ["maps-ritual-pack-size-30"], detail: "Recommended for Tribute Economy." },
+    { id: "corrupt", label: "Corrupted Waystone", required: false, scope: "waystone",
+      entryIds: [], detail: "Recommended for Tribute Economy. Confirm six modifiers and usable rolls separately." },
+  ],
 }));
 export const getFarmRecipe = (slug: string, version = technicalFarmRevision) =>
   farmRecipes.find((recipe) => recipe.slug === slug && recipe.version === version);
-export const getCurrentFarmRecipe = (slug: string) => getFarmRecipe(slug, slug === ritualGuide.slug ? ritualRevision : undefined);
+export const getCurrentFarmRecipe = (slug: string) => getFarmRecipe(slug, slug === ritualGuide.slug ? ritualTributeRevision : undefined);
 
 function records(recipe: FarmRecipe) {
   const rows = new Map<string, { label: string; detail?: string }>();

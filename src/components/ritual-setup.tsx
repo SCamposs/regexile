@@ -9,7 +9,7 @@ import { Check } from "lucide-react";
 import { Disclosure } from "./disclosure";
 import { CheckboxField, NumericField, SelectField, SliderField } from "./form-controls";
 import { gameAssets } from "@/src/content/game-assets";
-import { ritualCraftSearches } from "@/src/content/ritual-crafting";
+import { ritualCraftSearches, tributeSingleSearches } from "@/src/content/ritual-crafting";
 import { RecipeRegex } from "./recipe-regex";
 import { RitualCrafting } from "./ritual-crafting";
 import affixes from "@/src/domain/farms/tablet-affixes-1-0-0.json";
@@ -24,15 +24,18 @@ function isTributeFee(value: number | null): value is number {
   return value !== null && Number.isInteger(value) && value >= 0 && value <= maxTributeFee;
 }
 
-export function RitualVariantSelect({ value, onChange }: { value: RitualVariant; onChange: (value: RitualVariant) => void }) {
+export function RitualVariantSelect({ value, onChange, includeTribute }: {
+  value: RitualVariant; onChange: (value: RitualVariant) => void; includeTribute: boolean;
+}) {
   const name = useId();
+  const variants: RitualVariant[] = includeTribute ? ["tribute", "standard", "city"] : ["standard", "city"];
   return (
     <div className={styles.variants}>
       <p id={name}>Map setup</p>
       <RadioGroup aria-labelledby={name} className={styles.variantOptions} value={value} onValueChange={onChange}>
-        {(["standard", "city"] as const).map(id => (
+        {variants.map(id => (
           <Radio.Root key={id} value={id} className={styles.variant} nativeButton render={<button type="button" />}>
-            <span><strong>{ritualVariants[id].label}</strong><small>{ritualVariants[id].slots} Tablets</small></span>
+            <span><strong>{includeTribute && id !== "tribute" ? (id === "standard" ? "Reroll Engine" : "Citadel") : ritualVariants[id].label}</strong><small>{ritualVariants[id].slots} Tablets</small></span>
             <span className={styles.radioMark} aria-hidden><Radio.Indicator><Check size={13} /></Radio.Indicator></span>
           </Radio.Root>
         ))}
@@ -89,7 +92,7 @@ export function RitualDeferral({ variant, pasted }: {
           <div className={styles.choices}>
             <CheckboxField checked={patientDevotion} onChange={setPatient}>Patient Devotion <small>−50% deferral cost</small></CheckboxField>
             <CheckboxField checked={matriarch} onChange={setMatriarch}>Matriarch’s Power <small>+5% per active Tablet</small></CheckboxField>
-            <CheckboxField checked={cartography} onChange={setCartography}>Cartography <small>−25% Tablet effect</small></CheckboxField>
+            {variant !== "tribute" && <CheckboxField checked={cartography} onChange={setCartography}>Cartography <small>−25% Tablet effect</small></CheckboxField>}
             <SliderField label="Partial Translations" value={effect} max={ritualRates.jadoMaximum} onChange={setEffect} />
           </div>
         </div>
@@ -123,26 +126,32 @@ export function RitualDeferral({ variant, pasted }: {
   );
 }
 
-export function RitualSetup() {
-  const [variant, setVariant] = useState<RitualVariant>("standard");
+export function RitualSetup({ variant }: { variant: RitualVariant }) {
   const { targetDeferral } = ritualVariants[variant];
   return (
     <>
-      <RitualVariantSelect value={variant} onChange={setVariant} />
+      {variant === "tribute" && <div className={styles.tributeTargets}>
+        <strong>50%+ combined deferral reduction</strong>
+        <span>Aim for 55–60% across the two Rare Tablets. Start from a 0% Partial Translations roll when budgeting.</span>
+      </div>}
       <ol id="ritual-tablet-loadout" className={styles.loadout} aria-label="Tablet loadout">
         {ritualTabletRoles(variant).map((role, i) => {
           const art = role.filter ? gameAssets.ritualTablet : gameAssets.freedomOfFaith;
+          const searches = [ritualCraftSearches[role.filter ?? "freedom"]];
+          const roleSearches = variant === "city" && i === 2
+            ? [...searches, ritualCraftSearches["ritual-omen-reroll-cost"]] : searches;
           return <li key={role.label}>
             <Image src={art.src} alt="" width={44} height={44} />
             <div><small>Slot {i + 1} · {role.filter ? "Rare Ritual Tablet" : "Unique Ritual Tablet"}</small>
               <div className={styles.tabletTitle}>
                 <h3>{role.label}</h3>
-                <RecipeRegex title={role.label} searches={[ritualCraftSearches[role.filter ?? "freedom"]]} />
+                <RecipeRegex title={role.label} searches={roleSearches} />
               </div>
               {role.filter ? <ul>
-                <li>{i === 0 ? "+3 additional Favour rerolls" : "60–70% increased Omen chance"}</li>
+                <li>{i === 0 ? (variant === "tribute" ? "25–30% reduced reroll cost. Aim for 30%." : "+3 additional Favour rerolls")
+                  : variant === "tribute" ? "60–70% increased Omen chance. Prefer 65%+ when affordable." : "60–70% increased Omen chance"}</li>
                 <li>{targetDeferral}–30% reduced Deferral Cost</li>
-              </ul> : <ul><li>Twice as many Favour rerolls</li><li>Prefer 10% increased Tribute cost</li></ul>}
+              </ul> : <ul><li>Twice as many Favour rerolls</li><li>Prefer 10% increased Tribute cost</li>{variant === "tribute" && <li>Cover ten maps. Swap in a second five-use copy if needed.</li>}</ul>}
             </div>
           </li>;
         })}
@@ -150,7 +159,11 @@ export function RitualSetup() {
       <p className={styles.modelNote}>These are target rolls. Start with legal rolls that cover the same roles. {variant === "city"
         ? "The third Rare Tablet can use Omen Chance + Reduced Reroll Cost once the other two cover deferral at the altar."
         : "Patient Devotion and Tablet effect help close the gap to free deferral with two Rare Tablets."}</p>
-      <RitualCrafting />
+      {variant === "tribute" && <p className={styles.modelNote}>On the Tribute Engine, Pack Size and more Rare or Magic monsters are useful secondary rolls. Patient Devotion adds 50% reduced deferral cost. Matriarch’s Power and Partial Translations scale explicit Tablet modifiers, including Freedom of Faith’s increased Tribute cost. Check the resulting fee on the altar.</p>}
+      <RitualCrafting variant={variant} />
+      {variant === "tribute" && <Disclosure className={styles.detailsControl} label="Individual modifier searches">
+        <RecipeRegex title="Essential Tribute Economy modifiers" searches={tributeSingleSearches} />
+      </Disclosure>}
       <RitualDeferral key={variant} variant={variant} />
       <Disclosure className={styles.detailsControl} label="Ritual suffixes and useful prefixes">
         <p className={styles.modelNote}>On rare Tablets use up to two prefixes and two suffixes within the unlocked total modifier cap. A modifier family can appear once per Tablet. Rare crafting and higher total caps come from Environment of the Exceptional and Divine Power.</p>

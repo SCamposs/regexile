@@ -13,6 +13,7 @@ const freedom = "Rarity: Unique\nFreedom of Faith\nRitual Tablet\nCan Reroll Fav
 test("Ritual Atlas shows connected routes and lets players inspect nodes with mouse, keyboard and touch", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(url);
+  await page.getByRole("tab", { name: /Reroll Engine/ }).click();
   const tree = page.getByRole("region", { name: "Ritual Atlas tree", exact: true });
   const graph = tree.getByRole("group", { name: "Atlas nodes" });
   await expect(graph.getByRole("button")).toHaveCount(37);
@@ -77,10 +78,21 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   await page.goto(url);
   await expect(page.getByRole("heading", { name: "Head of the King Omen Farm", level: 1 })).toBeVisible();
   const loadout = page.getByRole("list", { name: "Tablet loadout" });
+  const tribute = page.getByRole("tab", { name: /Tribute Economy/ });
+  await expect(tribute).toHaveAttribute("aria-selected", "true");
+  await expect(loadout.getByRole("heading", { name: "Tribute Engine" })).toBeVisible();
+  await expect(page.getByText("50%+ combined deferral reduction", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Unexpected Missions/ })).toBeVisible();
+  await tribute.focus();
+  await tribute.press("ArrowRight");
+  const rerollTab = page.getByRole("tab", { name: /Reroll Engine/ });
+  await expect(rerollTab).toBeFocused();
+  await rerollTab.press("Enter");
+  await expect(loadout.getByRole("heading", { name: "Reroll Engine" })).toBeVisible();
   const meter = page.getByRole("meter");
   await expect(loadout.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) })).toHaveCount(3);
   await expect(meter).toHaveAttribute("aria-valuenow", "100");
-  await page.getByRole("radio", { name: /City Maps/ }).check();
+  await page.getByRole("tab", { name: /Citadel/ }).click();
   await expect(loadout.getByRole("heading", { name: "Additional Omen Engine" })).toBeVisible();
   await chooseOption(page.getByLabel("Additional Omen Engine deferral"), "0");
   await expect(meter).toHaveAttribute("aria-valuenow", "91.8");
@@ -123,7 +135,7 @@ test("Ritual v2 compares setups, models deferral and changes the Rite sequence",
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto(url);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole("radio", { name: /City Maps/ }).check();
+  await page.getByRole("tab", { name: /Citadel/ }).click();
   await expect(loadout.getByRole("heading", { name: "Additional Omen Engine" })).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
   await page.screenshot({ path: ".local/evidence/ritual-v2/guide-mobile.png", fullPage: true });
@@ -139,6 +151,7 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
     });
   });
   await page.goto(url);
+  await page.getByRole("tab", { name: /Reroll Engine/ }).click();
   const waystone = page.getByRole("region", { name: "Prepare the Waystones" });
   const waystoneRegex = waystone.getByRole("button", { name: /Pack Size and Monster Rarity regex/ });
   await waystoneRegex.click();
@@ -192,6 +205,7 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
   const touch = await browser.newPage({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
   try {
     await touch.goto(new URL(url, baseURL).href);
+    await touch.getByRole("tab", { name: /Reroll Engine/ }).tap();
     await touch.getByRole("button", { name: /Pack Size and Monster Rarity regex/ }).tap();
     const waystoneBox = await touch.getByRole("dialog", { name: /Pack Size and Monster Rarity/ }).boundingBox();
     expect(waystoneBox).not.toBeNull();
@@ -220,13 +234,15 @@ test("Ritual v2 planner keeps each variant's pastes and saves the selected setup
   const session = page.getByRole("group", { name: "Farm session", exact: true });
   await session.getByRole("button", { name: "New session" }).click();
   await session.getByLabel("Session name").fill("Ritual v2 City coverage");
+  await expect(session.getByRole("radio", { name: /Tribute Economy/ })).toBeChecked();
+  await session.getByRole("radio", { name: /Reroll Engine/ }).check();
   await session.getByRole("textbox", { name: "Waystone", exact: true }).fill("Waystone (Tier 15)");
   await chooseOption(session.getByRole("combobox", { name: "Active Tablet slots" }), "3");
   await session.getByRole("textbox", { name: "Tablet 1 · Reroll Engine" }).fill(reroll);
   await session.getByRole("textbox", { name: "Tablet 2 · Omen Engine" }).fill(omen);
   await session.getByRole("textbox", { name: "Tablet 3 · Freedom of Faith" }).fill(freedom);
   await expect(session.getByText("Item requirements met", { exact: true })).toBeVisible();
-  await session.getByRole("radio", { name: /City Maps/ }).check();
+  await session.getByRole("radio", { name: /Citadel/ }).check();
   await expect(session.getByText("Item requirements unmet", { exact: true })).toBeVisible();
   await chooseOption(session.getByRole("combobox", { name: "Active Tablet slots" }), "4");
   const third = session.getByRole("textbox", { name: "Tablet 3 · Additional Omen Engine" });
@@ -234,14 +250,47 @@ test("Ritual v2 planner keeps each variant's pastes and saves the selected setup
   await expect(session.getByRole("textbox", { name: "Tablet 4 · Freedom of Faith" })).toHaveValue(freedom);
   await expect(session.getByText("Item requirements met", { exact: true })).toBeVisible();
   await expect(session.getByText(/two deferral rolls at the altar/)).toBeVisible();
-  await session.getByRole("radio", { name: /Standard Maps/ }).check();
+  await session.getByRole("radio", { name: /Reroll Engine/ }).check();
   await expect(session.getByRole("textbox", { name: "Tablet 3 · Freedom of Faith" })).toHaveValue(freedom);
-  await session.getByRole("radio", { name: /City Maps/ }).check();
+  await session.getByRole("radio", { name: /Citadel/ }).check();
   await expect(third).toHaveValue(alternative);
   await session.getByRole("button", { name: "Save session", exact: true }).click();
   await expect(session.getByText("Session saved.", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Plan a session" }).click();
   await expect(third).toHaveValue(alternative);
-  await expect(session.getByRole("radio", { name: /City Maps/ })).toBeChecked();
+  await expect(session.getByRole("radio", { name: /Citadel/ })).toBeChecked();
+});
+
+
+test("Tribute Economy copies the exact bulk filter and preserves the City section deep link", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (value: string) => document.documentElement.setAttribute("data-test-copy", value) },
+    });
+  });
+  await page.goto(url);
+  await expect(page.getByRole("tab", { name: /Tribute Economy/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Bulk Tablet Crafting", exact: true }).click();
+  const cases = [
+    ["Tribute Engine", '"rerolling favours.*reduced tribute" "deferring favours"'],
+    ["Bulk Crafting", '"rerolling favours.*reduced tribute|deferring favours|be omens"'],
+  ] as const;
+  for (const [title, value] of cases) {
+    await page.getByRole("button", { name: title + " regex", exact: true }).click();
+    const popup = page.getByRole("dialog", { name: title, exact: true });
+    await expect(popup.locator("code")).toHaveText(value);
+    await popup.getByRole("button", { name: "Copy regex", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-test-copy", value);
+    await page.keyboard.press("Escape");
+  }
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(results.violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([]);
+  await page.goto(url + "#farm-section-2");
+  await expect(page.getByRole("tab", { name: /Citadel/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Cities and Citadels" })).toBeVisible();
+  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Prepare the Waystones" }).click();
+  await expect(page.getByRole("tab", { name: /Citadel/ })).toHaveAttribute("aria-selected", "true");
 });

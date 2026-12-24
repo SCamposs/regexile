@@ -110,6 +110,14 @@ export const regexSections: RegexSection[] = [
         category: "Maps",
       }),
       catalogue({
+        id: "maps-ritual-pack-size-30",
+        title: "Tribute Economy: 30%+ Pack Size",
+        description: "Finds Waystones with at least 30% Pack Size. Check corruption and affixes before opening the map.",
+        patterns: [{ value: numeric("packSize", 30), sourceText: "Pack Size: +30%" }],
+        tags: ["ritual", "tribute economy", "density", "waystone"],
+        category: "Maps",
+      }),
+      catalogue({
         id: "maps-ritual-density-shortlist",
         title: "Ritual: Pack Size or Monster Rarity",
         description: "Matches either Waystone property. Check the percentage on the item.",
@@ -416,6 +424,20 @@ export const regexSections: RegexSection[] = [
         variant: "high-value",
         category: "Ritual Tablet",
         sources: [{ name: "poe2.re tablet dataset", url: "https://github.com/veiset/poe.re/blob/5b21d111932406929d9d671028b134d50973ef9d/poe2/generated/tablet/Generated.Tablet.ENGLISH.json", verifiedAt: "2026-09-28" }],
+      }),
+      catalogue({
+        id: "ritual-tribute-deferral",
+        title: "Reduced Reroll Cost + Reduced Deferral Cost",
+        description: "Requires both Tribute Engine suffixes on the same Ritual Tablet.",
+        patterns: [
+          { value: '"rerolling favours.*reduced tribute"', label: "Reduced Reroll Cost", sourceText: "Rerolling Favours at Ritual Altars in Map costs 20% reduced Tribute" },
+          { value: '"deferring favours"', label: "Reduced Deferral Cost", sourceText: "Deferring Favours at Ritual Altars in Map costs 20% reduced Tribute" },
+        ],
+        requireAllPatterns: true,
+        combinedPattern: '"rerolling favours.*reduced tribute" "deferring favours"',
+        combinedCopyLabel: "Copy Tablet role regex",
+        tags: ["ritual", "tribute economy", "reroll cost", "deferral"],
+        category: "Ritual Tablet",
       }),
       catalogue({
         id: "ritual-omen-reroll-cost",

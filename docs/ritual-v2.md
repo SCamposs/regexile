@@ -1,6 +1,16 @@
-# Ritual v2.0 no PoE2 1.0
+# Ritual v2 no PoE2 1.0
 
-A receita ativa `poe2-1.0.0c-ritual-v2.0` está em `/farms/current/ritual`. As revisões congeladas permanecem em `/farms/archive/0.5.5/ritual` e `/farms/archive/1.0.0/ritual`. A URL histórica `/farms/ritual` mantém a versão técnica 1.0.0 e seus fragmentos de seção. As sessões registram o snapshot da receita e a variante. A troca de revisão exige ação explícita no planner.
+A receita ativa `poe2-1.0.0c-ritual-v2.1` está em `/farms/current/ritual`. As revisões congeladas permanecem em `/farms/archive/0.5.5/ritual` e `/farms/archive/1.0.0/ritual`. A URL histórica `/farms/ritual` mantém a versão técnica 1.0.0 e seus fragmentos de seção. As sessões registram o snapshot da receita e a variante. A troca de revisão exige ação explícita no planner.
+
+## Tribute Economy (v2.1)
+
+A variante recomendada usa dois Rare Ritual Tablets e Freedom of Faith. Reduced Reroll Cost e Reduced Deferral Cost têm famílias distintas e podem ocupar os dois sufixos do Tribute Engine. O Omen Engine combina chance de Omens e deferral. O alvo de 50% de redução combinada é bruto, antes do efeito dos Tablets, Patient Devotion e do custo aumentado de Freedom of Faith. O cálculo usa a mesma hipótese da v2.0. A checagem final é a taxa do Favour no altar, inclusive com Partial Translations a 0%.
+
+A árvore reutiliza o grafo Ritual da 1.0 e destaca Tainted em Traveller’s Woe e Contrition em Invigorated Sacrifices (ID 20223). O caminho até Contrition passa por 18887 → 31156 → 41045 → 13672 → 57558 → 33010 → 20223. Use Repetition ou Attrition conforme o custo de revives para a build. Jado usa Unexpected Missions (T1) e Partial Translations (T3). Confira os efeitos em [Ritual](https://poe2db.tw/us/Ritual), [Invigorated Sacrifices](https://poe2k.com/db/passives/atlas-invigorated-sacrifices) e [Masters of the Atlas](https://poe2db.tw/us/Masters_of_the_Atlas).
+
+Dois ciclos de dez mapas informados pelo autor da estratégia registraram 30% de redução de reroll, 55–59% de redução de deferral e 68–69% de chance aumentada de Omens nos Tablets. Um ciclo usou três Tablets em todos os mapas. Os relatos sustentam a proposta de economia de Tribute. São uma amostra pequena, com uma build de clear rápido e valores de mercado históricos. O guia evita extrapolar lucro por mapa ou por hora.
+
+As sessões conservam a revisão e a variante gravadas. Novas sessões começam na variante aberta no guia da v2.1. Tribute Economy é a primeira aba. Atualizar explicitamente uma sessão v2.0 preserva o setup Standard ou City anterior. A revisão v2.0 continua identificável para sessões existentes. As chaves antigas Standard e City agora aparecem como Reroll Engine e Citadel na receita ativa.
 
 ## Evidência do patch
 
@@ -44,6 +54,6 @@ O componente de árvore do guia atual projeta as 37 posições e as 36 conexões
 - Patient Devotion e o sufixo de deferral têm o stat `map_ritual_defer_reward_tribute_cost_+%`. Freedom of Faith tem `map_ritual_offered_and_defer_rewards_tribute_cost_+%`, com roll de 10–15%. Reduced Reroll Cost usa outro stat.
 - A hipótese soma efeitos dos Tablets de Matriarch, Partial Translations e Cartography e aplica o coeficiente ao saldo dos rolls de deferral e da penalidade de Freedom. Patient Devotion entra como redução separada de 50 pontos percentuais. A calculadora expõe o piso e o teto da rolagem de Jado, a margem até 100%, e permite comparar um custo estimado em Tribute com o valor lido no altar quando se conhece a taxa base. A fórmula interna, seus arredondamentos e caps carecem de reprodução no jogo.
 - Na configuração Standard com dois rolls de 30%, Freedom de 10%, Matriarch e Patient Devotion, a estimativa a 0% de Jado é 107,5%. Em City, dois rolls de 25% com Cartography ficam em 88% nessas mesmas condições. O terceiro Tablet de economia só faz sentido se o custo real já estiver coberto.
-- A versão 1.0 combina dados revisados, adequação dos filtros ao texto inglês, checagem offline do planner e navegação testada. Taxas reais de deferral, elegibilidade de mapas específicos e rentabilidade dependem de execução em jogo. Não há amostra empírica de receita ou retorno por hora para esta revisão.
+- A versão 1.0 combina dados revisados, adequação dos filtros ao texto inglês, checagem offline do planner e navegação testada. Taxas reais de deferral, elegibilidade de mapas específicos e rentabilidade dependem de execução em jogo. A v2.0 não registrou amostra de retorno. Os dois relatos de execução da v2.1 estão documentados acima.
 
 Os assets de Head of the King, Tablets, Waystone e Jado vêm do [registro de assets](../public/game-assets/SOURCES.md), incluindo o ícone de Keen Appraisal adicionado nesta revisão. Os símbolos auxiliares reutilizam os ícones monocromáticos do projeto.

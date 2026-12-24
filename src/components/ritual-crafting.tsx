@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { RotateCcw } from "lucide-react";
 import { ritualCraftCurrencies, ritualCraftSearches } from "@/src/content/ritual-crafting";
+import type { RitualVariant } from "@/src/domain/farms/ritual";
 import { Disclosure } from "./disclosure";
 import { RecipeRegex } from "./recipe-regex";
 import styles from "./ritual.module.css";
@@ -15,7 +16,9 @@ function Currency({ name }: { name: CurrencyName }) {
   </span>;
 }
 
-export function RitualCrafting() {
+export function RitualCrafting({ variant }: { variant: RitualVariant }) {
+  const tribute = variant === "tribute";
+  const engine = tribute ? "Tribute Engine" : "Reroll Engine";
   return (
     <Disclosure label="Bulk Tablet Crafting" className={styles.detailsControl}>
       <div className={styles.crafting}>
@@ -34,9 +37,9 @@ export function RitualCrafting() {
           <li id="ritual-crafting-triage">
             <div className={styles.craftHeading}>
               <h3>Separate the highlighted Tablets</h3>
-              <RecipeRegex title="Bulk Crafting" searches={[ritualCraftSearches.bulk]} />
+              <RecipeRegex title="Bulk Crafting" searches={[tribute ? ritualCraftSearches.tributeBulk : ritualCraftSearches.bulk]} />
             </div>
-            <p>Search your Ritual Tablets for rerolls, deferral reduction or Omen chance. Any roll qualifies for this pass.</p>
+            <p>Search your Ritual Tablets for {tribute ? "reduced reroll cost" : "extra rerolls"}, deferral reduction or Omen chance. Any roll qualifies for this pass.</p>
             <div className={styles.craftBranches}>
               <div>
                 <h4>Highlighted</h4>
@@ -50,8 +53,9 @@ export function RitualCrafting() {
           </li>
           <li>
             <h3>Sort the Rare results</h3>
-            <p>Run each <a href="#ritual-tablet-loadout">Engine search</a> separately. Keep rerolls plus deferral for the Reroll Engine, and Omen chance plus deferral for the Omen Engine. Set aside incomplete Tablets for reforging.</p>
-            <p>For Standard Maps, pair one of each Engine with a separate Freedom of Faith.</p>
+            <p>Run each <a href="#ritual-tablet-loadout">Engine search</a> separately. Keep {tribute ? "reduced reroll cost" : "extra rerolls"} plus deferral for the {engine}, and Omen chance plus deferral for the Omen Engine. Set aside incomplete Tablets for reforging.</p>
+            <p>{variant === "city" ? "Keep an extra Omen Engine for your fourth slot, or the Omen chance and reroll-cost pair if deferral is covered."
+              : "Pair one of each Engine with a separate Freedom of Faith."}</p>
           </li>
           <li>
             <h3>Check the final rolls</h3>

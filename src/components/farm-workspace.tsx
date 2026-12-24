@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@base-ui/react/button";
+import { Tabs } from "@base-ui/react/tabs";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Image from "next/image";
@@ -28,6 +29,8 @@ import { GuideSearchResults } from "@/src/components/guide-search-results";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { expeditionTopic } from "@/src/content/reference-topics";
 import { RitualSetup } from "./ritual-setup";
+import { ritualSectionsFor, ritualStrategyTabs } from "@/src/content/ritual";
+import type { RitualVariant } from "@/src/domain/farms/ritual";
 import { RecipeRegex } from "./recipe-regex";
 import { canonical } from "@/src/domain/regex";
 import { RitualCities, RitualRoute } from "./ritual-route";
@@ -110,14 +113,14 @@ function SectionHeading({ id, title, description, icon, asset }: { id: string; t
   );
 }
 
-function FarmSectionContent({ section, sectionId, revision, compact }: {
-  section: FarmSection; sectionId: string; revision?: FarmArchiveRevision["key"]; compact?: boolean;
+function FarmSectionContent({ section, sectionId, revision, compact, ritualVariant }: {
+  section: FarmSection; sectionId: string; revision?: FarmArchiveRevision["key"]; compact?: boolean; ritualVariant?: RitualVariant;
 }) {
   if (section.type === "ritual-setup" || section.type === "ritual-route" || section.type === "ritual-cities") {
-    const Content = section.type === "ritual-setup" ? RitualSetup : section.type === "ritual-route" ? RitualRoute : RitualCities;
     return <section className="farm-section" aria-labelledby={sectionId}>
       <SectionHeading id={sectionId} title={section.title} description={section.description} />
-      <Content />
+      {section.type === "ritual-setup" ? <RitualSetup variant={ritualVariant ?? "standard"} /> :
+        section.type === "ritual-route" ? <RitualRoute tribute={ritualVariant === "tribute"} /> : <RitualCities />}
     </section>;
   }
 
@@ -363,9 +366,46 @@ function FarmSectionContent({ section, sectionId, revision, compact }: {
   );
 }
 
+function readRitualCityAnchor() {
+  // The previous guide exposed this anchor before there were strategy tabs.
+  return window.location.hash === "#farm-section-2";
+}
+
+function watchRitualAnchor(notify: () => void) {
+  window.addEventListener("hashchange", notify);
+  return () => window.removeEventListener("hashchange", notify);
+}
+
+function RitualStrategySections({ current, onSelect }: { current: RitualVariant; onSelect: (id: RitualVariant) => void }) {
+  return <Tabs.Root value={current} onValueChange={onSelect} className={ritualStyles.strategies}>
+    <Tabs.List aria-label="Ritual strategies" className={ritualStyles.strategyTabs}>
+      {ritualStrategyTabs.map(({ id, label, focus }) => <Tabs.Tab value={id} key={id} className={ritualStyles.strategyTab}>
+        <span className={ritualStyles.strategyLabel}>{label}{id === "tribute" && <small>Recommended</small>}</span>
+        <span className={ritualStyles.strategyFocus}>{focus}</span>
+      </Tabs.Tab>)}
+    </Tabs.List>
+    {ritualStrategyTabs.map(({ id, description }) => {
+      const sections = ritualSectionsFor(id);
+      return <Tabs.Panel key={id} value={id} className={ritualStyles.strategyPanel}>
+        <p className={ritualStyles.strategyDescription}>{description}</p>
+        <nav className={ritualStyles.sectionNav} aria-label="On this page">
+          {sections.map(({ section, index }) => <a key={index} href={"#farm-section-" + index}
+            onClick={() => onSelect(id)}>{section.title}</a>)}
+        </nav>
+        {sections.map(({ section, index }) => <FarmSectionContent key={index} section={section}
+          sectionId={"farm-section-" + index} ritualVariant={id} compact />)}
+      </Tabs.Panel>;
+    })}
+  </Tabs.Root>;
+}
+
 function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: ArchivedFarm }) {
   const [planner,setPlanner]=useState<"initial"|"open"|"hidden">("initial");
   const revision = archived?.revision.key;
+  const hasRitualStrategies = !archived && guide.slug === "ritual";
+  const [ritualSelection, selectRitual] = useState<RitualVariant>();
+  const cityAnchor = useSyncExternalStore(watchRitualAnchor, readRitualCityAnchor, () => false);
+  const ritualVariant = ritualSelection ?? (cityAnchor ? "city" : "tribute");
   const plannerVersion = archived ? (archived.revision.key === "1.0.0" ? archived.revision.label : undefined) : guide.recipeVersion;
   const titleParts = guide.title.split("—");
   const displayTitle = titleParts.length > 1 ? titleParts.slice(1).join("—").trim() : guide.title;
@@ -405,7 +445,7 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
         <span>Check items, save progress and record returns</span>
       </div>
       <section id="session" aria-label="Session planner" hidden={planner!=="open"}>
-        {planner!=="initial" && <FarmPlanner guide={guide} version={plannerVersion}/>}
+        {planner!=="initial" && <FarmPlanner guide={guide} version={plannerVersion} initialVariant={hasRitualStrategies ? ritualVariant : undefined} />}
       </section></>}
 
       {featuredRegexGroup ? (
@@ -417,20 +457,22 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
         </section>
       ) : null}
 
-      {guide.strategyVersion ? <nav className={ritualStyles.sectionNav} aria-label="On this page">
-        {guide.sections.map((section, index) => <a key={section.title} href={`#farm-section-${index}`}>{section.title}</a>)}
-      </nav> : <div className="farm-flow" role="group" aria-label="Farm flow">
-        {guide.flow.map((step, index) => <div className="farm-flow-step" key={step.id}><span>{step.label}</span>{index < guide.flow.length - 1 ? <ArrowRight size={14} aria-hidden="true" /> : null}</div>)}
-      </div>}
+      {hasRitualStrategies ? <RitualStrategySections current={ritualVariant} onSelect={selectRitual} /> : <>
+        {guide.strategyVersion ? <nav className={ritualStyles.sectionNav} aria-label="On this page">
+          {guide.sections.map((section, index) => <a key={section.title} href={`#farm-section-${index}`}>{section.title}</a>)}
+        </nav> : <div className="farm-flow" role="group" aria-label="Farm flow">
+          {guide.flow.map((step, index) => <div className="farm-flow-step" key={step.id}><span>{step.label}</span>{index < guide.flow.length - 1 ? <ArrowRight size={14} aria-hidden="true" /> : null}</div>)}
+        </div>}
 
-      {guide.sections.map((section, index) => {
-        const visibleSection = section.type === "regex" && featuredRegexGroup
-          ? { ...section, groups: section.groups.filter((group) => group !== featuredRegexGroup) }
-          : section;
+        {guide.sections.map((section, index) => {
+          const visibleSection = section.type === "regex" && featuredRegexGroup
+            ? { ...section, groups: section.groups.filter((group) => group !== featuredRegexGroup) }
+            : section;
 
-        if (visibleSection.type === "regex" && !visibleSection.groups.length) return null;
-        return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} revision={revision} compact={Boolean(guide.strategyVersion)} />;
-      })}
+          if (visibleSection.type === "regex" && !visibleSection.groups.length) return null;
+          return <FarmSectionContent key={`${section.type}-${section.title}`} section={visibleSection} sectionId={`farm-section-${index}`} revision={revision} compact={Boolean(guide.strategyVersion)} />;
+        })}
+      </>}
 
       {guide.sources.length ? (
         <Disclosure className="farm-sources" label="References">
@@ -467,8 +509,7 @@ export function FarmBrowseWorkspace({ activePath, children }: { activePath: stri
     const section = hash.slice(1);
     const referenceTarget = activePath === expeditionTopic.path && expeditionTopic.sections.some(item => item.id === section);
     if (query || (!referenceTarget && !/^#farm-section-\d+$/.test(hash))) return;
-    const target=document.getElementById(section);
-    const frame=requestAnimationFrame(()=>target?.scrollIntoView({block:"start"}));
+    const frame=requestAnimationFrame(()=>document.getElementById(section)?.scrollIntoView({block:"start"}));
     return ()=>cancelAnimationFrame(frame);
   },[activePath,query]);
   const inputRef = useRef<HTMLInputElement>(null);

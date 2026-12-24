@@ -1,9 +1,9 @@
-import type { FarmGuide, FarmSource } from "./farms";
-import { ritualAtlas } from "@/src/content/ritual-atlas";
+import type { FarmGuide, FarmSection, FarmSource } from "./farms";
+import { ritualAtlas, tributeAtlas } from "@/src/content/ritual-atlas";
 import { gameAssets } from "@/src/content/game-assets";
-import { ritualRevision } from "@/src/domain/farms/ritual";
+import { ritualTributeRevision, type RitualVariant } from "@/src/domain/farms/ritual";
 
-const sources: FarmSource[] = [
+export const ritualV2Sources: FarmSource[] = [
   ["GGG release notes (mirrored on PoE2DB)", "https://poe2db.tw/us/Version_1.0.0"],
   ["1.0.0c patch notes and hotfixes", "https://poe2k.com/db/patch-notes/hotfixes"],
   ["RePoE 1.0.0.5.3 game data", "https://github.com/repoe-fork/poe2/tree/2e0642bd1010e1c8ecfa8a24980883f9e8399da6/data"],
@@ -41,11 +41,11 @@ export const ritualGuide: FarmGuide = {
   title: "Ritual — Head of the King Omen Farm",
   mechanic: "Ritual",
   gameVersion: "1.0",
-  strategyVersion: "2.0",
-  recipeVersion: ritualRevision,
-  description: "Build a Rite of the Nameless chain around more Favour boards and cheaper deferrals. Run three Tablets on standard maps or double up on Omen chance in eligible Cities.",
+  strategyVersion: "2.1",
+  recipeVersion: ritualTributeRevision,
+  description: "Farm Omens through the Rite of the Nameless. Start with Tribute Economy for cheaper rerolls and deferrals, or specialise in additional boards or Citadels.",
   difficulty: "Advanced",
-  investment: "Standard or high-investment City route",
+  investment: "Low-entry, extra rerolls or Citadel setups",
   farmTypes: ["mechanic", "city"],
   artwork: gameAssets.ritualAltar,
   heroArtwork: gameAssets.headOfTheKing,
@@ -62,7 +62,7 @@ export const ritualGuide: FarmGuide = {
     { id: "finish", label: "Finish the Rite and manage remaining deferrals" },
   ],
   sections: [
-    { type: "ritual-setup", title: "Choose the Tablet setup", description: "Compare Standard Maps and City Maps. Estimate the deferral breakpoint before investing in rolls." },
+    { type: "ritual-setup", title: "Choose the Tablet setup", description: "Check the required Tablet pairs and estimate your deferral cost before buying or crafting." },
     { type: "checklists", title: "Prepare the Waystones", columns: [
       { title: "Start with the essentials", tone: "required", items: [
         { id: "ways", label: "Tier 15 with six modifiers", detail: "Six affixes unlock three standard slots on eligible maps. Use an Orb of Alchemy on a normal Waystone, then Exalted Orbs to fill open affixes. Select rolls your build can run.", asset: gameAssets.waystoneTier15 },
@@ -107,7 +107,7 @@ export const ritualGuide: FarmGuide = {
         { name: "Civil Turmoil", detail: "Burning Monolith, area level 75+. City pack size and additional rare packs, with a chance for an Abandoned City. It connects to History of the Precursors." },
       ] },
     ] },
-    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: "Use the same Ritual tree for Standard and City maps.", tree: ritualAtlas, groups: [
+    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: "Prioritise Patient Devotion before expanding the Rite and Favour branches.", tree: ritualAtlas, groups: [
       { label: "Which passives matter most?", nodes: [
         { name: "Tempting Offers → Patient Devotion", detail: "Take this branch first. It gives you another board and lets you protect expensive Favours before committing Tribute to rerolls." },
         { name: "Ongoing Chants", detail: "Prioritise it after starting the Rite if your build can clear the longer chain. The last map carries the most prior bonuses." },
@@ -127,5 +127,73 @@ export const ritualGuide: FarmGuide = {
       { label: "Tablet density and loot", entryIds: ["ritual-tablet-pack-size", "ritual-tablet-monster-rarity", "ritual-tablet-rare-monsters", "ritual-tablet-magic-monsters"] },
     ] },
   ],
-  sources,
+  sources: [
+    ...ritualV2Sources,
+    { name: "Invigorated Sacrifices", url: "https://poe2k.com/db/passives/atlas-invigorated-sacrifices", verifiedAt: "2026-12-24" },
+  ],
 };
+
+
+export const ritualStrategyTabs = [
+  { id: "tribute", label: "Tribute Economy", focus: "Lower entry cost · cheaper boards", description: "Make the most of the rerolls you already have. Lower reroll and deferral costs leave more Tribute to buy valuable Favours, even at a 0% Jado roll." },
+  { id: "standard", label: "Reroll Engine", focus: "Higher investment · most boards", description: "Buy extra rerolls to see more boards and get more chances at rare rewards. Protect important deferrals and budget more Tribute for the additional rerolls." },
+  { id: "city", label: "Citadel", focus: "Four Tablets · eligible Cities", description: "Use Cartography for a fourth Tablet in eligible City areas. Stack Omen chance or use the fourth slot to ease reroll costs once deferral is covered." },
+] as const;
+
+function tributeSection(section: FarmSection): FarmSection {
+  switch (section.type) {
+    case "checklists": return { ...section, columns: [
+      { title: "Prepare ten Waystones", tone: "required", items: [
+        { id: "ways", label: "Corrupted Tier 15 with six modifiers", detail: "Prepare ten Waystones. Check the final affix count after corruption and confirm three active Tablets in the Map Device. Skip dangerous mods even on a high-density map.", asset: gameAssets.waystoneTier15 },
+        { id: "safe", label: "Pick layouts with a short altar route", detail: "Prioritise fast movement between altars and reliable map completion. Delirium and Irradiation are optional." },
+      ] },
+      { title: "Density target", tone: "recommended", items: [
+        { id: "density", label: "30%+ Pack Size", detail: "Use the filter to shortlist Waystones and inspect the result before opening a map.", searches: [{ entryId: "maps-ritual-pack-size-30", label: "Pack Size 30%+" }] },
+      ] },
+    ] };
+    case "ritual-route": return { ...section, description: "Prepare two Heads for the ten-map Tablet batch. Route through connected maps and pick useful Proliferations early." };
+    case "cards": return { ...section, items: [
+      { label: "Protect a threatened Favour first", detail: "A red warning means the Favour can disappear. Buy it if you can afford it or renew the deferral before rerolling." },
+      { label: "Budget about 1,000 Tribute per reroll left", detail: "Use this as a conservative planning buffer ahead of non-priority purchases. Read the actual reroll price on the altar." },
+      { label: "Buy valuable rewards when affordable", detail: "Use the headroom from cheap deferrals to buy priority Omens or other valuable Favours now. Defer expensive rewards and use the remaining rerolls when the important Favours are secure." },
+      { label: "Collect your Effigy Piece", detail: "Finish every altar, collect the piece and check outstanding deferrals before moving on." },
+    ] };
+    case "atlas-priorities":
+      if (section.tree) return { ...section, tree: tributeAtlas, description: "Start with Patient Devotion, then add Favour and density passives as you unlock the Ritual tree.", groups: [
+        { label: "Why these passives?", nodes: [
+          { name: "Tempting Offers and Patient Devotion", detail: "Take the extra board and the 50% deferral cost reduction first. They support the two Rare Tablet suffix pairs on every map." },
+          { name: "Traveller’s Woe · Tainted and Spreading Darkness", detail: "Choose Tainted for more encounters linked to belts, charms and flasks. Spreading Darkness favours the matching Unique item categories after The Bodach." },
+          { name: "Invigorated Sacrifices · Contrition", detail: "Take 10% increased Favours on the board if your build is comfortable with 50% increased damage from altar skills. Use Repetition for lighter Tribute recovery or Attrition for a larger Tribute benefit if you can kill tougher revivals quickly." },
+          { name: "Ongoing Chants and Magnanimous Offerings", detail: "Extend the Rite to six maps once unlocked and add a chance for free rerolls. Use Mysterious Rites for chances at a Queen’s Ritual." },
+        ] },
+      ] };
+      return { ...section, description: "Unlock Rare Tablet crafting and scale explicit Tablet effect, then invest in density your build can clear quickly.", groups: [
+        ...section.groups.slice(0, 1),
+        { label: "Pack size and rare monsters", nodes: [
+          { name: "The Journey Ahead · Pack Size", detail: "Choose the 10% Pack Size option in level 70+ areas after unlocking the Eastern or Western Gateway." },
+          { name: "Nemesis Rising · Additional Rare Monster", detail: "Choose the chance for an additional Rare Monster in Rare packs in eligible level 70+ areas." },
+          { name: "Evolving Throngs · Magic Pack Size", detail: "Choose 30% increased Magic Pack Size for larger Magic packs in eligible areas." },
+          { name: "Grass Adept and Swamp Mastery", detail: "Use biome points on routes that pass through them. Grass Adept adds 6% Pack Size in Grass areas. Choose the 8% Pack Size option in level 75+ Swamps after the Burning Monolith." },
+          { name: "Overlord’s Domain · Summoning Circles", detail: "Optional after the Western Enigma Chamber. Prioritise this on routes with Powerful Map Bosses where the extra encounter fits your clear speed." },
+        ] },
+      ] };
+    case "master": return { ...section, title: "Jado for Tribute Economy", description: "Build the setup around the 0% Partial Translations roll. Higher rolls improve the headroom.", required: [
+      { id: "missions", name: "T1 · Unexpected Missions", summary: "Corrupted Waystones add a random map modifier, which can add density. On Basic Maps they also open a random area. Check whether the route trade-off suits your run.", asset: gameAssets.jadoUnexpectedMission },
+      { id: "translations", name: "T3 · Partial Translations", summary: "Rolls 0–40% increased effect of explicit Tablet modifiers. This scales the Rare Tablet rolls and the explicit Tribute penalty.", asset: gameAssets.jadoPartialTranslation },
+    ], optional: [
+      { id: "threats", name: "T2 · Unforeseen Threats", summary: "A chance to reveal a nearby Anomaly Map when you complete a map. Take it if you want extra content on your Atlas.", asset: gameAssets.jadoUnforeseenThreats },
+      ...section.required.filter(node => node.id === "keen"),
+    ] };
+    case "regex": return { ...section, groups: [
+      { label: "Waystone target · 30%+ Pack Size", entryIds: ["maps-ritual-pack-size-30"] },
+      ...section.groups.slice(1),
+    ] };
+    default: return section;
+  }
+}
+
+export function ritualSectionsFor(variant: RitualVariant) {
+  return ritualGuide.sections.flatMap((section, index) =>
+    section.type === "ritual-cities" && variant !== "city" ? [] :
+      [{ index, section: variant === "tribute" ? tributeSection(section) : section }]);
+}

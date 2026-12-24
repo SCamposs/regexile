@@ -105,3 +105,53 @@
   .observations { grid-template-columns: minmax(0, 1fr); }
   .craftBranches { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.strategies { margin-block: 1rem; }
+.strategyTabs {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  padding: .25rem;
+  gap: .25rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: var(--canvas);
+}
+.strategyTab {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: .18rem;
+  padding: .625rem .75rem;
+  text-align: start;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.strategyTab:hover { background: var(--surface-primary); color: var(--text-primary); }
+.strategyTab[data-active] { border-color: var(--border-strong); background: var(--surface-elevated); color: var(--text-primary); }
+.strategyTab:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.strategyLabel { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .5rem; font-size: .875rem; font-weight: 650; }
+.strategyLabel small { color: var(--gold-bright); font-size: .72rem; font-weight: 500; }
+.strategyFocus { font-size: .73rem; }
+.strategyDescription { margin: .7rem 0 .85rem; color: var(--text-secondary); font-size: .875rem; max-width: 74ch; }
+.tributeTargets {
+  display: grid;
+  gap: .25rem;
+  padding: .65rem .8rem;
+  margin-block-end: .85rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  background: var(--gold-tint);
+  font-size: .8rem;
+  color: var(--text-secondary);
+}
+.tributeTargets strong { color: var(--gold-bright); font-size: .875rem; }
+
+@media (max-width: 37.5rem) {
+  .strategyTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .strategyTab { min-height: 44px; padding: .45rem; align-content: center; }
+  .strategyLabel { font-size: .78rem; row-gap: .15rem; }
+  .strategyLabel small, .strategyFocus { font-size: .69rem; }
+}

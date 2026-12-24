@@ -1,7 +1,7 @@
 import { getTechnicalFarmFilter, technicalFarmFilterEvidence, technicalFarmRevision, technicalFarmWaystoneRequirements } from "@/src/content/farm-archive";
 import { canonical, matchSearch } from "@/src/domain/regex";
 import { farmInputSchema, getFarmRecipe, type FarmInput, type FarmRequirement } from "./recipes";
-import { readFreedomCost, ritualRevision, ritualTabletRoles, ritualVariants } from "./ritual";
+import { isRitualSetupRecipe, readFreedomCost, ritualVariantFor, ritualTabletRoles, ritualVariants } from "./ritual";
 import affixes from "./tablet-affixes-1-0-0.json";
 
 export * from "./recipes";
@@ -168,6 +168,10 @@ function waystoneCheck(text: string[], requirement: FarmRequirement): Pick<Check
   }
   if (requirement.id === "tier") return answer(tiers[0] >= 15 ? "met" : "unmet", "Read Tier " + tiers[0] + ". " + requirement.detail);
   if (requirement.id === "corrupt") return answer(text.some(s => /^Corrupted$/i.test(s)) ? "met" : text.length > 1 ? "unmet" : "unknown");
+  if (requirement.id === "tribute-pack-size") {
+    const sizes = text.flatMap(line => /^Pack Size: \+?(\d+)%$/i.exec(line)?.[1] ?? []);
+    return answer(sizes.length !== 1 ? "unknown" : Number(sizes[0]) >= 30 ? "met" : "unmet");
+  }
   const first = requirement.id === "density" ? "Pack Size" : "Item Rarity";
   const properties: string[] = [];
   for (const field of [first, "Monster Rarity"]) {
@@ -198,8 +202,8 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
   if ([...extra].some(id => !recipe.requirements.some(r => r.id === id && !r.required))) {
     result.conflicts.push("Review the selected options. A requirement is unavailable for this recipe.");
   }
-  const isRitualV2 = recipe.version === ritualRevision;
-  const variant = input.ritualVariant ?? "standard";
+  const isRitualV2 = isRitualSetupRecipe(recipe.version);
+  const variant = ritualVariantFor(recipe.version, input.ritualVariant);
   const needed = isRitualV2 ? ritualVariants[variant].slots : 3;
   const selected = isRitualV2 ? input.tablets.slice(0, needed) : input.tablets;
   const tablets = selected.map((s, i) => inspectTablet(s, i, result));
@@ -238,7 +242,7 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
     const economy = tablets[2]?.matched;
     const cityEconomy = variant === "city" && Boolean(economy?.has(rolls.omens) && economy.has(rolls.economy));
     const roles = ritualTabletRoles(variant);
-    const roleIndices: Record<string, number> = { "reroll-engine": 0, "omen-engine": 1, "city-engine": 2, freedom: needed - 1 };
+    const roleIndices: Record<string, number> = { "tribute-engine": 0, "reroll-engine": 0, "omen-engine": 1, "city-engine": 2, freedom: needed - 1 };
     const deferralRolls = tablets.slice(0, needed - 1).map(tablet => tablet.active && !tablet.unknown
       ? Number(/\d+/.exec(tablet.matched.get(rolls.defer) ?? "")?.[0] ?? 0) : 0);
     const unique = tablets[needed - 1];
@@ -247,7 +251,15 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
     result.ritual = { deferralRolls, freedomCost, cityEconomy };
     if (cityEconomy) result.warnings.push("Check the remaining two deferral rolls at the altar before using the reroll-cost alternative.");
     if (freedomCost !== undefined && freedomCost > 10) result.warnings.push(`Freedom of Faith · ${freedomCost}% cost is usable. Look for 10% to improve the deferral margin.`);
-    result.checks = recipe.requirements.filter(r => variant === "city" || r.id !== "city-engine").map(r => {
+    if (variant === "tribute" && deferralRolls.every(Boolean) && deferralRolls.length === 2) {
+      const sum = deferralRolls.reduce((total, roll) => total + roll, 0);
+      if (sum < 50) result.warnings.push("Aim for at least 50% combined deferral reduction on the two Rare Tablets.");
+    }
+    result.checks = recipe.requirements.filter(r => {
+      if (r.id === "city-engine") return variant === "city";
+      if (["tribute-engine", "tribute-pack-size", "corrupt"].includes(r.id)) return variant === "tribute";
+      return variant !== "tribute" || !["reroll-engine", "density"].includes(r.id);
+    }).map(r => {
       const required = r.required || extra.has(r.id);
       if (r.scope === "waystone") return { id: r.id, label: r.label, required, ...waystoneCheck(readableWaystone, r) };
       const index = roleIndices[r.id];
@@ -255,11 +267,13 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
       if (status === "met" && r.id !== "freedom") {
         const target = ritualVariants[variant].targetDeferral;
         const reroller = index === 0;
-        const ideal = reroller ? 3 : 60;
-        const mainRoll = Number(/\d+/.exec(tablets[index].matched.get(reroller ? rolls.rerolls : rolls.omens) ?? "")?.[0] ?? 0);
+        const tributeEngine = r.id === "tribute-engine";
+        const ideal = reroller ? (tributeEngine ? 25 : 3) : 60;
+        const mainMod = reroller ? (tributeEngine ? rolls.economy : rolls.rerolls) : rolls.omens;
+        const mainRoll = Number(/\d+/.exec(tablets[index].matched.get(mainMod) ?? "")?.[0] ?? 0);
         const useEconomy = r.id === "city-engine" && cityEconomy;
         if (mainRoll < ideal || (!useEconomy && deferralRolls[index] < target)) {
-          const primary = reroller ? `+${mainRoll} rerolls (target +${ideal})` : `${mainRoll}% Omen chance (target ${ideal}–70%)`;
+          const primary = tributeEngine ? mainRoll + "% reduced reroll cost (target 25–30%)" : reroller ? `+${mainRoll} rerolls (target +${ideal})` : `${mainRoll}% Omen chance (target ${ideal}–70%)`;
           const defer = useEconomy ? "" : ` and ${deferralRolls[index]}% reduced deferral (target ${target}–30%)`;
           result.warnings.push(`Tablet ${index + 1} · Starter roll: ${primary}${defer}.`);
         }

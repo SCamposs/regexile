@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { tributeAtlas } from "@/src/content/ritual-atlas";
 import { getRegexEntry } from "@/src/content/regex";
-import { ritualCraftSearches } from "@/src/content/ritual-crafting";
+import { ritualCraftSearches, tributeSingleSearches } from "@/src/content/ritual-crafting";
 import { checkFarm, getCurrentFarmRecipe, getFarmRecipe, type FarmInput } from "@/src/domain/farms";
-import { estimateRitualDeferral, readFreedomCost, ritualRevision } from "@/src/domain/farms/ritual";
+import { estimateRitualDeferral, readFreedomCost, ritualRevision, ritualTributeRevision } from "@/src/domain/farms/ritual";
 import { comparableLogs, createSession, sessionDraftSchema, updateRecipe, type Session } from "@/src/domain/farms/session";
+import type { TreeNode } from "@/src/domain/mechanic-tree";
 import { canonical, matchSearch } from "@/src/domain/regex";
 
 const defer = (roll: number) => `Deferring Favours at Ritual Altars in Map costs ${roll}% reduced Tribute`;
@@ -111,11 +113,85 @@ test("contextual Ritual crafting searches keep exact clipboard syntax and cover 
 test("explicit recipe upgrades preserve old drafts, while variant cohorts stay separate", () => {
   const previous = getFarmRecipe("ritual")!;
   const current = getCurrentFarmRecipe("ritual")!;
-  assert.equal(current.version, ritualRevision);
+  assert.equal(current.version, ritualTributeRevision);
   const draft = { ...createSession(previous), input: standard };
   assert.equal(sessionDraftSchema.parse(draft).recipe.version, previous.version);
   assert.deepEqual(updateRecipe(draft, current).input, standard);
   const run = { ...createSession(current), input: city, log: { league: "Example", unit: "Divine", maps: 0 } } as Session;
   assert.equal(comparableLogs(run, [{ ...run, id: "other", input: standard }], "self").length, 0);
   assert.equal(comparableLogs(run, [{ ...run, id: "other" }], "self").length, 1);
+});
+
+test("Tribute Economy matches any essential roll in bulk and both required rolls in each engine", () => {
+  const bulk = ritualCraftSearches.tributeBulk.value;
+  const tributeEngine = ritualCraftSearches["ritual-tribute-deferral"].value;
+  const omenEngine = ritualCraftSearches["ritual-omen-deferral"].value;
+  assert.equal(bulk, '"rerolling favours.*reduced tribute|deferring favours|be omens"');
+  assert.equal(tributeEngine, canonical(getRegexEntry("ritual-tribute-deferral")!));
+  assert.ok(!matchSearch(bulk, "Ritual Altars in Map allow rerolling Favours 1 additional time"));
+  assert.ok(!matchSearch(bulk, "Favours Rerolled at Ritual Altars in Map have 3% chance to cost no Tribute"));
+  for (let roll = 20; roll <= 30; roll++) {
+    const cost = rerollCost.replace("20%", roll + "%");
+    const deferral = defer(roll);
+    for (const line of [cost, deferral]) {
+      assert.ok(matchSearch(bulk, rare(line)));
+      assert.ok(!matchSearch(tributeEngine, rare(line)));
+    }
+    assert.ok(matchSearch(tributeSingleSearches[0].value, cost));
+    assert.ok(matchSearch(tributeSingleSearches[1].value, deferral));
+    assert.ok(matchSearch(bulk, rare(cost, deferral)));
+    assert.ok(matchSearch(tributeEngine, rare(cost, deferral)));
+    assert.ok(!matchSearch(omenEngine, rare(cost, deferral)));
+  }
+  for (let roll = 35; roll <= 70; roll++) {
+    const chance = "Ritual Favours in Map have " + roll + "% increased chance to be Omens";
+    assert.ok(matchSearch(bulk, rare(chance)));
+    assert.ok(matchSearch(tributeSingleSearches[2].value, chance));
+    assert.ok(!matchSearch(omenEngine, rare(chance)));
+    assert.ok(matchSearch(omenEngine, rare(chance, defer(25))));
+    assert.ok(!matchSearch(tributeEngine, rare(chance, rerollCost)));
+  }
+  const density = canonical(getRegexEntry("maps-ritual-pack-size-30")!);
+  assert.ok(matchSearch(density, "Pack Size: +30%"));
+  assert.ok(!matchSearch(density, "Pack Size: +29%"));
+});
+
+test("Tribute Economy defaults only in the new recipe and accepts legal starter rolls", () => {
+  const tribute = { ...standard, waystone: "Waystone (Tier 15)\nPack Size: +30%\nCorrupted",
+    tablets: [rare(rerollCost, defer(25)), omen, freedom] };
+  const report = checkFarm("ritual", tribute, ritualTributeRevision);
+  assert.equal(report.status, "met");
+  assert.equal(report.checks.find(row => row.id === "tribute-engine")?.status, "met");
+  assert.equal(report.checks.find(row => row.id === "tribute-pack-size")?.status, "met");
+  assert.equal(report.checks.find(row => row.id === "corrupt")?.status, "met");
+  assert.ok(report.warnings.some(warning => warning.includes("at least 50% combined")));
+  assert.equal(checkFarm("ritual", standard, ritualTributeRevision).status, "unmet");
+  assert.equal(checkFarm("ritual", { ...standard, ritualVariant: "standard" }, ritualTributeRevision).status, "met");
+  assert.equal(checkFarm("ritual", city, ritualTributeRevision).status, "met");
+  assert.equal(check(standard).status, "met");
+  const current = getCurrentFarmRecipe("ritual")!;
+  const previous = createSession(getFarmRecipe("ritual", ritualRevision)!);
+  assert.equal(createSession(current, "city").input.ritualVariant, "city");
+  assert.equal(updateRecipe(previous, current).input.ritualVariant, "standard");
+});
+
+test("Tribute Economy highlights connected choices for Tainted and Contrition", () => {
+  const [route] = tributeAtlas.routes;
+  const reached = new Set<number>([tributeAtlas.root]);
+  const planned = new Set(route.nodes);
+  let previousSize = 0;
+  while (previousSize !== reached.size) {
+    previousSize = reached.size;
+    for (const [a, b] of tributeAtlas.edges) {
+      if (reached.has(a) && planned.has(b)) reached.add(b);
+      if (reached.has(b) && planned.has(a)) reached.add(a);
+    }
+  }
+  assert.equal(reached.size, route.nodes.length + 1);
+  assert.ok(route.nodes.length <= 36);
+  const treeNodes: readonly TreeNode[] = tributeAtlas.nodes;
+  for (const [id, name] of Object.entries(route.choices)) {
+    assert.ok(reached.has(Number(id)));
+    assert.ok(treeNodes.find(node => node.id === Number(id))?.options?.some(option => option.name === name));
+  }
 });

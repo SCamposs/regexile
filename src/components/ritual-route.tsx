@@ -21,14 +21,15 @@ const economy = [
   { label: "Buy later", detail: "Redeem when affordable.", Icon: ShoppingBag },
 ];
 
-export function RitualRoute() {
-  const [extended, setExtended] = useState(false);
+export function RitualRoute({ tribute = false }: { tribute?: boolean }) {
+  const [extended, setExtended] = useState(tribute);
   const maps = extended ? 6 : 5;
   return (
     <>
       <ol className={styles.chain} aria-label="Tribute economy">
         {economy.map(({ label, detail, Icon }) => <li key={label}><Icon size={18} aria-hidden /><strong>{label}</strong><small>{detail}</small></li>)}
       </ol>
+      {tribute && <p className={styles.modelNote}>Open the Rite with Head of the King at Caer Tarth. With Ongoing Chants, each Head covers a six-map Rite. Track the Rite and remaining Tablet uses separately. Tablet-use preservation can stretch the batch. Replace Freedom of Faith when its uses run out, and start the next Head after the current Rite ends. The ten-map batch can finish before the second Rite ends.</p>}
       <div className={styles.routeHeader}>
         <h3>How bonuses build across the Rite</h3>
         <CheckboxField checked={extended} onChange={setExtended}>Ongoing Chants</CheckboxField>
