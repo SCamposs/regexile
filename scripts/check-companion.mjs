@@ -30,6 +30,32 @@ function request(message) {
 const client=new Client({name:"regexile-check",version:"2.0.0"});
 const refreshClients=[];
 
+// Check the actual tools/list payload after SDK conversion, including nested
+// output schemas. Runtime-only refinements must not leak JS-specific patterns.
+async function checkDiscovery(peer) {
+  const {tools}=await peer.listTools();
+  function visit(schema,path) {
+    if (!schema || typeof schema!=="object") return;
+    if (typeof schema.pattern==="string") {
+      assert.doesNotMatch(schema.pattern,/\\[pP]\{/,path);
+      assert.doesNotThrow(()=>new RegExp(schema.pattern,"u"),path);
+    }
+    if (schema.type==="array") assert.ok(schema.items && typeof schema.items==="object",path);
+    for(const [key,value] of Object.entries(schema)) visit(value,path+"."+key);
+  }
+  for(const tool of tools) {
+    assert.match(tool.name,/^[A-Za-z0-9_-]{1,64}$/);
+    assert.ok(tool.description?.trim());
+    assert.equal(typeof tool.annotations?.readOnlyHint,"boolean");
+    for(const key of ["inputSchema","outputSchema"]) {
+      if(key==="outputSchema" && !tool[key]) continue;
+      assert.equal(tool[key]?.type,"object",tool.name);
+      visit(tool[key],tool.name+"."+key);
+    }
+  }
+  return tools.map(tool=>tool.name);
+}
+
 async function checkManagedRefresh(profileId, code, improved) {
   const installation=join(scratch,"PoB fixture");
   const launcher=join(installation,"Path of Building-PoE2.exe");
@@ -137,7 +163,7 @@ try {
   await client.connect(new StdioClientTransport({
     command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
-  assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),[
+  assert.deepEqual(await checkDiscovery(client),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
     "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
   ]);
@@ -233,11 +259,20 @@ try {
   await remotePlanClient.connect(new StdioClientTransport({
     command:process.execPath,args:[join(folder,"mcp.cjs"),"--remote",created.activeId],cwd:process.cwd(),env:local,
   }));
+  assert.deepEqual(await checkDiscovery(remotePlanClient),[
+    "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan",
+    "get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",
+  ]);
   const search=await remotePlanClient.callTool({name:"search_passive_nodes",arguments:{query:`#${node.nodeId}`}});
   assert.ok(!search.isError,search.content[0]?.text);
   const remoteResult=JSON.parse(search.content[0].text);
   assert.equal(remoteResult.canPublishPlan,true);
   assert.equal(remoteResult.nodes[0].id,node.nodeId);
+  for (const name of ["preview_passive_plan","publish_passive_plan"]) {
+    const invalid=await remotePlanClient.callTool({name,arguments:{...planInput,revision:remoteResult.revision,
+      priorities:[{nodeId:node.nodeId,reason:"Teste\u200boculto"}]}});
+    assert.equal(invalid.isError,true,"Reject hidden formatting in "+name);
+  }
   const remoteSaved=await remotePlanClient.callTool({name:"publish_passive_plan",arguments:{...planInput,revision:remoteResult.revision}});
   assert.ok(!remoteSaved.isError,remoteSaved.content[0]?.text);
   assert.deepEqual(request({action:"characterState"}).passivePlan.priorities[0].path,

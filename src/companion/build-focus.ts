@@ -6,8 +6,10 @@ import { isGearSlot, itemSummary } from "./sheet-items";
 
 const level = z.number().int().min(1).max(100);
 const plannerLevel = z.number().int().min(0).max(100);
-const interval = z.union([plannerLevel, z.tuple([plannerLevel, plannerLevel]).refine(([first, last]) => first <= last)]);
-const passiveId = z.string().regex(/^[a-z0-9_]+$/i).max(100);
+// Homogeneous ranges need only "items" and length bounds in MCP output.
+const interval = z.union([plannerLevel, z.array(plannerLevel).length(2)
+  .refine((range): range is [number, number] => range[0] <= range[1])]);
+const passiveId = z.string().regex(/^[A-Za-z0-9_]+$/).max(100);
 const gemId = z.string().regex(/^Metadata\/Items\/[a-z0-9_/]+$/i).max(160);
 const position = z.number().int().nonnegative().max(100);
 const plannerPassive = z.object({

@@ -1,7 +1,7 @@
 {
-  "version": "1.5.3",
+  "version": "1.5.4",
   "highlights": [
-    "O MCP mostra joias em encaixes especiais como Zarokh’s Gift e identifica os encaixes confirmados pelo motor.",
-    "Suportes são verificados por habilidade. A IA pode simular efeitos secundários como Doom Blast e Dark Consequences separadamente."
+    "Melhoramos a compatibilidade das ferramentas de planejamento da árvore com a descoberta de plugins no ChatGPT.",
+    "Simplificamos a descrição de nomes e intervalos de nível no MCP, mantendo as validações internas do Companion."
   ]
 }

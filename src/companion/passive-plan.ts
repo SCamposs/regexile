@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { PassiveIndex } from "../domain/pob/passive-data";
+import { plainText } from "./recommendations";
 
 const id = z.int().min(1).max(65_535);
-const reason = z.string().trim().min(1).max(240).regex(/^[^\p{Cc}\p{Cf}]+$/u);
+const reason = plainText(240);
 const strategy = z.enum(["focus", "independent"]);
 const pointBudget = z.int().min(1).max(120);
 const level = z.int().min(1).max(100);

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-const plainText = (max: number) => z.string().trim().min(1).max(max)
-  .regex(/^[^\p{Cc}\p{Cf}]+$/u);
+// Keep Unicode checks in the runtime. JSON Schema patterns lose the JS /u flag
+// and some MCP consumers cannot compile Unicode property escapes.
+export const plainText = (max: number) => z.string().trim().min(1).max(max)
+  .refine(value => /^[^\p{Cc}\p{Cf}]+$/u.test(value), "Use plain text without control or format characters.");
 const passive = z.strictObject({
   nodeId: z.number().int().min(1).max(65_535),
   name: plainText(80),

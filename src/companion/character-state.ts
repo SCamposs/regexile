@@ -24,7 +24,8 @@ const uuid = z.uuid();
 const at = z.iso.datetime();
 const maxCandidates = 12;
 const maxBytes = 15 * 1024 * 1024;
-const profileNameSchema = z.string().trim().min(1).max(48).regex(/^[\p{L}\p{N}_][\p{L}\p{N}_ -]*$/u);
+const profileNameSchema = z.string().trim().min(1).max(48)
+  .refine(value => /^[\p{L}\p{N}_][\p{L}\p{N}_ -]*$/u.test(value));
 const identityKey = (name:string) => name.normalize("NFKC").toLowerCase();
 const item = z.strictObject({
   id:uuid, label:z.string().max(160), description:z.string().max(2400),
