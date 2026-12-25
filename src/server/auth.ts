@@ -15,6 +15,9 @@ function accounts() {
     return [];
   }
 }
+export function hasWorkspaceUsers() {
+  return accounts().length > 0;
+}
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 export function authenticate(token: string): Identity | null {

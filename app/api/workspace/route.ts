@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { identifySession, issueSession, SESSION_SECONDS } from "@/src/server/auth";
+import { hasWorkspaceUsers, identifySession, issueSession, SESSION_SECONDS } from "@/src/server/auth";
+import { engineInfo } from "@/src/server/worker";
 import { execute, writes } from "@/src/server/service";
 import { ServiceError } from "@/src/server/contracts";
 
@@ -37,17 +38,19 @@ export async function POST(request: Request) {
     const expected = process.env.REGEXILE_ORIGIN;
     if (!origin || (expected ? origin !== expected : !/^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin))
         || new URL(origin).host !== request.headers.get("host"))
-      return reply({error:"Use this workspace from its configured origin."},403);
+      return reply({code:"ORIGIN",error:"Open the workspace at its configured address or ask the host to check the site origin."},403);
     if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") ?? ""))
       return reply({error:"Expected JSON."},415);
     const { action,input } = await payload(request);
+    if ((action === "workspace" || action === "login") && !hasWorkspaceUsers())
+      return reply({code:"CONFIG",error:"Workspace access is not configured. Ask the host to set up workspace keys. For a local install, run npm run workspace:init and restart the server."},503);
     const jar = await cookies();
     const options = { httpOnly:true, sameSite:"strict" as const, secure:origin.startsWith("https:"), path:"/api/workspace" };
     if (action === "login") {
       const value = typeof input === "string" ? issueSession(input) : null;
       if (!value) return reply({error:"Invalid workspace key. Check the local setup or ask your host for access."},401);
       jar.set(cookie,value,{...options,maxAge:SESSION_SECONDS});
-      return reply({unlocked:true});
+      return reply({unlocked:true,sessionId:value.split(".")[1]});
     }
     const session = jar.get(cookie)?.value;
     const user = identifySession(session);
@@ -62,10 +65,14 @@ export async function POST(request: Request) {
     }
     if (!user.canWrite && writes.has(action)) return reply({error:"This workspace key is read-only."},403);
     const result = await execute(user.userId,action,input,request.signal);
-    if (action === "workspace") return reply({...result as object, sessionId, canWrite:user.canWrite});
+    if (action === "workspace") return reply({...result as object, sessionId, canWrite:user.canWrite, canCalculate:engineInfo().available});
     return reply(result);
   } catch(e) {
     if (e instanceof ServiceError) return reply({error:e.message, code:e.code},e.status);
-    return reply({error:"Workspace unavailable. Check database configuration and retry."},503);
+    // Do not expose driver messages, credentials or paths to the browser.
+    const code = e instanceof Error && "code" in e ? e.code : undefined;
+    if (typeof code === "string" && ["SQLITE_BUSY", "ETIMEDOUT", "ECONNRESET", "EAI_AGAIN"].includes(code))
+      return reply({code:"TEMPORARY",error:"Workspace temporarily unavailable. Try again shortly."},503);
+    return reply({code:"HOST",error:"The workspace could not be opened. Ask the host to check storage and access settings."},503);
   }
 }

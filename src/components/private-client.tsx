@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LockKeyhole, RefreshCw } from "lucide-react";
 import type { WorkspaceView } from "@/src/server/projections";
 
-export type Workspace = WorkspaceView & { canWrite:boolean; sessionId:string };
+export type Workspace = WorkspaceView & { canWrite:boolean; canCalculate:boolean; sessionId:string };
 let currentSession="";
 let generation=0;
 const tabId = typeof window==="undefined" ? "" : crypto.randomUUID();
@@ -23,7 +23,11 @@ function invalidate(broadcast=false){
 export type Run = (action:string,input:unknown) => Promise<{id:string,revision:number}>;
 
 export class RequestError extends Error {
-  constructor(message:string, readonly status:number) { super(message); }
+  constructor(message:string, readonly status:number, readonly code?:string) { super(message); }
+  get retryable() {
+    return !["CONFIG","HOST","ORIGIN"].includes(this.code ?? "") &&
+      [0,408,429,502,503,504].includes(this.status);
+  }
 }
 export async function request<T>(action:string,input:unknown = {}, signal?:AbortSignal): Promise<T> {
   const epoch=generation;
@@ -31,13 +35,21 @@ export async function request<T>(action:string,input:unknown = {}, signal?:Abort
     method:"POST", cache:"no-store", credentials:"same-origin", signal,
     headers:{"Content-Type":"application/json", ...(currentSession?{"x-regexile-session":currentSession}:{})},
     body:JSON.stringify({action,input}),
+  }).catch(e=>{
+    if(signal?.aborted) throw e;
+    throw new RequestError("Could not reach the workspace. Check your connection.",0);
   });
   const result = await response.json().catch(()=>null);
   if(epoch!==generation) throw new RequestError("Session changed.",401);
   if(response.status===401 && currentSession) invalidate();
-  if (!response.ok || !result) throw new RequestError(result?.error ?? "Connection failed. Retry without closing this page.",response.status);
-  if(action==="workspace") currentSession=result.sessionId;
+  if (!response.ok || !result) {
+    const fallback = response.status===403 ? "Access denied. Check the workspace address and permissions."
+      : "The workspace server did not return a valid response.";
+    throw new RequestError(result?.error ?? fallback,response.status,result?.code);
+  }
   if(action==="login"||action==="logout") invalidate(true);
+  // Keep Lock available even when the first read after a successful login fails.
+  if(action==="workspace"||action==="login") currentSession=result.sessionId;
   return result as T;
 }
 export function errorText(e:unknown) {
@@ -57,19 +69,26 @@ export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:
   const [locked,setLocked] = useState(false);
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
+  const [retryable,setRetryable] = useState(false);
+  const [signedIn,setSignedIn] = useState(false);
   const reload = useCallback(async () => {
+    setRetryable(false);
+    setError("");
     try {
       const next = await request<Workspace>("workspace",{farm});
       setWorkspace(prev=>prev?.sessionId===next.sessionId && prev.revision>next.revision?prev:next);
       setLocked(false);
-      setError("");
+      setSignedIn(true);
     } catch(e) {
-      if (e instanceof RequestError && e.status===401) {setWorkspace(undefined);setLocked(true);}
-      else setError(errorText(e));
+      if (e instanceof RequestError && e.status===401) {setWorkspace(undefined);setLocked(true);setSignedIn(false);}
+      else {
+        setRetryable(e instanceof RequestError && e.retryable);
+        setError(errorText(e));
+      }
     }
   },[farm]);
   useEffect(()=>{
-    const lock=()=>{setWorkspace(undefined);setLocked(true);setError("");};
+    const lock=()=>{setWorkspace(undefined);setLocked(true);setSignedIn(false);setError("");setRetryable(false);};
     const channel="BroadcastChannel" in window ? new BroadcastChannel("regexile-session") : null;
     if(channel) channel.onmessage=event=>{if(event.data!==tabId) invalidate();};
     window.addEventListener("regexile-lock",lock);
@@ -90,12 +109,22 @@ export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:
     } finally { setPending(false); }
   };
 
+  const lockButton = <Button className="action" disabled={pending} onClick={async()=>{
+    try {await request("logout");}
+    catch (e) {setError(errorText(e));}
+  }}>Lock</Button>;
+
   return <div className="private-tools">
     {locked ? <form className="tool-form unlock" onSubmit={async event=>{
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       setPending(true);
-      try { await request("login",data.get("key")); await reload(); }
+      try {
+        await request("login",data.get("key"));
+        setLocked(false);
+        setSignedIn(true);
+        await reload();
+      }
       catch(e) {setError(errorText(e));}
       finally {setPending(false);}
     }}>
@@ -108,12 +137,16 @@ export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:
       </details>
     </form> : workspace ? <div className="tool-row access-line">
       <span><LockKeyhole size={14} aria-hidden="true"/> Private · {workspace.canWrite ? "Web + MCP" : "Read only"} · Rev. {workspace.revision}</span>
+      {!farm && <span>{workspace.canCalculate
+        ? "PoB2 configured · Calculate after comparing items"
+        : "Direct comparisons and projections only · PoB2 unavailable on this host"}</span>}
       <Button className="action" disabled={pending} onClick={reload}><RefreshCw size={14} aria-hidden="true"/> Refresh</Button>
-      <Button className="action" disabled={pending} onClick={async()=>{
-        try {await request("logout"); setWorkspace(undefined); setLocked(true); setError("");}
-        catch (e) {setError(errorText(e));}
-      }}>Lock</Button>
-    </div> : !error ? <p role="status">Opening private workspace…</p> : <Button className="action" onClick={reload}>Retry</Button>}
+      {lockButton}
+    </div> : !error ? <p role="status">Opening private workspace…</p> :
+      <div className="tool-row">
+        {retryable && <Button className="action" disabled={pending} onClick={reload}>Retry</Button>}
+        {signedIn && lockButton}
+      </div>}
     {error && <p className="tool-error" role="alert">{error}</p>}
     {workspace && <div key={workspace.sessionId} hidden={locked} aria-busy={pending}>{children(workspace,run)}</div>}
   </div>;

@@ -181,7 +181,7 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
       </fieldset>
       <div className="tool-row">
         <Button className="action primary" disabled={!ready} onClick={()=>act("compare")}>Compare items</Button>
-        {result && <Button className="action" disabled={!ready} onClick={()=>act("simulate")}>Calculate with PoB2</Button>}
+        {result && workspace.canCalculate && <Button className="action" disabled={!ready} onClick={()=>act("simulate")}>Calculate with PoB2</Button>}
         {pending==="simulate" && <Button className="action" onClick={()=>controller.current?.abort()}>Cancel</Button>}
         {pending && <span role="status">{pending==="simulate"?"Calculating both contexts…":"Working…"}</span>}
       </div>
