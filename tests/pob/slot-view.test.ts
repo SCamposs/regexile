@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parsePob } from "../../src/domain/pob";
 import { slotView } from "../../src/domain/pob/slot-view";
+import { itemFacts } from "../../src/domain/items";
 import { itemDetails } from "../../src/domain/item-inspection";
 import { buildView } from "../../src/server/projections";
 
@@ -40,4 +41,14 @@ test("inspection preserves tagged source categories without promoting variants t
     assert.equal(facts.omittedLines,1);
   }
   assert.equal(itemDetails({raw:"broken\n???",modRanges:[]}).rawText,null);
+});
+
+test("PoB level zero, missing values and positive partial requirements stay distinct",()=>{
+  const hood="Rarity: RARE\nQuiet Hood\nShabby Hood\n";
+  assert.equal(itemFacts(hood+"LevelReq: 0").requiredLevel,0);
+  assert.equal(itemFacts(hood+"LevelReq: ").requiredLevel,null);
+  assert.equal(itemFacts(hood).requiredLevel,null);
+  const partial=itemFacts(hood+"Requires Level 22, 15 Dex");
+  assert.equal(partial.requiredLevel,22);
+  assert.deepEqual(partial.attributes,{Strength:null,Dexterity:15,Intelligence:null});
 });

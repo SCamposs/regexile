@@ -45,7 +45,7 @@ export function Collection({workspace,run}:{workspace:Workspace;run:Run}){
   return <section className="tool-form">
     <h2>Candidate items</h2>
     <label>Copied item text<Textarea disabled={saving} rows={5} spellCheck={false} value={raw} maxLength={8192} onChange={e=>setRaw(e.target.value)} placeholder="Paste one English item, including its Rarity line…"/></label>
-    {raw.trim() && <div className="tool-row"><ItemDetail raw={raw}/><span>Item level {facts.itemLevel??"unknown"} · {facts.unknown.length} unparsed lines</span></div>}
+    {raw.trim() && <div className="tool-row"><ItemDetail raw={raw}/><span>{facts.itemLevel!=null && "Item level "+facts.itemLevel+" · "}{facts.unknown.length} unparsed lines</span></div>}
     <div className="tool-grid">
       <NumericField label="Price paid or quoted" disabled={saving} min={0} step="any" value={amount} onChange={setAmount} placeholder="Unknown"/>
       <label>Currency<Input disabled={saving} value={unit} onChange={e=>setUnit(e.target.value)} maxLength={100}/></label>
@@ -189,11 +189,19 @@ export function Compare({workspace,run,build,snapshot,draft,patch}:Props) {
       {result && <>
         <h3>Direct item changes</h3>
         {result.changes.map(c=><div className="fact-row" key={c.slot}><strong>{c.slot}</strong><ItemDetail raw={c.before.raw}/><span>→</span><ItemDetail raw={c.after.raw}/></div>)}
-        {result.changes.map(c=><p key={c.slot}>
-          {c.slot} · Requires level {c.after.requiredLevel??"unknown"} · Character level {build.level??"unknown"}
-          {c.after.requiredLevel!=null && build.level!=null && c.after.requiredLevel>build.level && <strong className="tool-error"> · Level unmet</strong>}
-          {!c.recognized && " · Unrecognized equipment base. Supply a complete English item before saving a plan."}
-        </p>)}
+        {result.changes.map(({slot,after,recognized})=>{
+          const level=after.requiredLevel;
+          if((level==null || level===0) && recognized) return null;
+          return <p key={slot}>{slot}
+            {level!=null && level>0 && <> · Requires level {level}
+              {build.level==null ? " · Character level unavailable" : " · Character level "+build.level}
+              {build.level!=null && level>build.level && <strong className="tool-error"> · Level unmet</strong>}
+            </>}
+            {!recognized && " · Unrecognized equipment base. Supply a complete English item before saving a plan."}
+          </p>;
+        })}
+        {result.changes.some(c=>c.after.requiredLevel==null) &&
+          <p>Level requirement unverified for {result.changes.filter(c=>c.after.requiredLevel==null).map(c=>c.slot).join(", ")}.</p>}
         <div className="table-scroll" role="region" aria-label="Direct contributions" tabIndex={0}><table className="numeric"><thead><tr><th>Item stat</th><th>Removed</th><th>Added</th><th aria-label="Change">Δ</th></tr></thead>
           <tbody>{result.deltas.map(d=><tr key={d.stat}><th>{d.stat}</th><td>{d.removed}</td><td>{d.added}</td><td className={direction(d.delta)}>{d.delta>0?"+":""}{d.delta}</td></tr>)}</tbody>
         </table></div>

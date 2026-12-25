@@ -6,6 +6,7 @@ import { buildView } from "../../src/server/projections";
 test.use({hasTouch:true});
 test("stored gear supports hover, keyboard, touch and a narrow inspector without writing",async({page})=>{
   const raw=readFileSync("tests/pob/ice-shot.xml","utf8")
+    .replace("Evasion: 15","Evasion: 15\nRequires Level 22, 15 Dex")
     .replace("Quiet Hood","Quiet Hood of the High Mountains")
     .replace("Evasion: 21","Evasion: 21\nSockets: S S\nVariant: Winter")
     .replace("+35 to maximum Life","+35 to maximum Life\n{rune}+7 to Strength\nUnrecognised source line");
@@ -35,6 +36,9 @@ test("stored gear supports hover, keyboard, touch and a narrow inspector without
   await expect(preview).toBeVisible();
   await hat.press("Enter");
   await expect(dialog).toContainText("Sockets S S");
+  await expect(dialog).not.toContainText(/Requires level 0|Str \?|Dex \?|Int \?/i);
+  await expect(dialog.getByText("Requirements",{exact:true})).toHaveCount(0);
+  await expect(dialog.locator("pre").first()).toContainText("LevelReq: 0");
   await expect(dialog.locator(".gear-mods").filter({hasText:"rune"})).toContainText("+7 to Strength");
   await expect(dialog.locator("pre").first()).toContainText("Unrecognised source line");
   const copied=await page.evaluateHandle(()=>{
@@ -61,6 +65,10 @@ test("stored gear supports hover, keyboard, touch and a narrow inspector without
     await dialog.getByRole("button",{name:"Close details"}).tap();
     await expect(dialog).toBeHidden();
   }
+  await gear.getByRole("button",{name:/Frost Trail/}).tap();
+  await expect(dialog.locator(".fact-row").filter({hasText:"Requirements"})).toHaveText("RequirementsLevel 22 · Dex 15");
+  await expect(dialog).not.toContainText(/Sockets \?|Str \?|Int \?/);
+  await dialog.getByRole("button",{name:"Close details"}).tap();
   await gear.getByText("Equipment list",{exact:true}).click();
   await expect(gear.locator(".fact-row").filter({hasText:"Body Armour"})).toContainText("Empty");
   expect(calls.every(action=>["workspace","build"].includes(action))).toBe(true);

@@ -33,7 +33,7 @@ export function ItemDetail({raw,label,slot}:{raw:string;label?:string;slot?:Slot
       <Tooltip.Portal>
         <Tooltip.Positioner className="gear-positioner" sideOffset={6} collisionPadding={12}>
           <Tooltip.Popup className="gear-preview" role="tooltip">
-            <strong>{rarity} · {details.base ?? "Unknown base"} · ilvl {details.itemLevel ?? "?"}</strong>
+            <strong>{rarity} · {details.base ?? "Unknown base"}{details.itemLevel!=null && " · ilvl "+details.itemLevel}</strong>
             {preview.map((mod,i)=><span key={i}>{mod.text}</span>)}
             <small>Open for details and source</small>
           </Tooltip.Popup>
@@ -78,11 +78,23 @@ function ItemBody({raw,runes}:{raw:string;runes?:string[]}) {
     groups.get(category)!.push(mod);
   }
   const modifiers=modifierReference(item.base,item.itemLevel);
+  const requirements=[
+    item.requiredLevel!=null && item.requiredLevel>0 ? "Level "+item.requiredLevel : null,
+    ...Object.entries(item.attributes).map(([key,value])=>value!=null && value>0 ? key.slice(0,3)+" "+value : null),
+  ].filter(Boolean);
+  const properties=details.properties.filter(p=>
+    !/^(Item Level|LevelReq|Level|Quality|Sockets|Implicits|Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?)$/i.test(p.name)
+    && !(p.name==="Requirements" && /^Level \d+(?:,? \d+ (?:Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?))*$/i.test(p.value)));
   return <div className="tool-form">
-      <p>{details.rarity ?? "Unknown rarity"} · {details.base ?? "Unknown base"} · Item level {item.itemLevel??"?"} · Requires level {item.requiredLevel??"?"}</p>
-      <div className="fact-row"><span>Requirements</span><span>{Object.entries(item.attributes).map(([key,value])=>key.slice(0,3)+" "+(value??"?")).join(" · ")}</span></div>
-      <div className="fact-row"><span>Quality {item.quality==null?"?":item.quality+"%"}</span><span>Sockets {item.sockets??"?"} {item.corrupted?"· Corrupted":""}</span></div>
-      {details.properties.filter(p=>!/^(Item Level|LevelReq|Quality|Sockets|Implicits)$/i.test(p.name)).map((p,i)=>
+      <p>{details.rarity ?? "Unknown rarity"} · {details.base ?? "Unknown base"}{item.itemLevel!=null && " · Item level "+item.itemLevel}</p>
+      {requirements.length>0 && !properties.some(p=>p.name==="Requirements") &&
+        <div className="fact-row"><span>Requirements</span><span>{requirements.join(" · ")}</span></div>}
+      {(item.quality!=null || item.sockets || item.corrupted) && <div className="fact-row">
+        {item.quality!=null && <span>Quality {item.quality}%</span>}
+        {item.sockets && <span>Sockets {item.sockets}</span>}
+        {item.corrupted && <span>Corrupted</span>}
+      </div>}
+      {properties.map((p,i)=>
         <div className="fact-row" key={i}><span>{p.name}</span><strong>{p.value}</strong></div>)}
       {runes?.map(rune=><p key={rune}>{rune}</p>)}
       {groups.size>0 && <p>Modifiers as imported. Variant and conditional effects may be inactive.</p>}

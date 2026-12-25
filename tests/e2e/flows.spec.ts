@@ -213,6 +213,8 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await page.getByLabel("Minimum",{exact:true}).fill("75");
   await action(page,"Compare items").click();
   await expect(page.getByText("Direct item changes")).toBeVisible();
+  await expect(page.getByText("Level requirement unverified for Helmet, Boots.")).toBeVisible();
+  await expect(page.getByText(/Requires level (unknown|0)\b/)).toHaveCount(0);
   await expect(page.getByText(/Fire Resistance.*71.*Unmet/)).toBeVisible();
   const focusOn=async(text:string)=>page.getByRole("heading",{name:text}).evaluate(el=>{
     window.scrollBy(0,el.getBoundingClientRect().top-90);
