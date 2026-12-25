@@ -64,6 +64,17 @@ export function allocations(spec?: PobTree) {
   return selected;
 }
 
+// PoB2 0.28.0 TreeData/1_0 aliasPassiveSocket entries. A socketed item
+// is inspectable even when its granting anoint/item is currently inactive.
+const grantedSockets = new Map<number,string>([
+  [11184,"Zarokh's Gift"],
+  ...[62152,26178,23960,39087,3367].map(id=>[id,"Sinister Jewel Socket"] as const),
+]);
+
+export function grantedSocket(tree:PobTree,id:number) {
+  return tree.version==="1_0" ? grantedSockets.get(id) : undefined;
+}
+
 export function allocationLabel(value: number | undefined) {
   if (value === undefined) return "Unallocated";
   return value ? `Weapon set ${value}` : "Shared";

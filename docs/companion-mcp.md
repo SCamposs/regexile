@@ -39,6 +39,10 @@ Para escolher destinos, envie `priorities` com os IDs e motivos. Para reproduzir
 
 Em simulações de passivas, `travelAttribute` escolhe o atributo de viagem. Ao comparar equipamento, repita o `skillKey` da análise para manter a habilidade.
 
+Use `analysis.skills[].id` para escolher um grupo e `analysis.effects[].skillKey` para simular uma habilidade específica desse grupo em `analyze_current_build` ou `simulate_gear_swap`. Cada efeito lista seus próprios suportes. Os números e as rotas se referem ao efeito selecionado. Não some DPS de efeitos disparados sem verificar a frequência dos disparos.
+
+`get_item_details` inclui encaixes especiais do snapshot. Confira `analysis.tree.jewels[].confirmed` antes de atribuir os bônus à build. Sem cálculo válido, a ativação permanece desconhecida.
+
 O Companion traça os caminhos conectados e conta cada ponto uma vez. Em modo `focus`, os novos pontos pertencem à etapa selecionada do foco. Em `independent`, o plano pode seguir outra rota de leveling.
 
 Em **Build → Árvore**, selecione uma prioridade para centralizar e inspecionar o caminho. **Comparar com o foco** sobrepõe os nós que faltam e pontilha as conexões em uso que saem do foco. A simulação do PoB2 fica em uma camada própria. Uma reimportação compatível atualiza o progresso do plano pelas alocações reais. Trocar o foco, aplicar uma correção no equipamento ou remover a base de uma rota limpa o plano. Nenhum ponto é alocado no jogo.

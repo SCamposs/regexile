@@ -1,7 +1,7 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "highlights": [
-    "Atualizar e reavaliar volta a funcionar quando a ponte do PoB2 só difere pelas quebras de linha.",
-    "A reconexão preserva pontes equivalentes e continua protegendo arquivos personalizados."
+    "O MCP mostra joias em encaixes especiais como Zarokh’s Gift e identifica os encaixes confirmados pelo motor.",
+    "Suportes são verificados por habilidade. A IA pode simular efeitos secundários como Doom Blast e Dark Consequences separadamente."
   ]
 }

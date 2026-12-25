@@ -1,6 +1,6 @@
 import { itemFacts, multipleItems } from "../domain/items";
 import { equippedItems } from "../domain/pob/equipment";
-import { allocations, effectiveAllocation } from "../domain/pob/passive-data";
+import { allocations, effectiveAllocation, grantedSocket } from "../domain/pob/passive-data";
 import type { PobBuild, PobItem } from "../domain/pob/types";
 import { checkSecrets } from "../domain/pob/xml";
 import { gameName, isGearSlot } from "./sheet-items";
@@ -95,8 +95,13 @@ export function inspectableItems(build:PobBuild) {
     ...context,key:"slot:"+slot,slot,itemId,treeId:null,nodeId:null,
   }));
   const allocated=tree ? allocations(tree) : null;
-  const jewels=tree && weapon ? tree.jewels.filter(jewel=>effectiveAllocation(allocated?.get(jewel.nodeId),weapon))
-    .map(({itemId,nodeId})=>({...context,key:"jewel:"+nodeId,slot:null,itemId,treeId:tree.id,nodeId})) : [];
+  const jewels=tree && weapon ? tree.jewels.flatMap(({itemId,nodeId})=>{
+    const socketName=grantedSocket(tree,nodeId);
+    const allocation=allocated?.get(nodeId);
+    if(!effectiveAllocation(allocation,weapon) && !(socketName && allocation===undefined)) return [];
+    return [{...context,key:"jewel:"+nodeId,slot:null,itemId,treeId:tree.id,nodeId,
+      ...(socketName ? {socketName,activation:"unverified"} : {})}];
+  }) : [];
   return [...gear,...jewels].map(entry=>({...entry,item:items.get(entry.itemId)}));
 }
 

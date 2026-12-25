@@ -123,6 +123,18 @@ test("representative unique headers survive unrelated privacy filtering",()=>{
   }
 });
 
+test("granted sockets remain inspectable without points and do not expose inactive ordinary sockets",async t=>{
+  const xml=fixture().replace("<Sockets>",'<Sockets><Socket nodeId="11184" itemId="2"/><Socket nodeId="62152" itemId="3"/><Socket nodeId="60735" itemId="2"/>');
+  const {id}=await profile(t,xml);
+  const list=await inspectBuildItems({},id);
+  assert.ok(list.items?.some(i=>i.key==="jewel:11184" && i.name));
+  assert.ok(list.items?.some(i=>i.key==="jewel:62152"));
+  assert.ok(!list.items?.some(i=>i.key==="jewel:60735"));
+  const detail=await inspectBuildItems({key:"jewel:11184",revision:list.revision},id);
+  assert.equal(detail.entry?.itemId,"2");
+  assert.ok(detail.details?.rawText);
+});
+
 test("inspection separates numbered charms, socketed charms, jewels and inactive sets", async t=>{
   const {id}=await profile(t,fixture({extended:true}));
   const all=await inspectBuildItems({},id);

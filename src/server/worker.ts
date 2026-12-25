@@ -34,6 +34,10 @@ type PassiveRequest = {
   travelAttribute: "Strength" | "Dexterity" | "Intelligence";
 };
 const output = z.strictObject({
+  effects: z.array(z.strictObject({
+    index:z.int().positive(), id:z.string(), name:z.string(),
+    supports:z.array(z.strictObject({socket:z.int().positive(),name:z.string()})),
+  })),
   skill: z.string(), itemSetId: z.string(), skillSetId: z.string(), treeId: z.string(), configSetId: z.string(),
   mainSkillId: z.string(), weaponSet: z.int(), selectedWeaponSet: z.int(), metrics: z.record(z.string(), z.number()),
   sourceIndex: z.int(), mainActiveSkill: z.int(), effectId: z.string(), gemId: z.string(), variantId: z.string(),
@@ -134,8 +138,9 @@ function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>, a
   }
   const jewels = new Map(result.gear.filter(slot => slot.nodeId !== undefined).map(slot => [slot.nodeId, slot]));
   for (const { nodeId, itemId } of tree.jewels) {
-    if (!effectiveAllocation(expected.get(nodeId),result.weaponSet)) continue;
     const actual = jewels.get(nodeId);
+    // Granted sockets can be equipped without a corresponding spent passive.
+    if (!effectiveAllocation(expected.get(nodeId),result.weaponSet) && !actual) continue;
     if (!actual || actual.itemId !== itemId) {
       throw new Error("PoB2 could not confirm every jewel in the selected tree. Check socket IDs and modifiers.");
     }
@@ -162,8 +167,8 @@ function validateGems(result: Result, group: PobSkillGroup, projection: Projecti
         (gem.quality !== null && actual.quality !== gem.quality)) {
       throw new Error("PoB2 could not confirm every enabled gem in the main group. Check IDs, levels and quality.");
     }
-    if (actual.support && !actual.applied) {
-      throw new Error("PoB2 did not apply every enabled support to the main skill. Check compatibility and duplicate supports.");
+    if (actual.support && !result.effects.some(effect=>effect.supports.some(s=>s.socket===index+1))) {
+      throw new Error(`PoB2 did not apply every enabled support to this group. Check socket ${index+1} for incompatible or duplicate supports.`);
     }
   }
 }
@@ -210,14 +215,14 @@ function report(result: Result) {
   return { skill, itemSetId, skillSetId, treeId, configSetId, mainSkillId, weaponSet, metrics: { ...metrics } };
 }
 
-type EstimateOptions = { allowUnmodelledExisting?: boolean; allowUnresolvedPassives?: boolean };
+type EstimateOptions = { allowUnmodelledExisting?: boolean; allowUnresolvedPassives?: boolean; expectedEffect?:string; includeContext?:boolean };
 
 function describeUnmodelled(slots: readonly string[]) {
   return slots.length ? " Partial estimate. PoB2 did not model all modifiers on: " + slots.join(", ") + "." : "";
 }
 
 async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSignal,
-  { allowUnmodelledExisting, allowUnresolvedPassives, passives }: EstimateOptions & { passives?: PassiveRequest } = {}) {
+  { allowUnmodelledExisting, allowUnresolvedPassives, passives, expectedEffect }: EstimateOptions & { passives?: PassiveRequest } = {}) {
   const engine = engineInfo();
   const unavailable = (reason: string) => ({ status: "unavailable" as const, engine, reason });
   if (signal?.aborted) return unavailable("Calculation cancelled.");
@@ -250,6 +255,7 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
     const updated = engineProjection(build, changes);
     const baseline = await evaluate(original.xml, tree, signal, passives);
     validate(baseline, original, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
+    if (expectedEffect && expectedEffect!==baseline.effectId) return unavailable("Selected effect changed. Refresh the skill list.");
     const candidate = passives ? baseline : await evaluate(updated.xml, tree, signal);
     if (!passives) validate(candidate, updated, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
     if (baseline.unresolvedPassives.join(",") !== candidate.unresolvedPassives.join(","))
@@ -269,6 +275,8 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
     return { status: "calculated" as const, engine, baseline: before, candidate: after, unmodelledSlots,
       unresolvedPassives: baseline.unresolvedPassives,
       recommendations: baseline.recommendations,
+      effects:baseline.effects,selectedEffect:baseline.mainActiveSkill,
+      activeJewels:baseline.gear.flatMap(slot=>slot.nodeId===undefined?[]:[slot.nodeId]),
       limitations: (omitted.length ? `Unavailable metrics · ${omitted.join(", ")}. ` : "") +
         "PoB2 main skill only. TotalDPS is the configured skill output. Burst, secondary projectiles, triggers, freeze uptime and proc overlap need separate review." +
         (reverie ? " ReverieLifePerSecond is estimated continuous flask recovery, already included in LifeRegenRecovery (net recovery before incoming damage)." : "") +
@@ -283,7 +291,9 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
   const result = await calculate(build, changes, signal, options);
   if (result.status === "unavailable") return result;
   const { status, engine, baseline, candidate, limitations, unmodelledSlots, unresolvedPassives } = result;
-  return { status, engine, baseline, candidate, limitations, ...(unmodelledSlots.length ? { unmodelledSlots } : {}),
+  return { status, engine, baseline, candidate, limitations,
+    ...(options?.includeContext ? {effects:result.effects,selectedEffect:result.selectedEffect,activeJewels:result.activeJewels} : {}),
+    ...(unmodelledSlots.length ? { unmodelledSlots } : {}),
     ...(unresolvedPassives.length ? { unresolvedPassives } : {}) };
 }
 

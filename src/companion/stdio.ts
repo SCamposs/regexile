@@ -185,7 +185,7 @@ function createServer() {
     });
   }
   server.registerTool("analyze_current_build",{
-    description:"Simulate the active build in PoB2 and rank connected passive paths. Choose a skill using the skillKey from analysis.skills. Use focus when present to prioritize the results. Report any unmodelled slots as limitations of the estimate." +
+    description:"Simulate the active build and rank passive paths. Select a group using analysis.skills[].id, then pass analysis.effects[].skillKey to target a specific effect, including triggered damage. Each effect lists its own supports. Metrics and paths cover only the selected effect. Check activeJewelNodeIds for engine-confirmed sockets. Use focus and report unmodelled slots." +
       (remote ? "" : " Use the returned revision for publishing."),
     inputSchema:z.strictObject({
       budget:z.number().int().min(1).max(5).optional(),
@@ -219,7 +219,7 @@ function createServer() {
     } catch(error) { return failure(error); }
   });
   server.registerTool("simulate_gear_swap",{
-    description:"Compare an identified item in English clipboard format against its equipped slot for the specified build revision. Pass skillKey from analysis.skills to keep the same skill.",
+    description:"Compare an English clipboard item against its equipped slot. Pass analysis.skillKey or analysis.effects[].skillKey for the desired effect, including triggered skills.",
     inputSchema:z.strictObject({revision:z.uuid(),skillKey:z.string().min(1).max(128).optional(),slot:z.string().min(1).max(80),item:z.string().min(1).max(8192)}),
     annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
   },async ({revision,slot,item,skillKey})=>{

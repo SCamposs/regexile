@@ -117,6 +117,12 @@ function project(build: PobBuild, swaps: readonly PobSwap[], worker: boolean) {
     // provider URLs, UI state and extension sections from the process input.
     root.content = elements(root).filter(node => calculationSections.has(node.name));
     metadata.attrs.viewMode = "TREE";
+    const skills=child(root,"Skills");
+    const sets=elements(skills,"SkillSet");
+    const selected=sets.length ? sets.find(set=>set.attrs.id===active.skillSetId) : skills;
+    const index=Number(active.mainSkillId)-1;
+    const effect=build.skillSets.find(set=>set.id===active.skillSetId)?.groups[index]?.mainActiveSkill;
+    if (effect) setAttr(elements(selected,"Skill").filter(s=>s.attrs.removed!=="true")[index],"mainActiveSkill",effect);
     omitAnnotations(root);
     for (const spec of elements(child(root, "Tree"), "Spec")) {
       if (!/^(?:0_[1-5]|1_0)$/.test(spec.attrs.treeVersion) || !Object.hasOwn(spec.attrs, "nodes")) {

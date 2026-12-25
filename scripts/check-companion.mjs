@@ -246,6 +246,31 @@ try {
   assert.equal(request({action:"characterState"}).passivePlan,null);
   assert.equal((await publish()).isError,true);
   await checkManagedRefresh(created.activeId,code,improved);
+
+  // A curse grants two damaging skills. Zenith supports only those skills.
+  const gems=[
+    ["Gem/SkillGemElementalWeakness","ElementalWeaknessPlayer","ElementalWeakness"],
+    ["Gem/SupportGemDoedresUndoing","SupportDoedresUndoingPlayer","DoedresUndoingSupport"],
+    ["Gems/SupportGemImpendingDoomTwo","SupportImpendingDoomTwoPlayer","ImpendingDoomTwoSupport"],
+    ["Gem/SupportGemZenithTwo","SupportZenithPlayerTwo","ZenithSupportTwo"],
+  ].map(([gem,skill,variant])=>`<Gem enabled="true" gemId="Metadata/Items/${gem}" skillId="${skill}" variantId="${variant}" level="1" quality="0"/>`).join("");
+  const curse=readFileSync("tests/pob/ice-shot.xml","utf8")
+    .replace(/<Skill [^>]*label="Shards"[^>]*>[\s\S]*?<\/Skill>/,`<Skill enabled="true" mainActiveSkill="1">${gems}</Skill>`);
+  request({action:"characterImport",profileId:created.activeId,text:deflateSync(curse).toString("base64url")});
+  request({action:"characterAccess",enabled:true});
+  const group=request({action:"build.analysis",profileId:created.activeId});
+  assert.equal(group.skill,"Elemental Weakness",group.metricsError);
+  assert.deepEqual(group.effects.filter(effect=>effect.supports.some(s=>s.name==="Zenith II")).map(e=>e.name),
+    ["Dark Consequences","Doom Blast"]);
+  const doom=group.effects.find(effect=>effect.name==="Doom Blast");
+  const selected=await call("analyze_current_build",{skillKey:doom.skillKey,budget:1});
+  assert.equal(selected.analysis.skill,"Doom Blast",selected.analysis.metricsError);
+  assert.ok(selected.analysis.metrics.AverageHit>0);
+  const swap=await call("simulate_gear_swap",{revision:selected.revision,skillKey:doom.skillKey,slot:"Helmet",item:replacement});
+  assert.equal(swap.skill,"Doom Blast");
+  assert.equal(request({action:"build.analysis",profileId:created.activeId}).skill,"Elemental Weakness");
+  const stale=request({action:"build.analysis",profileId:created.activeId,skillKey:doom.skillKey.replace("@3:","@2:")});
+  assert.equal(stale.metrics,null);
   request({action:"characterAccess",enabled:false});
   assert.equal((await publish()).isError,true);
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});

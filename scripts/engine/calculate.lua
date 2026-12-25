@@ -100,6 +100,24 @@ for id in (requestedPassives or ""):gmatch("%d+") do
   if not spec.nodes[id] then table.insert(result.unresolvedPassives, id) end
 end
 
+-- Use PoB's own selector order. A trigger gem may grant an active skill
+-- and support its parent, while another support applies only to the trigger.
+result.effects = {}
+for index, active in ipairs(group and group.displaySkillList or {}) do
+  local granted = active.activeEffect.grantedEffect
+  local row = { index = index, id = granted.id, name = granted.name, supports = {} }
+  for _, entry in ipairs(active.effectList or {}) do
+    if entry.grantedEffect.support then
+      for socket, gem in ipairs(group.gemList) do
+        if entry.srcInstance == gem then
+          table.insert(row.supports, { socket = socket, name = entry.grantedEffect.name })
+        end
+      end
+    end
+  end
+  table.insert(result.effects, row)
+end
+
 -- Compare the original sockets before temporary buffs, gem bonuses and corruption.
 -- A support can load successfully and still be absent from the calculated effect list.
 for index, gem in ipairs(group and group.gemList or {}) do

@@ -402,7 +402,7 @@ export async function inspectBuildItems(input:{revision?:string;key?:string;offs
       calculationStatus:unsupported?"unmodelled":"unknown",details:entry.item ? itemDetails(entry.item) : null};
   }
   const offset=input.offset??0;
-  const page=entries.slice(offset,offset+16);
+  const page=entries.slice(offset,offset+32);
   const slots=build.itemSets.find(set=>set.id===build.active.itemSetId)?.slots.filter(slot=>
     isGearSlot(slot.name)&&(!slot.weaponSet||slot.weaponSet===build.active.weaponSet))??[];
   const itemIds=new Set(build.items.map(item=>item.id));

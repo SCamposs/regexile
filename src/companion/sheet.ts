@@ -1,5 +1,5 @@
 import { equippedItems } from "../domain/pob/equipment";
-import { allocations, effectiveAllocation } from "../domain/pob/passive-data";
+import { allocations, effectiveAllocation, grantedSocket } from "../domain/pob/passive-data";
 import ids from "../domain/pob/planner-ids.json";
 import type { PobBuild, PobContext, PobSwap } from "../domain/pob/types";
 import type { simulate } from "../server/worker";
@@ -136,6 +136,12 @@ function* passives(build: SheetBuild) {
   yield "Árvore 1.0 · " + selected.length + " nós compartilhados ou do conjunto de armas " + weapon + ".";
   const items = new Map(build.items.map(item => [item.id, item.raw]));
   for (const { nodeId, itemId } of tree.jewels) {
+    const special=grantedSocket(tree,nodeId);
+    if (special && !nodes.has(nodeId)) {
+      const raw=items.get(itemId);
+      yield "- " + special + " · " + (raw ? itemSummary(raw) : "item ausente") + " (ativação a confirmar no PoB2)";
+      continue;
+    }
     if (!effectiveAllocation(nodes.get(nodeId), weapon)) continue;
     const raw = items.get(itemId);
     yield "- Joia no nó " + nodeId + " · " + (raw ? itemSummary(raw) : "item ausente");
