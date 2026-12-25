@@ -11,14 +11,13 @@
 .desk .tool-grid {gap:.55rem}
 .desk-tabs { margin:.55rem 0 .7rem; gap:.3rem; }
 .desk-tabs button { min-height:2.15rem; }
-.desk .tool-form, .desk-current, .comparison, .build-columns > div { min-width:0; }
+.desk .tool-form, .desk-current, .comparison { min-width:0; }
 .desk .history {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:.8rem;}
 .desk .comparison > section + section, .desk .export-tools, .proposal { margin-top:.6rem; padding-top:1rem; border-top:1px solid var(--border-default); }
 .desk .comparison > section + section {margin-top:1.2rem}
 .desk .context-strip {display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; padding-block:.55rem; border-block:1px solid var(--border-default);}
 .context-strip span { color:var(--text-muted); font:400 .65rem/1.6 var(--font-jetbrains-mono),monospace; text-transform:uppercase; }
 .context-strip strong { margin-left:.45rem; color:var(--text-primary) }
-.build-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; }
 .fact-row {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.2rem .6rem; padding:.35rem 0; border-bottom:1px solid var(--border-default); }
 .fact-row .inspect {border-color:transparent;color:var(--gold-bright);background:none;text-align:left;max-width:100%;}
 .table-scroll { max-width:100%;overflow:auto; }
@@ -32,7 +31,7 @@
 .owned input {accent-color:var(--gold-bright);width:1rem;height:1rem}
 .desk input[type=file]::file-selector-button {color:var(--gold-bright); margin-right:1rem;cursor:pointer;}
 @media(max-width:50rem){
- .desk .history,.build-columns,.swap-row {grid-template-columns:minmax(0,1fr)}
+ .desk .history,.swap-row {grid-template-columns:minmax(0,1fr)}
  .swap-row .action {justify-self:start;}
  .desk-tabs {margin-block:.7rem}
 }
@@ -58,4 +57,45 @@
 @media (max-width:40rem){
   .desk .numeric :is(td,th) {padding:.35rem .23rem;min-width:0;font-size:.7rem}
   .desk .numeric th:first-child {min-width:4.3rem;overflow-wrap:normal}
+}
+
+.desk-tabs {
+  padding:4px;
+  border:1px solid var(--border-default);
+  border-radius:6px;
+  background:var(--canvas);
+}
+.desk-tabs button { flex:1 1 auto; background:transparent; border-color:transparent; }
+.desk-tabs button[aria-pressed=true] { background:var(--surface-elevated); color:var(--gold-bright); border-color:var(--border-strong); }
+.gear { margin:8px 0; }
+.gear h3 small, .gear-card small, .gear-preview small { color:var(--text-secondary); font-size:.75rem; font-weight:400; }
+.gear-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:8px; margin:8px 0; }
+.gear-card, .gear-missing {
+  padding:12px; gap:12px; text-align:left; justify-content:start;
+  border:1px solid var(--border-default); border-radius:4px; background:var(--surface-primary);
+}
+.gear-card { --ink:var(--text-primary); }
+.gear-card[data-rarity=rare] { --ink:#e5c67f; }
+.gear-card[data-rarity=unique], .gear-card[data-rarity=relic] { --ink:#edaa78; }
+.gear-card[data-rarity=magic] { --ink:#acbeed; }
+.gear-card .slot-art, .gear-card strong { color:var(--ink); }
+.gear-card strong { font-size:.875rem; font-weight:600; }
+.gear-card > span { display:grid; min-width:0; gap:4px; color:var(--text-secondary); font-weight:400; font-size:.75rem; }
+.gear-card small, .gear-preview strong, .gear-mods h3 { text-transform:capitalize; }
+.gear-positioner { z-index:100; }
+.gear-preview {
+  display:grid; gap:4px; width:min(19rem,calc(100vw - 32px)); max-height:min(45dvh,var(--available-height));
+  overflow:hidden; overflow-wrap:anywhere; padding:12px; background:var(--surface-elevated);
+  border:1px solid var(--border-strong); border-radius:4px; color:var(--text-primary); font-size:.8125rem;
+  box-shadow:0 8px 24px -4px rgb(0 0 0 / .65);
+}
+.gear-preview strong, .gear-preview span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gear-preview strong { color:var(--gold-bright); }
+.gear-mods { border-left:2px solid var(--border-strong); padding-left:12px; }
+.gear-mods p { color:var(--text-primary); }
+.desk .inspect { overflow-wrap:anywhere; white-space:normal; }
+.desk .inspector header h2 { min-width:0; max-height:20dvh; overflow:auto; }
+@media (max-width:54.6875rem) {
+  .desk-tabs button, .desk .gear summary, .desk .fact-row .inspect { min-height:44px; }
+  .desk .gear summary { padding-block:12px; }
 }

@@ -32,6 +32,8 @@ Local Windows checkout from `a13e09b`, reviewed 12 December 2026. Product text a
 
 ### Regex audit and patch maintenance
 
+See the [private equipment review](web-equipment.md) for artwork provenance, inspection tests and outstanding deployment checks.
+
 See the [game client and screen reader checklists](item-search-checks.md) for the current manual cases and automated coverage.
 
 The target is configured independently of the evidence mapped by `src/content/tablet-evidence.ts`. Literal catalog clauses map to expected English mod IDs. A changed fingerprint or unsupported combination needs review. The offline audit expanded 1,120 current non-unique Tablet variants, checked 57 clauses and 13 combinations and identified six retired entries. This covers dataset text, including the change from two extra random modifiers to one. It cannot establish how an in-game search indexes a full tooltip.

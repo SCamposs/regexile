@@ -50,4 +50,4 @@ Run `node --import tsx --test tests/core/shipped-filters.test.ts` for the offlin
 
 Focus should remain on the search field or activated button. Blocking the Clipboard API alone may still permit the fallback. If copying succeeds, record the failure case as untested.
 
-Run `npm run test:e2e -- announcements` after a production build. Headless Chromium 160.0.8195.19 passed both routes against the local development server. The tests observe changes to the original live region, check list placement, names and focus, and simulate both clipboard outcomes. Only a real reader can verify spoken output.
+Run `npm run test:e2e -- announcements` after a production build. Headless Chromium 160.0.8195.19 passed both routes against local development and production builds. The tests observe changes to the original live region, check list placement, names and focus, and simulate both clipboard outcomes. Only a real reader can verify spoken output.

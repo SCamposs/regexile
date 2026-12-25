@@ -1,3 +1,7 @@
+import { Tooltip } from "@base-ui/react/tooltip";
+import { SlotArt } from "../slot-art";
+import { itemDetails } from "@/src/domain/item-inspection";
+import { slotView } from "@/src/domain/pob/slot-view";
 import { Button } from "@base-ui/react/button";
 import { Textarea } from "@/src/components/form-controls";
 import { useState } from "react";
@@ -8,20 +12,85 @@ import { modifierEvidence, modifierReference } from "@/src/domain/modifiers";
 import { Inspector } from "../inspector";
 import { request,download,errorText } from "../private-client";
 
-export function ItemDetail({raw,label}:{raw:string;label?:string}) {
-  const name=label??raw.match(/^Rarity:[^\r\n]*\r?\n([^\r\n]+)/im)?.[1]?.trim()??"Inspect item";
-  return <Inspector title={name} trigger={name}><ItemBody raw={raw}/></Inspector>;
+type Slot = ReturnType<typeof slotView>["gear"][number];
+
+export function ItemDetail({raw,label,slot}:{raw:string;label?:string;slot?:Slot}) {
+  const details=itemDetails({raw,modRanges:[]});
+  const name=label ?? (details.rarity ? details.name : null) ?? "Unidentified item";
+  const rarity=details.rarity?.toLowerCase() ?? "unknown";
+  const preview=details.modifiers.filter(mod=>!mod.categories.some(tag=>/^(variant|version|disabled|base)\b/i.test(tag))).slice(0,3);
+  return <Inspector title={name} trigger={name} renderTrigger={open=>
+    <Tooltip.Root>
+      <Tooltip.Trigger type="button" className={slot?"action gear-card":"action inspect"}
+        data-rarity={rarity} aria-haspopup="dialog" onClick={open}>
+        {slot ? <>
+          <SlotArt slot={slot.name} base={details.base}/>
+          <span><small>{slot.name} · {rarity}</small><strong>{name}</strong>
+            {details.base && details.base!==name && <span>{details.base}</span>}
+          </span>
+        </> : name}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="gear-positioner" sideOffset={6} collisionPadding={12}>
+          <Tooltip.Popup className="gear-preview" role="tooltip">
+            <strong>{rarity} · {details.base ?? "Unknown base"} · ilvl {details.itemLevel ?? "?"}</strong>
+            {preview.map((mod,i)=><span key={i}>{mod.text}</span>)}
+            <small>Open for details and source</small>
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>}>
+    <ItemBody raw={raw} runes={slot?.runes}/>
+  </Inspector>;
 }
 
-function ItemBody({raw}:{raw:string}) {
+function Equipment({build}:{build:BuildView}) {
+  const {gear,jewels}=slotView(build);
+  const filled=gear.filter(slot=>!slot.empty);
+  const empty=gear.filter(slot=>slot.empty);
+  function card(slot:Slot) {
+    return slot.raw ? <ItemDetail key={slot.name} raw={slot.raw} slot={slot}/> :
+      <div key={slot.name} className="gear-missing">{slot.name} · Item unavailable</div>;
+  }
+  return <section aria-label="Equipment" className="gear">
+    <h3>Equipment <small>· Weapon set {build.active.weaponSet ?? "unknown"}</small></h3>
+    {filled.length ? <div className="gear-grid">{filled.map(card)}</div> :
+      <p>{gear.length ? "All reported slots are empty." : "No slot data for this selection."}</p>}
+    {empty.length>0 && <details><summary>Empty slots ({empty.length})</summary>
+      <p>{empty.map(slot=>slot.name).join(" · ")}</p></details>}
+    {!!jewels.length && <><h3>Passive tree jewels</h3><div className="gear-grid">{jewels.map(card)}</div></>}
+    <details><summary>Equipment list</summary>
+      {[...gear,...jewels].map(slot=><div className="fact-row" key={slot.name}>
+        <span>{slot.name}</span>{slot.raw?<ItemDetail raw={slot.raw}/> : slot.empty?"Empty":"Unknown"}
+      </div>)}
+      <p>Only slots reported by this selection are shown. Missing slots are unknown.</p>
+    </details>
+  </section>;
+}
+
+function ItemBody({raw,runes}:{raw:string;runes?:string[]}) {
   const item=itemFacts(raw);
+  const details=itemDetails({raw,modRanges:[]});
+  const groups=new Map<string,typeof details.modifiers>();
+  for(const mod of details.modifiers) {
+    const category=mod.categories.join(" · ");
+    if(!groups.has(category)) groups.set(category,[]);
+    groups.get(category)!.push(mod);
+  }
   const modifiers=modifierReference(item.base,item.itemLevel);
   return <div className="tool-form">
-      <p>{item.rarity} · {item.base ?? "Unknown base"} · Item level {item.itemLevel??"?"} · Requires level {item.requiredLevel??"?"}</p>
+      <p>{details.rarity ?? "Unknown rarity"} · {details.base ?? "Unknown base"} · Item level {item.itemLevel??"?"} · Requires level {item.requiredLevel??"?"}</p>
       <div className="fact-row"><span>Requirements</span><span>{Object.entries(item.attributes).map(([key,value])=>key.slice(0,3)+" "+(value??"?")).join(" · ")}</span></div>
       <div className="fact-row"><span>Quality {item.quality==null?"?":item.quality+"%"}</span><span>Sockets {item.sockets??"?"} {item.corrupted?"· Corrupted":""}</span></div>
-      {item.variant && <p>Variant · {item.variant}</p>}
-      <h3>Source text</h3>
+      {details.properties.filter(p=>!/^(Item Level|LevelReq|Quality|Sockets|Implicits)$/i.test(p.name)).map((p,i)=>
+        <div className="fact-row" key={i}><span>{p.name}</span><strong>{p.value}</strong></div>)}
+      {runes?.map(rune=><p key={rune}>{rune}</p>)}
+      {groups.size>0 && <p>Modifiers as imported. Variant and conditional effects may be inactive.</p>}
+      {Array.from(groups,([group,mods])=><section key={group} className="gear-mods">
+        <h3>{group}</h3>{mods.map((mod,i)=><p key={i}>{mod.text}</p>)}
+      </section>)}
+      {(details.truncated || details.omittedLines>0) && <p>Some lines are only available in the source.</p>}
+      <div className="tool-row"><h3>Source text</h3><CopyButton privateText value={raw} label="Copy item"/></div>
       <pre className="item-raw">{raw}</pre>
       {item.unknown.length>0 && <details><summary>Uninterpreted lines ({item.unknown.length})</summary><pre className="item-raw">{item.unknown.join("\n")}</pre></details>}
       <details><summary>Modifier tiers for this base</summary>
@@ -41,7 +110,7 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
   const tree=b.trees.find(t=>t.id===a.treeId);
   const skills=b.skillSets.find(set=>set.id===a.skillSetId);
   const config=b.configSets.find(set=>set.id===a.configSetId);
-  const equipment=equipped(b);
+
   return <>
     <h2>{s.name}</h2>
     <p>{b.className||"Unknown class"} · {b.ascendancy||"No ascendancy"} · Level {b.level??"?"} · {s.kind} · {s.shared?"pobb.in · ":""}{b.source.toUpperCase()} · {s.updatedAt.slice(0,10)}</p>
@@ -49,12 +118,8 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
     <div className="context-strip">{[["Loadout",a.loadoutId],["Items",a.itemSetId],["Skills",a.skillSetId],["Tree",a.treeId],["Weapon",a.weaponSet],["Config",a.configSetId]].map(([k,v])=>
       <div key={k}><span>{k}</span><strong>{v??"—"}</strong></div>)}</div>
     {b.warnings.map((w,i)=><p key={i}>{w}</p>)}
-    <div className="build-columns">
-      <div><h3>Equipment</h3>
-        {equipment.map(i=><div className="fact-row" key={i.slot}><span>{i.slot}</span><ItemDetail raw={i.raw}/></div>)}
-        {!equipment.length && <p>No equipped items in this context.</p>}
-      </div>
-      <div><h3>Skills · {skills?.title || a.skillSetId || "Unselected"}</h3>
+    <Equipment key={s.id} build={b}/>
+    <div><h3>Skills · {skills?.title || a.skillSetId || "Unselected"}</h3>
         {skills?.groups.map(g=><div key={g.id} className="fact-row">
           <span>{g.id===a.mainSkillId?"Main":"#"+g.id} {g.enabled?"":"· off"}</span>
           <Inspector title={g.label || g.gems[0]?.name || "Skill group"} trigger={[g.gems[0]?.name,g.label!==g.gems[0]?.name?g.label:""].filter(Boolean).join(" · ")||"Group "+g.id}>
@@ -71,10 +136,9 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
           {config?.customModifiers.map((m,i)=><div key={i}><h4>{m.title||"Custom modifiers"} · {m.enabled?"On":"Off"}</h4><pre className="item-raw">{m.text}</pre></div>)}
         </details>
         {!!b.importedStats.length && <details><summary>Imported stats · cached by PoB2</summary>
-          <p>May be stale. Comparisons use a fresh calculation.</p>
+          <p>These cached values may be stale. Check the calculation mode in Items & plans.</p>
           {b.importedStats.map((r,i)=><div className="fact-row" key={i}><span>{r.stat}</span>{r.value}</div>)}
         </details>}
-      </div>
     </div>
   </>;
 }

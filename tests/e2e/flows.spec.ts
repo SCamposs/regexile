@@ -73,6 +73,7 @@ test("catalogue keyboard search, test English text, copy verbatim, return focus 
   await page.reload();
   await expect(row).toBeVisible();
   const savedURL=page.url();
+  await page.getByRole("navigation",{name:"Regexile navigation"}).getByRole("button",{name:"Tablets"}).click();
   await page.locator('.sidebar-nav a[href="/tablets/ritual"]').first().click();
   await expect(page).toHaveURL(/tablets\/ritual$/);
   await page.goBack();
