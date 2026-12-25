@@ -19,10 +19,17 @@ for _, value in pairs(tree.nodes) do
     local node = {
       id = value.id, name = value.dn or "", key = value.iname or tostring(value.id),
       x = value.x, y = value.y, type = kind[value.type] or value.type,
-      stats = value.sd or {}, out = {},
+      stats = value.sd or {}, out = {}, links = value.linkedId,
+      isFreeAllocate = value.isFreeAllocate or value.isQuestReward, isAttribute = value.isAttribute,
       planEligible = (value.type == "Normal" or value.type == "Notable" or value.type == "Keystone" or value.type == "Socket")
-        and not (value.ascendancyName or value.isGrantedPassive or value.isMultipleChoiceVariant or value.isSwitchable or value.isMastery),
+        and not (value.ascendancyName or value.isGrantedPassive or value.isMultipleChoiceVariant or value.isFreeAllocate or value.isQuestReward or value.isMastery),
     }
+    if value.isSwitchable and node.planEligible then
+      node.variants = {}
+      for class, option in pairs(value.options) do
+        node.variants[class] = { name = option.dn, stats = option.sd }
+      end
+    end
     table.insert(nodes, node)
     byId[node.id] = node
   end

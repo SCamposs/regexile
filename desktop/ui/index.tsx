@@ -139,7 +139,7 @@ function App() {
                 {state.notice && <p className="profile-status" role="status">{state.notice}</p>}
                 <BuildPanel active={active} busy={interact} act={act} notice={state.pobNotice}
                   pobConfigured={state.pobConfigured===true} analysisEnabled={state.analysisEnabled===true}
-                  passivePlan={state.passivePlan}
+                  passivePlan={state.passivePlan} passivePlanEnabled={state.passivePlanEnabled===true}
                   onMcp={() => openTab("setup")} />
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="setup">

@@ -13,7 +13,7 @@ const folder = resolve(process.argv[2]??"build/companion-managed");
 const scratch = mkdtempSync(join(tmpdir(), "regexile-companion-v2-"));
 const local = { LOCALAPPDATA: scratch };
 const env = {...process.env,...local,NODE_OPTIONS:"",REGEXILE_ENGINE_ROOT:join(folder,"engine")};
-const hidden = { cwd: process.cwd(), env, windowsHide:true, timeout:30000, encoding:"utf8", maxBuffer:2*1024*1024 };
+const hidden = { cwd: process.cwd(), env, windowsHide:true, timeout:105000, encoding:"utf8", maxBuffer:2*1024*1024 };
 
 function bridgeReply(message) {
   const result = spawnSync(process.execPath,[join(folder,"bridge.cjs")], {...hidden,input:JSON.stringify(message)});
@@ -131,7 +131,7 @@ try {
     command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
   assert.deepEqual((await client.listTools()).tools.map(tool=>tool.name),[
-    "get_current_character","refresh_current_build","search_passive_nodes","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
+    "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
     "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
   ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
@@ -152,7 +152,7 @@ try {
   assert.equal("buildInput" in refreshed,false);
 
   const analysis=request({action:"build.analysis",profileId:created.activeId});
-  assert.equal(analysis.version,"0.26.0");
+  assert.equal(analysis.version,"0.27.0");
   assert.equal(analysis.skill,"Ice Shot");
   assert.ok(Number.isFinite(analysis.metrics?.Life),analysis.metricsError);
   const context={profileId:created.activeId,importedAt:analysis.importedAt,skillKey:analysis.skillKey};
@@ -208,6 +208,11 @@ try {
   const node=paths.paths[0];
   const priorities=[{nodeId:node.nodeId,reason:"Prioridade de defesa após comparar rotas."}];
   const planInput={revision,strategy:"independent",pointBudget:5,priorities};
+  const preview=await call("preview_passive_plan",planInput);
+  assert.equal(preview.saved,false);
+  assert.equal(preview.canPublishPlan,false);
+  assert.equal(preview.points,preview.priorities.at(-1).cumulativePoints);
+  assert.equal(request({action:"characterState"}).passivePlan,null);
   const deniedPlan=await client.callTool({name:"publish_passive_plan",arguments:planInput});
   assert.equal(deniedPlan.isError,true);
   assert.match(deniedPlan.content[0].text,/Autorize Sugestões na árvore/);
@@ -224,6 +229,7 @@ try {
   const search=await remotePlanClient.callTool({name:"search_passive_nodes",arguments:{query:`#${node.nodeId}`}});
   assert.ok(!search.isError,search.content[0]?.text);
   const remoteResult=JSON.parse(search.content[0].text);
+  assert.equal(remoteResult.canPublishPlan,true);
   assert.equal(remoteResult.nodes[0].id,node.nodeId);
   const remoteSaved=await remotePlanClient.callTool({name:"publish_passive_plan",arguments:{...planInput,revision:remoteResult.revision}});
   assert.ok(!remoteSaved.isError,remoteSaved.content[0]?.text);

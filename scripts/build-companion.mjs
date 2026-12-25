@@ -19,6 +19,9 @@ const engine=join(out,"engine");
 const engineFiles=["host.exe","LICENSE.md","runtime.json","src/HeadlessWrapper.lua","runtime/lua51.dll","runtime/lua-utf8.dll"];
 if(engineFiles.some(name=>!existsSync(join(engineSource,name))))
   throw new Error("Prepare the pinned PoB2 engine with powershell -File scripts/engine/setup.ps1 -Desktop before building the Companion.");
+const runtime=JSON.parse(readFileSync(join(engineSource,"runtime.json"),"utf8"));
+if(runtime.version!=="0.27.0" || runtime.revision!=="fe64d19f40608af7595d4a737441c7651aa33e2f")
+  throw new Error("Rebuild the desktop engine with setup.ps1 -Desktop before packaging.");
 mkdirSync(join(ui,"fonts"),{recursive:true});
 mkdirSync(join(ui,"game-assets"),{recursive:true});
 mkdirSync(join(out,"pob"),{recursive:true});

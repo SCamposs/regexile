@@ -1,7 +1,8 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "highlights": [
-    "Veja o que mudou no aviso da próxima atualização, antes de confirmar o download.",
-    "Ao reabrir depois de uma atualização, o Companion mostra as novidades da versão instalada. Você também pode consultá-las em Ajustes."
+    "Motor e árvore do PoB2 0.27.0 com recompensas de campanha e passivas específicas da classe.",
+    "Confira a rota antes de publicá-la pelo MCP. Planos exatos respeitam a ordem e os atributos de cada ponto.",
+    "Compare equipamentos na habilidade escolhida e acompanhe as etapas do plano na árvore."
   ]
 }

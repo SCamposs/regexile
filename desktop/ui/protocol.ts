@@ -59,6 +59,8 @@ export type BuildAnalysis = {
   effectiveRevision?:string;
   version:string;
   engineAvailable:boolean;
+  className?:string|null;
+  ascendancy?:string|null;
   level:number|null;
   skill:string|null;
   gear:{ slot:string; description:string; corrected?:boolean }[];

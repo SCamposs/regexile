@@ -21,7 +21,7 @@ const labels: Record<RemoteMcpState["phase"], string> = {
 const integrationName = "Regexile Companion";
 const tunnelDescription = "Private MCP tunnel connecting the Regexile Companion to ChatGPT for Path of Exile 2 data analysis.";
 const pluginDescription = "Access local Path of Exile 2 data provided by the Regexile Companion.";
-const firstPrompt = "Use o Regexile Companion para consultar meu personagem ativo e resumir a build importada.";
+const firstPrompt = "Consulte meu personagem no Regexile Companion sem atualizar ou salvar nada. Confirme se search_passive_nodes, preview_passive_plan e publish_passive_plan estão disponíveis nesta conversa.";
 
 function GuideLink({ page, children }: { page: string; children: string }) {
   return <Button className="action" onClick={() => void request("remote.help", { page })}>{children}</Button>;
@@ -116,7 +116,14 @@ export function RemoteMcp({ active }: { active: Profile | null }) {
       </div>
       {state.processRunning && <p>{state.runtimeReady ? "Runtime pronto." : "Runtime iniciando."}{" "}
         {state.polling ? "Comunicação recente com a OpenAI." : "Aguardando resposta da OpenAI."}{" "}
-        {state.discovered ? "Descoberta de ferramentas observada no túnel." : "Descoberta de ferramentas ainda sem confirmação."}</p>}
+        {state.discovered ? "O ChatGPT consultou as ferramentas do túnel." : "Aguardando consulta de ferramentas pelo ChatGPT."}</p>}
+      {state.phase==="connected" && <Disclosure label="Faltam ferramentas na conversa?">
+        <p>Atualize o plugin do Regexile no ChatGPT. Selecione o plugin em uma conversa nova e confira as ferramentas antes de pedir o plano.</p>
+        <div className="toolbar">
+          <GuideLink page="plugins">Abrir Plugins</GuideLink>
+          <CopyButton value={firstPrompt} label="Copiar diagnóstico" />
+        </div>
+      </Disclosure>}
     </div>}
     <Disclosure label="Configurar na OpenAI e no ChatGPT">
       <div className="remote-step">

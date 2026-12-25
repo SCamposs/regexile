@@ -28,7 +28,7 @@ for (const mode of ["legacy", "auto"] as const) {
     assert.equal(client.getServerVersion()?.name, "regexile-companion");
     const tools = (await client.listTools()).tools;
     assert.deepEqual(tools.map(tool => tool.name), [
-      "get_current_character", "refresh_current_build", "search_passive_nodes", "publish_passive_plan", "get_item_details", "get_build_changes", "preview_build_changes", "propose_build_changes",
+      "get_current_character", "refresh_current_build", "search_passive_nodes", "preview_passive_plan", "publish_passive_plan", "get_item_details", "get_build_changes", "preview_build_changes", "propose_build_changes",
       "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",
     ]);
     assert.equal(tools[0].annotations?.readOnlyHint, true);
@@ -86,7 +86,7 @@ test("the remote process allows only the scoped, opted-in refresh and read tools
     env:{LOCALAPPDATA:root},
   }));
   const tools=(await client.listTools()).tools;
-  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap"]);
+  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap"]);
   assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint === !["refresh_current_build","publish_passive_plan"].includes(tool.name)));
   const read=async()=>characterOutputSchema.parse((await client.callTool({name:"get_current_character",arguments:{}})).structuredContent);
   assert.equal((await read()).character?.label,"Remote_QA");

@@ -155,7 +155,7 @@ export function Setup({ state, act, busy }: {
         </Switch.Root>
       </div>
       {state.mcpCommand && <Disclosure label="Configurar no Codex" className="mcp-command">
-        <p>Cole esta configuração no config.toml do Codex uma vez. Depois, ative o MCP para o personagem que quer analisar.</p>
+        <p>Cole no config.toml do Codex. Se já houver uma entrada do Regexile, substitua-a e reinicie o Codex.</p>
         <pre><code>{state.mcpCommand}</code></pre>
         <CopyButton value={state.mcpCommand} label="Copiar configuração" privateText />
         <Button className="action" onClick={() => void request("remote.help", { page: "local-guide" })}>Guia do MCP local</Button>
@@ -164,7 +164,7 @@ export function Setup({ state, act, busy }: {
     <section className="setup-section" aria-labelledby="mcp-plan-title">
       <div className="section-heading mcp-setting">
         <div><h2 id="mcp-plan-title">Sugestões na árvore</h2>
-          <p id="mcp-plan-scope">Permite ao Codex e ao ChatGPT salvar prioridades de passivas para o personagem selecionado.</p></div>
+          <p id="mcp-plan-scope">O Codex e o ChatGPT podem conferir caminhos antes de salvar. Ative para exibir o plano na árvore deste personagem sem redistribuir os pontos.</p></div>
         <Switch.Root className="mcp-switch" aria-labelledby="mcp-plan-title" aria-describedby="mcp-plan-scope"
           checked={state.passivePlanEnabled===true} disabled={busy || !state.active}
           onCheckedChange={enabled=>void act("characterPassivePlanAccess",{enabled})}>

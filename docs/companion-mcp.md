@@ -33,7 +33,13 @@ Se o PoB2 solicitar login, use **Build → Importar e avaliar** ou **Atualizar e
 
 ## Prioridades de passivas
 
-Ative **Ajustes → Sugestões na árvore** para receber um plano do Codex ou do ChatGPT no perfil selecionado. Use `search_passive_nodes` para confirmar os IDs, a etapa do foco e a revisão. `publish_passive_plan` envia até 24 prioridades ordenadas com um orçamento total de pontos. O Companion traça os caminhos conectados e conta cada ponto uma vez. Em modo `focus`, os novos pontos pertencem à etapa selecionada do foco. Em `independent`, o plano pode seguir outra rota de leveling.
+Ative **Ajustes → Sugestões na árvore** para receber um plano do Codex ou do ChatGPT no perfil selecionado. Use `search_passive_nodes` para confirmar os IDs, a etapa do foco e a revisão. Confira primeiro o caminho e o custo acumulado com `preview_passive_plan`. Só `publish_passive_plan` grava a sugestão. Ambas aceitam até 120 pontos e usam a mesma revisão.
+
+Para escolher destinos, envie `priorities` com os IDs e motivos. Para reproduzir um arquivo, passe `exactNodeIds` na ordem de aquisição, sem a origem, ascendência ou recompensas gratuitas. Pontos compartilhados já presentes são descontados. A rota é recusada se faltar uma conexão. Use `attributes` para indicar Força, Destreza ou Inteligência em cada nó de atributo e prioridades opcionais para destacar etapas.
+
+Em simulações de passivas, `travelAttribute` escolhe o atributo de viagem. Ao comparar equipamento, repita o `skillKey` da análise para manter a habilidade.
+
+O Companion traça os caminhos conectados e conta cada ponto uma vez. Em modo `focus`, os novos pontos pertencem à etapa selecionada do foco. Em `independent`, o plano pode seguir outra rota de leveling.
 
 Em **Build → Árvore**, selecione uma prioridade para centralizar e inspecionar o caminho. **Comparar com o foco** sobrepõe os nós que faltam e pontilha as conexões em uso que saem do foco. A simulação do PoB2 fica em uma camada própria. Uma reimportação compatível atualiza o progresso do plano pelas alocações reais. Trocar o foco, aplicar uma correção no equipamento ou remover a base de uma rota limpa o plano. Nenhum ponto é alocado no jogo.
 

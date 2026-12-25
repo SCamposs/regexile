@@ -3,8 +3,8 @@ param([switch]$Desktop)
 
 $ErrorActionPreference = 'Stop'
 $root = if ($Desktop) { '.local/engine-desktop' } else { '.local/engine' }
-$version = if ($Desktop) { '0.26.0' } else { '0.25.0' }
-$commit = if ($Desktop) { '3d6df1a6600976d50131baa5698e606f31e51db5' } else { '9a094f80853e72e5ca4a71530363dd5ea478dcb0' }
+$version = if ($Desktop) { '0.27.0' } else { '0.25.0' }
+$commit = if ($Desktop) { 'fe64d19f40608af7595d4a737441c7651aa33e2f' } else { '9a094f80853e72e5ca4a71530363dd5ea478dcb0' }
 if (-not (Test-Path -LiteralPath $root)) {
   git clone --depth 1 --branch "v$version" --filter=blob:none --no-checkout https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git $root
   if ($LASTEXITCODE -ne 0) { throw "Could not clone PoB2 v$version" }

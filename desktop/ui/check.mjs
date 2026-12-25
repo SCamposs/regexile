@@ -5,6 +5,7 @@ import { chromium } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { build } from "esbuild";
 
+const manifest = JSON.parse(await readFile("desktop/companion-version.json","utf8"));
 const out = resolve("build/companion-ui-check");
 const packageDir = resolve(process.argv[2] ?? "build/companion-managed");
 await mkdir(out, { recursive: true });
@@ -48,7 +49,7 @@ try {
     if (!asset) return route.abort();
     return route.fulfill({ contentType: asset[1], body: await readFile(asset[0]) });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(version => {
     const listeners = [];
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: async text => {
@@ -66,7 +67,7 @@ try {
       mcpCommand: '[mcp_servers.regexile_character]\ncommand = "node"\nargs = ["mcp.cjs"]' };
     const remoteInitial = { tunnelId:null, automatic:false, phase:"not_configured", error:null, available:true };
     let remote = remoteInitial;
-    let updateState={version:"1.4.1",available:null,highlights:[],justUpdated:false,phase:"up_to_date",periodic:true,progress:0,error:null,result:null,lastChecked:null};
+    let updateState={version,available:null,highlights:[],justUpdated:false,phase:"up_to_date",periodic:true,progress:0,error:null,result:null,lastChecked:null};
     window.mockUpdatedCompanion=()=>{
       updateState={...updateState,available:null,phase:"up_to_date",justUpdated:true};
       window.emit({event:"updates",data:updateState});
@@ -77,10 +78,17 @@ try {
       const importedAt=state.active.reference.capturedAt;
       state={...state,active:{...state.active,focus:{source:"pob",label:"Foco de teste",treeVersion:"1_0",
         nodes:[1140,15507,48401,35987,19470],weaponNodes:[],skills:[],equipment:[]}},passivePlan:{
-        strategy:"focus",focusLevel:null,importedAt,createdAt:importedAt,points:4,priorities:[
+        strategy:"focus",focusLevel:null,importedAt,createdAt:importedAt,points:4,attributes:[{nodeId:15507,attribute:"Intelligence"}],priorities:[
           {nodeId:35987,path:[1140,15507,48401,35987],points:3,reason:"Mobilidade e defesa na primeira etapa."},
           {nodeId:19470,path:[35987,19470],points:1,reason:"Finalize o grupo após Blur."},
         ],
+      }};
+      window.emit({event:"state",data:state});
+    };
+    window.mockLongPlan = priorities => {
+      const importedAt=state.active.reference.capturedAt;
+      state={...state,active:{...state.active,effectiveRevision:"witch-layout"},passivePlan:{
+        strategy:"independent",focusLevel:null,importedAt,createdAt:importedAt,points:priorities.length,priorities,
       }};
       window.emit({event:"state",data:state});
     };
@@ -97,7 +105,7 @@ try {
           let data = state;
           if (action.startsWith("updates.")) {
             if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
-            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.5.0",highlights:["Uma novidade da próxima versão."]};
+            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.6.0",highlights:["Uma novidade da próxima versão."]};
             if(action === "updates.install") {
               updateState={...updateState,phase:"downloading",progress:40};
               window.emit({event:"updates",data:updateState});
@@ -131,6 +139,9 @@ try {
             data = state;
           } else if (action === "characterRefreshAccess") {
             state = { ...state, refreshEnabled:payload.enabled };
+            data = state;
+          } else if (action === "characterPassivePlanAccess") {
+            state = { ...state, passivePlanEnabled:payload.enabled };
             data = state;
           } else if (action === "characterClearPassivePlan") {
             state = { ...state, passivePlan:null };
@@ -167,9 +178,10 @@ try {
           } else if (action === "build.analysis") {
             data = {
               profileId:payload.profileId, importedAt:state.active.reference.capturedAt, engineAvailable:true,
-              version:"0.26.0", level:44, skill:"Ice Shot", skillKey:"1", skills:[{id:"1",label:"Ice Shot"}],
+              version:"0.27.0", level:44, skill:"Ice Shot", skillKey:"1", skills:[{id:"1",label:"Ice Shot"}],
               weaponSet:1, gear:[{slot:"Helmet",description:"Test Hat · 49 Life"}], metrics:{Life:669,TotalDPS:1200,FireResist:-33},
-              tree:{id:"1",title:"Principal",version:"1_0",nodes:[1140,13828],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
+              className:state.active.effectiveRevision==="witch-layout"?"Witch":"Ranger",
+              tree:{id:"1",title:"Principal",version:"1_0",nodes:state.active.effectiveRevision==="witch-layout"?[54447,7855]:[1140,13828],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
             };
           } else if (action === "build.compare") {
             data = {before:{Life:669,FireResist:-33},after:{Life:706,FireResist:-42},delta:{Life:37,FireResist:-9}};
@@ -182,7 +194,7 @@ try {
         });
       },
     };
-  });
+  },manifest.version);
   await page.goto("https://companion.test/");
   const navigation=page.getByRole("tablist",{name:"Seções do Companion"});
   assert.deepEqual(await navigation.getByRole("tab").allTextContents(),["Build","Ajustes"]);
@@ -324,10 +336,15 @@ try {
   await page.screenshot({ path: resolve(out, "build-gear.png") });
   await page.getByRole("tab",{name:"Visão geral",exact:true}).click();
   await page.getByRole("region",{name:"Sugestões do Codex"}).getByRole("button",{name:"Blur"}).click();
-  const node = page.getByRole("button",{name:/Blur/});
+  await page.getByRole("button",{name:"Permitir sugestões"}).click();
+  await page.getByRole("button",{name:"Permitir sugestões"}).waitFor({state:"hidden"});
+  const node = page.locator(".build-tree-routes").getByRole("button",{name:/Blur/});
   await node.click();
   assert.equal(await node.getAttribute("aria-pressed"),"true");
   await page.getByRole("heading",{name:"Caminho selecionado"}).waitFor();
+  await page.getByRole("combobox",{name:"Atributo dos pontos de viagem"}).click();
+  await page.getByRole("option",{name:"Destreza"}).click();
+  await page.waitForFunction(()=>window.mockRequestLog.some(event=>event.action==="build.tree"&&event.payload.travelAttribute==="Dexterity"));
   const map=page.getByRole("group",{name:"Mapa da árvore de passivas"});
   await map.focus();
   const initialZoom=await map.getAttribute("data-zoom");
@@ -386,6 +403,19 @@ try {
   await page.getByText("Mobilidade e defesa na primeira etapa.").waitFor();
   const plannedTree=page.getByRole("region",{name:"Árvore de passivas"});
   await plannedTree.screenshot({path:resolve(out,"build-tree-plan.png")});
+  await page.getByRole("button",{name:"Próxima prioridade"}).click();
+  await page.getByText("Finalize o grupo após Blur.").waitFor();
+  await page.getByRole("button",{name:/Retomar no 1/}).click();
+  await page.getByText("Mobilidade e defesa na primeira etapa.").waitFor();
+  await page.getByRole("list",{name:"Etapas do caminho"}).getByRole("button").nth(1).click();
+  await page.locator('.build-tree-inspector').getByText(/#15507/).waitFor();
+  await page.getByText("Plano · Inteligência").waitFor();
+  assert.equal(await node.getAttribute("aria-pressed"),"true");
+  const searchBox=page.getByRole("searchbox",{name:"Encontrar passiva"});
+  await searchBox.fill("#35987");
+  await page.getByRole("group",{name:"Resultados de passivas"}).getByRole("button",{name:/Blur/}).click();
+  await searchBox.press("Escape");
+  await page.getByRole("group",{name:"Resultados de passivas"}).waitFor({state:"hidden"});
   const planAxe=await new AxeBuilder({page}).include(".build-tree").analyze();
   assert.deepEqual(planAxe.violations.map(issue=>issue.id),[]);
   await page.setViewportSize({width:390,height:670});
@@ -396,6 +426,36 @@ try {
   await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor({state:"hidden"});
   await page.setViewportSize({width:330,height:590});
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
+  // Synthetic stress case for scrolling and class names, independent of player data.
+  const graph = JSON.parse(await readFile(resources["/game-assets/poe2-pob-tree-1-0.json"][0],"utf8"));
+  const byId = new Map(graph.nodes.map(node=>[node.id,node]));
+  const visited = new Set([54447]);
+  const priorities = [];
+  for (const from of visited) {
+    for (const nodeId of byId.get(from).links) {
+      if (!byId.get(nodeId)?.planEligible || visited.has(nodeId)) continue;
+      visited.add(nodeId);
+      priorities.push({nodeId,path:[from,nodeId],points:1,reason:"Etapa de teste."});
+      if (priorities.length===109) break;
+    }
+    if (priorities.length===109) break;
+  }
+  assert.equal(priorities.length,109);
+  await page.setViewportSize({width:1060,height:760});
+  await page.evaluate(data=>window.mockLongPlan(data),priorities);
+  const priorityList = page.locator(".build-tree-routes");
+  await priorityList.getByRole("button").nth(108).click();
+  assert.equal(await priorityList.evaluate(el=>el.scrollTop>0 && el.scrollHeight>el.clientHeight),true);
+  await page.getByRole("button",{name:/Retomar no 1/}).click();
+  assert.equal(await priorityList.getByRole("button").first().getAttribute("aria-pressed"),"true");
+  assert.ok(await priorityList.evaluate(el=>el.scrollTop<8));
+  await searchBox.fill("Raw Power");
+  await page.getByRole("group",{name:"Resultados de passivas"}).getByRole("button",{name:/Raw Destruction/}).click();
+  await page.locator(".build-tree-inspector").getByText(/#51184/).waitFor();
+  await searchBox.press("Escape");
+  await plannedTree.screenshot({path:resolve(out,"build-tree-long-plan.png")});
+  await page.setViewportSize({width:330,height:590});
+  assert.equal(await viewport.evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   const remove = page.getByRole("button", { name:"Excluir perfil", exact:true });
   await remove.click();
   const dialog = page.getByRole("alertdialog", { name:/Excluir perfil de/ });
@@ -413,15 +473,15 @@ try {
   await page.setViewportSize({width:760,height:690});
   await page.getByRole("tab",{name:"Ajustes"}).click();
   const updater=page.getByRole("region",{name:"Atualizações"});
-  await updater.getByText("Versão instalada 1.4.1").waitFor();
+  await updater.getByText(`Versão instalada ${manifest.version}`).waitFor();
   const periodic=updater.getByRole("switch",{name:"Verificar a cada hora"});
   await periodic.click();
   await updater.locator('[aria-labelledby="updates-periodic"][aria-checked="false"]').waitFor();
   await updater.getByRole("button",{name:"Verificar agora"}).click();
   await updater.getByText("Uma novidade da próxima versão.").waitFor();
-  const upgrade=page.getByRole("button",{name:"Nova versão 1.5.0 disponível"});
+  const upgrade=page.getByRole("button",{name:"Nova versão 1.6.0 disponível"});
   await upgrade.click();
-  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.5.0?"});
+  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.6.0?"});
   await confirm.getByText(/reiniciar assim que/).waitFor();
   await confirm.getByText("Uma novidade da próxima versão.").waitFor();
   await confirm.screenshot({path:resolve(out,"update-confirmation.png")});
@@ -431,13 +491,13 @@ try {
   await confirm.getByRole("button",{name:"Atualizar e reiniciar"}).click();
   await confirm.getByRole("progressbar",{name:"Progresso do download"}).waitFor();
   await confirm.getByText("Reiniciando o Companion…").waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.5.0"}]);
+  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.6.0"}]);
   // Simulate a fresh renderer seeing the successful update receipt at startup.
   await page.reload();
   await page.getByRole("button",{name:"Novo personagem"}).waitFor();
   await page.evaluate(()=>window.mockUpdatedCompanion());
-  const installed=page.getByRole("alertdialog",{name:"Regexile Companion 1.4.1"});
-  await installed.getByText(/Veja o que mudou/).waitFor();
+  const installed=page.getByRole("alertdialog",{name:`Regexile Companion ${manifest.version}`});
+  await installed.getByText(manifest.highlights[0],{exact:true}).waitFor();
   await installed.getByRole("button",{name:"Tudo certo"}).click();
   await installed.waitFor({state:"hidden"});
   assert.deepEqual(issues, []);

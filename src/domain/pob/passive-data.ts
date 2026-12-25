@@ -11,6 +11,10 @@ export interface Passive {
   icon?: [number, number, number, number];
   out: number[];
   planEligible?: boolean;
+  isFreeAllocate?: boolean;
+  isAttribute?: boolean;
+  links?: number[];
+  variants?: Record<string, { name: string; stats: string[] }>;
 }
 
 export interface PassiveIndex {
@@ -20,21 +24,34 @@ export interface PassiveIndex {
   searchable: Map<number, string>;
 }
 
-export function indexPassives(data: { version: string; nodes: Passive[] }): PassiveIndex {
+export function indexPassives(data: { version: string; nodes: Passive[] },
+  current?: ReadonlyMap<number, number>, className?: string | null, ascendancy?: string | null): PassiveIndex {
   if (data.version !== "1.0.0" || !data.nodes?.length || data.nodes.length > 10_000) throw new Error("Unexpected tree data");
   const byId = new Map<number, Passive>();
   const searchable = new Map<number, string>();
-  for (const node of data.nodes) {
+  const nodes = data.nodes.map(node => {
+    const variant = node.variants?.[className ?? ""] ?? node.variants?.[ascendancy ?? ""];
+    if (!variant) return node;
+    return { ...node, name: variant.name, stats: variant.stats };
+  });
+  for (const [index, node] of nodes.entries()) {
     if (![node.id, node.x, node.y].every(Number.isFinite) || byId.has(node.id)) throw new Error("Invalid tree coordinate or ID");
     byId.set(node.id, node);
-    searchable.set(node.id, [node.name, node.key, node.id, node.type, ...node.stats].join(" ").toLowerCase());
+    searchable.set(node.id, [node.name, data.nodes[index].name, node.key, node.id, node.type, ...node.stats].join(" ").toLowerCase());
   }
   const edges: [Passive, Passive][] = [];
-  for (const node of data.nodes) for (const target of node.out) {
+  for (const node of nodes) for (const target of node.out) {
     const end = byId.get(target);
     if (end) edges.push([node, end]);
   }
-  return { nodes: data.nodes, byId, edges, searchable };
+  // PoB omits class-start connectors from its artwork. Show only the active start.
+  for (const start of nodes) if (start.type === "Class start" && current?.has(start.id)) {
+    for (const id of new Set(start.links)) {
+      const end = byId.get(id);
+      if (end?.planEligible) edges.push([start, end]);
+    }
+  }
+  return { nodes, byId, edges, searchable };
 }
 
 export function allocations(spec?: PobTree) {

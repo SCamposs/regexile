@@ -8,7 +8,7 @@ import { engineProjection } from "@/src/domain/pob/export-pob";
 import { allocations, effectiveAllocation } from "@/src/domain/pob/passive-data";
 
 const webRelease = { version: "0.25.0", revision: "9a094f80853e72e5ca4a71530363dd5ea478dcb0" } as const;
-const desktopRelease = { version: "0.26.0", revision: "3d6df1a6600976d50131baa5698e606f31e51db5" } as const;
+const desktopRelease = { version: "0.27.0", revision: "fe64d19f40608af7595d4a737441c7651aa33e2f" } as const;
 function runtimePaths() {
   const supplied = process.env.REGEXILE_ENGINE_ROOT;
   const root = resolve(supplied || ".local/engine");
@@ -28,13 +28,17 @@ const recommendation = z.strictObject({
   percent: z.number(), percentPerPoint: z.number(), dpsPercent: z.number().optional(), dpsPercentPerPoint: z.number().optional(),
 });
 export type PassiveRecommendation = z.infer<typeof recommendation>;
-type PassiveRequest = { budget: number; objective: "damage" | "defence" };
+type PassiveRequest = {
+  budget: number;
+  objective: "damage" | "defence";
+  travelAttribute: "Strength" | "Dexterity" | "Intelligence";
+};
 const output = z.strictObject({
   skill: z.string(), itemSetId: z.string(), skillSetId: z.string(), treeId: z.string(), configSetId: z.string(),
   mainSkillId: z.string(), weaponSet: z.int(), selectedWeaponSet: z.int(), metrics: z.record(z.string(), z.number()),
   sourceIndex: z.int(), mainActiveSkill: z.int(), effectId: z.string(), gemId: z.string(), variantId: z.string(),
   level: z.int(), classInternalId: z.string(), ascendancyInternalId: z.string(),
-  passives: z.array(z.strictObject({ id: z.int(), weapon: z.int() })),
+  passives: z.array(z.strictObject({ id: z.int(), weapon: z.int(), variant: z.int().optional() })),
   unresolvedPassives: z.array(z.int().positive()),
   gems: z.array(z.strictObject({
     gemId: z.string(), variantId: z.string(), effectId: z.string(),
@@ -71,14 +75,14 @@ function evaluate(xml: string, tree: PobTree, signal?: AbortSignal, passives?: P
   if (signal?.aborted) throw new Error("Calculation cancelled.");
   const {host, script, cwd, release} = runtimePaths();
   const check = `REGEXILE_TREE_CHECK:${tree.nodes.join(",")}\n`;
-  const input = check + (passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}\n${xml}` : xml);
+  const input = check + (passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}:${passives.travelAttribute}\n${xml}` : xml);
   const key = createHash("sha256").update(release.revision).update(host).update(input).digest("hex");
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const limit = Number(process.env.REGEXILE_ENGINE_TIMEOUT_MS);
-  // Keep the default web deadline. A local desktop calculation on a busy
-  // machine may explicitly allow more time to load the cold PoB2 runtime.
-  const timeout = Number.isInteger(limit) && limit > 0 && limit <= 60_000 ? limit : passives ? 45_000 : 15_000;
+  // Each desktop comparison can require two cold starts of the embedded runtime.
+  const timeout = Number.isInteger(limit) && limit > 0 && limit <= 60_000 ? limit :
+    passives || release === desktopRelease ? 45_000 : 15_000;
   return new Promise<Result>((accept, reject) => {
     const worker = execFile(host, [script], {
       cwd, timeout, maxBuffer: 128 * 1024, encoding: "utf8", windowsHide: true, signal,
@@ -111,8 +115,22 @@ function validateTree(result: Result, tree: PobTree, unmodelled?: Set<string>, a
     // imported snapshot includes a variant on one of them. Keep the estimate partial.
     if (expected.get(id) === 0 && !tree.jewels.some(socket => socket.nodeId === id)) expected.delete(id);
   }
-  if (expected.size !== result.passives.length || result.passives.some(node => expected.get(node.id) !== node.weapon)) {
-    throw new Error("PoB2 changed passive nodes or their weapon assignments. Check the active tree in PoB2.");
+  const actualNodes = new Map(result.passives.map(node => [node.id, node]));
+  const missing = [...expected.keys()].filter(id => !actualNodes.has(id));
+  const extra = result.passives.filter(node => !expected.has(node.id)).map(node => node.id);
+  const reassigned = result.passives.filter(node => expected.has(node.id) && expected.get(node.id) !== node.weapon).map(node => node.id);
+  // A recognized reward ID is insufficient if PoB2 discarded its chosen effect.
+  const variants = tree.overrides.filter(entry => entry.type === "VariantOverride" && expected.has(Number(entry.nodeId))
+    && actualNodes.get(Number(entry.nodeId))?.variant !== Number(entry.effectId)).map(entry => Number(entry.nodeId));
+  if (expected.size !== result.passives.length || missing.length || extra.length || reassigned.length || variants.length) {
+    const describe = (label: string, ids: number[]) => ids.length ?
+      `${label} (${ids.length}): ${ids.sort((a,b) => a-b).slice(0, 8).map(id => "#" + id).join(", ")}${ids.length > 8 ? "…" : ""}` : "";
+    const details = [
+      describe("unknown to engine", missing.filter(id => unresolved.has(id))),
+      describe("dropped", missing.filter(id => !unresolved.has(id))),
+      describe("added", extra), describe("weapon set changed", reassigned), describe("variant changed", variants),
+    ].filter(Boolean).join(". ");
+    throw new Error(`PoB2 ${engineInfo().version} changed passive nodes. ${details}. Re-import the active tree before comparing.`);
   }
   const jewels = new Map(result.gear.filter(slot => slot.nodeId !== undefined).map(slot => [slot.nodeId, slot]));
   for (const { nodeId, itemId } of tree.jewels) {
@@ -262,19 +280,23 @@ export async function simulate(build: PobBuild, changes: PobSwap[], signal?: Abo
     ...(unresolvedPassives.length ? { unresolvedPassives } : {}) };
 }
 
-export async function recommendPassives(build: PobBuild, options: EstimateOptions & { budget?: number; objective?: PassiveRequest["objective"] } = {}, signal?: AbortSignal) {
+export async function recommendPassives(build: PobBuild, options: EstimateOptions & Partial<PassiveRequest> = {}, signal?: AbortSignal) {
   const budget = options.budget ?? 3;
   const objective = options.objective ?? "damage";
+  const travelAttribute = options.travelAttribute ?? "Strength";
+  if (travelAttribute !== "Strength" && travelAttribute !== "Dexterity" && travelAttribute !== "Intelligence") {
+    return { status: "unavailable" as const, engine: engineInfo(), reason: "Choose Strength, Dexterity or Intelligence for travel nodes." };
+  }
   if (!Number.isInteger(budget) || budget < 1 || budget > 5 || (objective !== "damage" && objective !== "defence")) {
     return { status: "unavailable" as const, engine: engineInfo(), reason: "Choose an objective and a point budget from 1 to 5." };
   }
-  const result = await calculate(build, [], signal, { ...options, passives: { budget, objective } });
+  const result = await calculate(build, [], signal, { ...options, passives: { budget, objective, travelAttribute } });
   if (result.status === "unavailable") return result;
   if (!result.recommendations) return { status: "unavailable" as const, engine: result.engine, reason: "The installed engine does not support passive analysis." };
   return {
-    status: "calculated" as const, engine: result.engine, ...structuredClone(result.recommendations),
+    status: "calculated" as const, engine: result.engine, travelAttribute, ...structuredClone(result.recommendations),
     unmodelledSlots: result.unmodelledSlots, unresolvedPassives: result.unresolvedPassives,
-    limitations: "Paths are ranked by improvement per shared passive point for the configured build. Attribute travel nodes are simulated as Strength. Ascendancy, weapon-set allocations, jewel effects and other choice nodes require separate review." +
+    limitations: `Paths are ranked by improvement per shared passive point for the configured build. Attribute travel nodes are simulated as ${travelAttribute}. Ascendancy, weapon-set allocations, jewel effects and other choice nodes require separate review.` +
       describeUnmodelled(result.unmodelledSlots) + (result.unresolvedPassives.length ?
         ` Partial estimate. ${result.unresolvedPassives.length} imported passive IDs are missing in the installed PoB2.` : ""),
   };

@@ -5,9 +5,10 @@ package.cpath = "../runtime/?.dll"
 local xml = io.read("*a")
 local requestedPassives, payload = xml:match("^REGEXILE_TREE_CHECK:([%d,]*)\n(.*)$")
 if requestedPassives then xml = payload end
-local budget, objective, body = xml:match("^REGEXILE_PASSIVES:([1-5]):(%a+)\n(.*)$")
+local budget, objective, travelAttribute, body = xml:match("^REGEXILE_PASSIVES:([1-5]):(%a+):(%a+)\n(.*)$")
 if budget then
   assert(objective == "damage" or objective == "defence", "objective")
+  assert(travelAttribute == "Strength" or travelAttribute == "Dexterity" or travelAttribute == "Intelligence", "travelAttribute")
   xml, budget = body, tonumber(budget)
 end
 assert(#xml <= 4194304, "input too large")
@@ -89,7 +90,9 @@ local result = {
 -- Mirror PassiveSpec:Save. The requested XML can contain IDs that Load silently drops.
 for id, node in pairs(spec.allocNodes) do
   if not (node.isGrantedPassive and node.isFreeAllocate) then
-    table.insert(result.passives, { id = id, weapon = spec.nodes[id].allocMode or 0 })
+    local override = spec.hashOverrides[id]
+    table.insert(result.passives, { id = id, weapon = spec.nodes[id].allocMode or 0,
+      variant = override and override.variantEffectId or nil })
   end
 end
 for id in (requestedPassives or ""):gmatch("%d+") do
@@ -151,8 +154,10 @@ if budget then
     return node.type == "Normal" or node.type == "Notable" or node.type == "Keystone"
   end
   local function eligible(node)
+    -- PassiveSpec resolves class switches (e.g. Witch's Raw Destruction) on
+    -- spec.nodes before calculation. Keep those nodes and their canonical IDs.
     return regular(node) and not (node.alloc or node.ascendancyName or node.isGrantedPassive
-      or node.isMultipleChoiceVariant or node.isSwitchable or node.isMastery or node.containJewelSocket
+      or node.isFreeAllocate or node.isQuestReward or node.isMultipleChoiceVariant or node.isMastery or node.containJewelSocket
       or node.conqueredBy or (node.intuitiveLeapLikesAffecting and next(node.intuitiveLeapLikesAffecting)))
       and spec.tree.nodes[node.id]
   end
@@ -160,10 +165,11 @@ if budget then
   local function allocation(node)
     if not node.isAttribute then return node end
     if attributeVariants[node.id] ~= nil then return attributeVariants[node.id] end
-    -- Model Strength consistently. The engine's variant resolver attaches the
+    -- The engine's variant resolver attaches the
     -- chosen modifiers without allocating the node or changing the live build.
     local before = spec.hashOverrides[node.id]
-    local index = spec:GetAttributeIndexForNodeId(node.id, "Strength")
+    local index = spec:GetAttributeIndexForNodeId(node.id, travelAttribute)
+    if not index or index == 0 then return false end
     spec.hashOverrides[node.id] = nil
     spec:SwitchAttributeNode(node.id, index)
     local variant = spec.hashOverrides[node.id]
@@ -176,37 +182,51 @@ if budget then
     return false
   end
   local routes = {}
-  for id, node in pairs(spec.nodes) do
-    local root = node.pathRoot
-    if eligible(node) and node.path and node.pathDist and node.pathDist > 0 and node.pathDist <= budget
-        and root and root.alloc and (root.allocMode or 0) == 0 and not root.ascendancyName
-        and not root.isGrantedPassive and spec.tree.nodes[root.id] then
-      local path, additions, attributes, previous = {root.id}, {}, {}, root
-      local valid = #node.path == node.pathDist
-      for index = #node.path, 1, -1 do
-        local step = node.path[index]
-        if not eligible(step) or not linked(previous, step) then valid = false break end
-        local variant = allocation(step)
-        if not variant then valid = false break end
-        table.insert(path, step.id)
-        if step.isAttribute then table.insert(attributes, step.id) end
-        additions[variant] = true
-        previous = step
-      end
-      if valid and previous == node then
-        table.insert(routes, { nodeId = id, path = path, points = #path - 1, additions = additions, attributes = attributes,
-          priority = node.type == "Normal" and 1 or 0 })
+  local function addRoute(node, prefix, alternative)
+    local root = prefix.pathRoot
+    if not root or not root.alloc or (root.allocMode or 0) ~= 0 or root.ascendancyName
+        or root.isGrantedPassive or root.isQuestReward or not spec.tree.nodes[root.id] then return end
+    local path, additions, attributes, previous = {root.id}, {}, {}, root
+    for index = #prefix.path, alternative and 0 or 1, -1 do
+      local step = index == 0 and node or prefix.path[index]
+      if not eligible(step) or not linked(previous, step) then return end
+      local variant = allocation(step)
+      if not variant then return end
+      table.insert(path, step.id)
+      if step.isAttribute then table.insert(attributes, step.id) end
+      additions[variant] = true
+      previous = step
+    end
+    if previous == node and #path == node.pathDist + 1 then
+      table.insert(routes, { nodeId = node.id, path = path, points = #path - 1, additions = additions,
+        attributes = attributes, priority = node.type == "Normal" and 1 or 0, alternate = alternative and prefix.id or 0 })
+    end
+  end
+  for _, node in pairs(spec.nodes) do
+    if eligible(node) and node.path and node.pathDist and node.pathDist > 0 and node.pathDist <= budget then
+      addRoute(node, node, false)
+      -- PoB's BFS retains only one shortest path. For a class switch such as
+      -- Raw Destruction this can pick travel instead of four damage nodes.
+      -- Also try its other equally short PoB prefixes, within the same cap.
+      if node.isSwitchable and node.pathDist > 1 and not node.variantRequirement and not node.unlockConstraint then
+        for _, prefix in ipairs(node.linked) do
+          if prefix ~= node.path[2] and prefix.path and prefix.pathDist == node.pathDist - 1
+              and not prefix.unlockConstraint and not prefix.variantRequirement then
+            addRoute(node, prefix, true)
+          end
+        end
       end
     end
   end
   table.sort(routes, function(a, b)
     if a.points ~= b.points then return a.points < b.points end
     if a.priority ~= b.priority then return a.priority < b.priority end
-    return a.nodeId < b.nodeId
+    if a.nodeId ~= b.nodeId then return a.nodeId < b.nodeId end
+    return a.alternate < b.alternate
   end)
   local maximum = 96
   local calculate, base = build.calcsTab:GetMiscCalculator()
-  local ranked = {}
+  local best, ranked = {}, {}
   local examined = math.min(#routes, maximum)
   local metric = objective == "defence" and "TotalEHP" or "TotalDPS"
   if not finite(base[metric]) or base[metric] <= 0 then
@@ -224,11 +244,14 @@ if budget then
     if finite(base[metric]) and base[metric] > 0 and changes[metric] and changes[metric] > 1e-6 then
       local percent = changes[metric] / base[metric] * 100
       local dps = finite(base.TotalDPS) and base.TotalDPS > 0 and changes.TotalDPS and changes.TotalDPS / base.TotalDPS * 100 or nil
-      table.insert(ranked, { nodeId = route.nodeId, path = route.path, points = route.points,
-        changes = changes, metric = metric, percent = percent, percentPerPoint = percent / route.points, attributes = route.attributes,
-        dpsPercent = dps, dpsPercentPerPoint = dps and dps / route.points })
+      if not best[route.nodeId] or best[route.nodeId].percent < percent then
+        best[route.nodeId] = { nodeId = route.nodeId, path = route.path, points = route.points,
+          changes = changes, metric = metric, percent = percent, percentPerPoint = percent / route.points, attributes = route.attributes,
+          dpsPercent = dps, dpsPercentPerPoint = dps and dps / route.points }
+      end
     end
   end
+  for _, entry in pairs(best) do table.insert(ranked, entry) end
   table.sort(ranked, function(a, b)
     if a.percentPerPoint ~= b.percentPerPoint then return a.percentPerPoint > b.percentPerPoint end
     if a.points ~= b.points then return a.points < b.points end

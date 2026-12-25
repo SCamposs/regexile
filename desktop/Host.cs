@@ -206,7 +206,7 @@ namespace Regexile {
             state["remote"]=remote.View();
             WindowState();
             return state;
-          case "build.analysis": case "build.compare": return await Call(Merge(payload,"action",action),40);
+          case "build.analysis": case "build.compare": return await Call(Merge(payload,"action",action),105);
           case "build.tree": return await Call(Merge(payload,"action",action),112);
           case "build.update":
             return await Call(new {action="pobManagedRefresh",profileId=Property(payload,"profileId")},112);

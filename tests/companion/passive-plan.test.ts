@@ -47,3 +47,31 @@ test("a compatible reimport retains the plan while a broken anchor or weapon rea
   assert.equal(retainPassivePlan(original,new Map([[2,0]]),next),undefined);
   assert.equal(retainPassivePlan(original,new Map([[1,0],[2,2]]),next),undefined);
 });
+
+test("exact plans retain acquisition order, attribute choices and branches without adding shortcuts",()=>{
+  const start=54447;
+  const ids=Array.from({length:109},(_,i)=>i+1);
+  const source={version:"1.0.0",nodes:[start,...ids].map((id,i)=>({
+    id,x:i,y:0,type:i?"Passive":"Class start",name:"Raw Power",key:String(id),stats:[],out:[],
+    planEligible:!!i,isAttribute:i===2,variants:i===1?{Witch:{name:"Raw Destruction",stats:["Spell Damage"]}}:undefined,
+    links:i===0?[1,109]:[i===1?start:i-1,...(i===109?[start]:[i+1])],
+  }))};
+  const current=new Map([[start,0]]);
+  const witch=indexPassives(source,current,"Witch");
+  assert.equal(witch.byId.get(1)?.name,"Raw Destruction");
+  assert.equal(indexPassives(source,current,"Sorceress").byId.get(1)?.name,"Raw Power");
+  const input={pointBudget:109,priorities:[priority(5)],exactNodeIds:ids,attributes:[{nodeId:2,attribute:"Intelligence" as const}]};
+  const plan=routePassivePlan(witch,current,input);
+  assert.deepEqual(plan.priorities.flatMap(p=>p.path.slice(1)),ids);
+  assert.equal(plan.points,109);
+  assert.deepEqual(plan.attributes,input.attributes);
+  assert.equal(current.size,1);
+  assert.equal(routePassivePlan(witch,new Map([...current,[1,0]]),input).points,108);
+  assert.throws(()=>routePassivePlan(witch,current,{...input,pointBudget:108}),/limite/);
+  assert.throws(()=>routePassivePlan(witch,current,{...input,exactNodeIds:[1,5]}),/conexão/);
+  assert.throws(()=>routePassivePlan(witch,current,{...input,exactNodeIds:[1,1,5]}),/repetidos/);
+  assert.throws(()=>routePassivePlan(witch,current,input,new Map([[1,0]])),/foco/);
+  assert.throws(()=>routePassivePlan(witch,new Map([...current,[2,1]]),input),/incompatível/);
+  assert.throws(()=>routePassivePlan(witch,current,{...input,attributes:[{nodeId:1,attribute:"Strength"}]}),/atributo/);
+  assert.deepEqual(routePassivePlan(witch,current,{priorities:[priority(109)],pointBudget:1}).priorities[0].path,[start,109]);
+});

@@ -9,7 +9,7 @@ import type { PassivePlan } from "../../src/companion/passive-plan";
 import { BuildFocusControl } from "./build-focus";
 import { BuildChanges } from "./build-changes";
 import { EquippedGear, slotLabel } from "./equipped-gear";
-import { BuildTree } from "./build-tree";
+import { BuildTree, travelLabels } from "./build-tree";
 import { ChoiceSelect, Textarea } from "./controls";
 import { timeLabel } from "./fields";
 import { request, type BuildAnalysis, type BuildComparison, type BuildTreeAnalysis, type Character } from "./protocol";
@@ -37,7 +37,7 @@ function reason(error: unknown) {
   return error instanceof Error ? error.message : "O cálculo local não foi concluído.";
 }
 
-export function BuildPanel({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, onMcp }: {
+export function BuildPanel({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }: {
   active: Character | null;
   act: Act;
   busy: boolean;
@@ -45,18 +45,19 @@ export function BuildPanel({ active, act, busy, notice, pobConfigured, analysisE
   pobConfigured: boolean;
   analysisEnabled: boolean;
   passivePlan?: PassivePlan | null;
+  passivePlanEnabled:boolean;
   onMcp(): void;
 }) {
-  return active ? <CharacterBuild key={active.id} {...{ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, onMcp }} /> :
+  return active ? <CharacterBuild key={active.id} {...{ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }} /> :
     <section className="build-card build-empty">
       <h1>Build</h1>
       <p>Escolha um personagem para importar e analisar a build no PoB2.</p>
     </section>;
 }
 
-function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, onMcp }: {
+function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }: {
   active: Character; act: Act; busy: boolean; notice?: string; pobConfigured:boolean; analysisEnabled:boolean;
-  passivePlan?:PassivePlan|null; onMcp(): void;
+  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; onMcp(): void;
 }) {
   const [skillKey, setSkill] = useState<string>();
   const [revision, setRevision] = useState(0);
@@ -93,7 +94,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     <header className="build-heading">
       <div>
         <h1>{active.label}</h1>
-        {displayedTime && <p className="build-source">PoB2 · {timeLabel(displayedTime)}</p>}
+        {displayedTime && <p className="build-source">{analysis?.engineAvailable ? `Motor PoB2 ${analysis.version}` : "PoB2"} · {timeLabel(displayedTime)}</p>}
       </div>
       {pobConfigured && <Button className="action primary" disabled={busy || evaluating}
         onClick={() => void updateBuild()}>
@@ -124,7 +125,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         Estimativa parcial. Alguns modificadores do equipamento e das joias ficaram fora do cálculo.
       </p>}
       {!!analysis.unresolvedPassives?.length && <p className="build-feedback" role="status">
-        Estimativa parcial. O PoB2 instalado deixou {analysis.unresolvedPassives.length} IDs importados fora da simulação.
+        Estimativa parcial. O motor integrado do PoB2 deixou {analysis.unresolvedPassives.length} IDs importados fora da simulação.
       </p>}
       <Tabs.Root value={selectedTab} onValueChange={tab => {
         setSelectedTab(tab);
@@ -149,7 +150,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         </Tabs.Panel>
         <Tabs.Panel value="tree" className="build-panel" keepMounted>
           {openedTree && <TreeAnalysis key={key} analysis={analysis} disabled={busy} focusNode={focusNode}
-            focus={active.focus} plan={passivePlan?.importedAt===analysis.importedAt?passivePlan:undefined} act={act} />}
+            passivePlanEnabled={passivePlanEnabled} focus={active.focus} plan={passivePlan?.importedAt===analysis.importedAt?passivePlan:undefined} act={act} />}
         </Tabs.Panel>
       </Tabs.Root>
     </>}
@@ -295,19 +296,21 @@ function DeltaTable({ comparison }: { comparison: BuildComparison }) {
   </table>;
 }
 
+const travelAttributes = Object.entries(travelLabels).map(([value,label])=>({value,label}));
 const treeLayers = [{value:"plan",label:"Plano da IA"},{value:"simulation",label:"Simulação do PoB2"}];
-const planPrompt = 'Planeje meus próximos pontos no Regexile Companion. Pergunte se quero seguir a build foco ou priorizar o que funciona melhor agora caso isso não esteja claro. Use search_passive_nodes para confirmar os IDs e publish_passive_plan para desenhar as prioridades na árvore. Só cite ganhos simulados quando o PoB2 retornar valores.';
+const planPrompt = 'Planeje meus próximos pontos no Regexile Companion. Pergunte se quero seguir a build foco ou priorizar o que funciona melhor agora caso isso não esteja claro. Confirme os IDs com search_passive_nodes e confira a rota com preview_passive_plan. Se eu der uma árvore exata, use exactNodeIds e attributes para preservar os atributos e confira se os pontos coincidem. Use publish_passive_plan para desenhar as prioridades sem alterar minha build. Só cite ganhos simulados quando o PoB2 retornar valores.';
 
-function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, act }: { analysis: BuildAnalysis; disabled: boolean;
-  focusNode?:{id:number;visit:number}; focus?:Character["focus"]; plan?:PassivePlan; act:Act }) {
+function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, passivePlanEnabled, act }: { analysis: BuildAnalysis; disabled: boolean;
+  focusNode?:{id:number;visit:number}; focus?:Character["focus"]; plan?:PassivePlan; passivePlanEnabled:boolean; act:Act }) {
   const [budget, setBudget] = useState("3");
   const [objective, setObjective] = useState("damage");
+  const [travelAttribute, setTravelAttribute] = useState("Strength");
   const [revision, setRevision] = useState(0);
   const [layer,setLayer] = useState<string>();
   const shownPlan = layer!=="simulation" ? plan : undefined;
   const [result, setResult] = useState<{ key: string; data?: BuildTreeAnalysis; error?: string }>();
   const capable = analysis.engineAvailable && !!analysis.tree;
-  const key = JSON.stringify([analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective, revision]);
+  const key = JSON.stringify([analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective, travelAttribute, revision]);
   const current = result?.key === key ? result : undefined;
   const paths = current?.data;
   const loading = capable && !current && !shownPlan;
@@ -317,14 +320,14 @@ function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, act }: { ana
     let live = true;
     void request<BuildTreeAnalysis>("build.tree", {
       profileId: analysis.profileId, importedAt: analysis.importedAt, effectiveRevision:analysis.effectiveRevision,
-      skillKey: analysis.skillKey ?? undefined, budget: Number(budget), objective,
+      skillKey: analysis.skillKey ?? undefined, budget: Number(budget), objective, travelAttribute,
     }).then(data => {
       if (live) setResult({ key, data });
     }, error => {
       if (live) setResult({ key, error: reason(error) });
     });
     return () => { live = false; };
-  }, [capable, key, analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective, shownPlan]);
+  }, [capable, key, analysis.profileId, analysis.importedAt, analysis.effectiveRevision, analysis.skillKey, budget, objective, travelAttribute, shownPlan]);
 
   const locked = disabled || loading || !capable;
   return <section className="build-card build-tree-card" aria-labelledby="build-passives">
@@ -337,14 +340,19 @@ function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, act }: { ana
           onClick={()=>void act("characterClearPassivePlan",{profileId:analysis.profileId})}>Retirar plano</Button> : <>
           <ChoiceSelect label="Limite de pontos" value={budget} items={buttons} onChange={setBudget} disabled={locked} />
           <ChoiceSelect label="Objetivo da árvore" value={objective} items={objectives} onChange={setObjective} disabled={locked} />
+          <ChoiceSelect label="Atributo dos pontos de viagem" value={travelAttribute} items={travelAttributes} onChange={setTravelAttribute} disabled={locked} />
           {(current?.error || paths?.status==="unavailable") && <Button className="action" disabled={locked} onClick={() => setRevision(value => value + 1)}>
             Tentar novamente
           </Button>}
         </>}
       </div>
     </div>
+    {!passivePlanEnabled && <div className="tree-permission">
+      <p>Permita que o MCP salve sugestões na árvore deste personagem. A build permanece intacta.</p>
+      <Button type="button" className="action" disabled={disabled} onClick={()=>void act("characterPassivePlanAccess",{enabled:true})}>Permitir sugestões</Button>
+    </div>}
     {!shownPlan && current?.error && <p className="build-error" role="alert">{current.error}</p>}
-    <BuildTree key={focusNode?.visit} initialNode={focusNode?.id} tree={analysis.tree} weaponSet={analysis.weaponSet} focus={focus} level={analysis.level}
+    <BuildTree key={focusNode?.visit} initialNode={focusNode?.id} tree={analysis.tree} characterClass={analysis.className} ascendancy={analysis.ascendancy} travelAttribute={travelAttribute} weaponSet={analysis.weaponSet} focus={focus} level={analysis.level}
       plan={shownPlan} recommendations={!shownPlan && paths?.status === "calculated" ? paths.paths : undefined}
       status={shownPlan ? undefined : loading ? "Simulando caminhos no PoB2…" : paths?.status === "unavailable" ? paths.reason : undefined} busy={loading} />
     {!shownPlan && paths?.status === "calculated" && <p className="build-footnote">{paths.examined} caminhos avaliados. {paths.limitations}</p>}

@@ -294,7 +294,7 @@ export async function analysisAccess(remoteProfile?: string) {
   const granted=remoteProfile ? remoteProfile===active?.id : !!state.analysisRevision;
   if (!granted || !active?.reference || !active.buildInput)
     throw new CharacterError("Ative o MCP no Companion e importe a build antes de analisar.");
-  return { revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt,
+  return { canPublishPlan:state.passivePlanEnabled===true, revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt,
     effectiveRevision:correctionState(active).revision, focus:active.focus };
 }
 
