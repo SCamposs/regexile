@@ -11,6 +11,7 @@ import type { BuildFocus } from "../../src/companion/build-focus";
 import type { PassivePlan } from "../../src/companion/passive-plan";
 import { compareFocusTree, focusTreeAllocations } from "../../src/companion/focus-tree";
 import { ChoiceSelect } from "./controls";
+import { recall, remember } from "./session";
 import "./build-tree.css";
 
 export type TreeRecommendation = {
@@ -28,6 +29,7 @@ export type TreeRecommendation = {
 };
 
 type BuildTreeProps = {
+  profileId: string;
   tree?: PobTree | null;
   characterClass?: string | null;
   ascendancy?: string | null;
@@ -203,6 +205,7 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
     ctx.strokeStyle = color;
     ctx.lineWidth = needed || reassigned || active(node.id) ? 1.8 : .8;
     if (outside || (ui.allocated.has(node.id) && !active(node.id))) ctx.setLineDash([2, 2]);
+    if (reassigned) ctx.setLineDash([5,3]);
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -215,6 +218,12 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
       if (rank && !nearby(rank) && !path.has(node.id)) ctx.globalAlpha=.42;
       ctx.stroke();
       ctx.globalAlpha=1;
+    }
+    if (node.id===ui.selected && rank) {
+      ring(r+9);
+      ctx.strokeStyle="#fff1c7";
+      ctx.lineWidth=1.5;
+      ctx.stroke();
     }
   }
   if (view.scale <= .022) return true;
@@ -231,6 +240,7 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
       x:target.x+dx*offset,y:target.y+dy*offset,r:badgeRadius,
     }));
     const badge=choices.find(pos=>pos.x>=pos.r&&pos.x<=w-pos.r&&pos.y>=pos.r&&pos.y<=h-pos.r&&
+      (pos.x<w-174 || pos.y>54) &&
       occupied.every(other=>Math.hypot(other.x-pos.x,other.y-pos.y)>=other.r+pos.r+2));
     if (!badge) continue;
     occupied.push({...badge,rank:target.rank});
@@ -338,7 +348,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
       <Button type="button" aria-label="Centralizar seleção" title="Centralizar seleção" onClick={() => show(fitSelection)}><LocateFixed size={16} /></Button>
     </div>
     <canvas ref={canvas} tabIndex={0} role="group" aria-label="Mapa da árvore de passivas" aria-describedby={help}
-      data-zoom={view.scale}
+      data-zoom={view.scale} data-selected={display.selected}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return;
         setHovered(undefined);
@@ -377,6 +387,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
           case "+": case "=": zoom(1.45); break;
           case "-": zoom(1 / 1.45); break;
           case "Home": show(fitSelection); break;
+          case "End": show(fitTree); break;
           default: return;
         }
         event.preventDefault();
@@ -392,7 +403,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
         {display.attributes.has(hovered.node.id) && <p className="build-tree-attribute">{display.planned?"Plano":"Simulação"} · {display.attributes.get(hovered.node.id)}</p>}
         {hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
     </div>}
-    <p className="build-tree-hint" id={help}>Arraste ou use as setas para mover. Use Ctrl + roda ou + e − para ajustar o zoom. Home centraliza a seleção.</p>
+    <p className="build-tree-hint" id={help}>Arraste ou use as setas · Ctrl + roda ou + e − para zoom · Home centraliza · End mostra tudo</p>
   </div>;
 }
 
@@ -404,7 +415,7 @@ const statsLabels: Record<string, string> = {
   ChaosResist: "Res. caos", Str: "Força", Dex: "Destreza", Int: "Inteligência",
 };
 
-function Explorer({ tree, graph, recommendations: simulated = emptyRecommendations, weaponSet = null, initialNode,
+function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRecommendations, weaponSet = null, initialNode,
   status, busy, requestRecommendations, focus, level=null, plan, travelAttribute }: BuildTreeProps & { tree: PobTree; graph: PobGraph }) {
   const owned = useMemo(() => allocations(tree), [tree]);
   const world = useMemo(() => bounds(graph.nodes), [graph]);
@@ -412,11 +423,31 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
     tree.nodes.map(id => graph.byId.get(id)).find(node => node?.type === "Class start") ??
     tree.nodes.map(id => graph.byId.get(id)).find(node => node && !node.isFreeAllocate)
     ?? graph.nodes[0];
-  const [selected, select] = useState(first.id);
-  const [view, setView] = useState<View>(() => ({ x: first.x, y: first.y, scale: initialScale }));
+  const [saved]=useState(()=>!initialNode ? recall(profileId,"tree",(value):value is View&{selected:number}=>{
+    const candidate=value as View&{selected:number};
+    return candidate && graph.byId.has(candidate.selected) && [candidate.x,candidate.y,candidate.scale].every(Number.isFinite) &&
+      candidate.scale>=minScale && candidate.scale<=maxScale && candidate.x>=world.minX && candidate.x<=world.maxX &&
+      candidate.y>=world.minY && candidate.y<=world.maxY;
+  }) : undefined);
+  const [selected, select] = useState(saved?.selected??first.id);
+  const [view, setView] = useState<View>(() => saved??({ x: first.x, y: first.y, scale: initialNode!==undefined ? .15 : initialScale }));
+  useEffect(()=>{
+    const persist=()=>remember(profileId,"tree",{...view,selected});
+    const timer=window.setTimeout(persist,160);
+    window.addEventListener("pagehide",persist);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener("pagehide",persist);};
+  },[profileId,view,selected]);
   const map = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [chosenRoute, setRoute] = useState<number>();
+  const [chosenRoute, setRoute] = useState<number|undefined>(initialNode??saved?.selected);
+  const [collapsed,setCollapsed]=useState(()=>window.matchMedia("(max-width:690px)").matches);
+  useEffect(()=>{
+    const media=window.matchMedia("(max-width:690px)");
+    function adapt(){setCollapsed(media.matches);}
+    media.addEventListener("change",adapt);
+    return ()=>media.removeEventListener("change",adapt);
+  },[]);
+  const sidebarId=useId();
   const [limit, setLimit] = useState(maxSearchResults);
   const [showFocus,setShowFocus] = useState(false);
   const [stage,setStage] = useState<number>();
@@ -478,6 +509,10 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
   function move(next: View) {
     setView({ ...next, x: cap(next.x, world.minX, world.maxX), y: cap(next.y, world.minY, world.maxY) });
   }
+  function revealMap(){
+    const canvas=map.current?.querySelector("canvas");
+    if(canvas && canvas.getBoundingClientRect().top<0) canvas.scrollIntoView({block:"center"});
+  }
   function focusRoute(item: TreeRecommendation) {
     const nodes = item.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value));
     if (!nodes.length) return;
@@ -485,6 +520,7 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
     setRoute(item.nodeId);
     const canvas = map.current?.querySelector("canvas");
     move(fit(bounds(nodes), canvas?.clientWidth ?? 600, canvas?.clientHeight ?? 373, .17));
+    revealMap();
   }
   function choose(id: number) {
     const recommendation = recommendations.find(item => item.nodeId === id);
@@ -494,6 +530,7 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
   function showNode(target: Passive) {
     choose(target.id);
     if (!ranks.has(target.id)) move({ x: target.x, y: target.y, scale: Math.max(.12, view.scale) });
+    revealMap();
   }
 
   const allocation = owned.get(node.id);
@@ -523,7 +560,7 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
           </>}
           {showFocus && !canCompare && <span>O foco não tem nós reconhecidos nesta etapa.</span>}
     </div>
-    <div className="build-tree-grid">
+    <div className="build-tree-grid" data-collapsed={collapsed}>
       <div ref={map}>
         <TreeCanvas display={display} view={view} move={move} choose={choose}
           fitTree={(w, h) => move(fit(world, w, h))}
@@ -560,10 +597,16 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
           </div>
         </div>
       </div>
-      <aside className="build-tree-sidebar" aria-label="Sugestões e busca de passivas">
+      <div className="tree-dock">
+      <Button className="action dock-toggle" aria-expanded={!collapsed} aria-controls={sidebarId}
+        onClick={()=>setCollapsed(!collapsed)}>{collapsed?"Mostrar sugestões e busca":"Recolher painel"}</Button>
+      <aside id={sidebarId} hidden={collapsed} className="build-tree-sidebar" aria-label="Sugestões e busca de passivas">
         <label className="build-tree-search"><span>Encontrar passiva</span>
           <span><Search size={16} aria-hidden /><Input className="control-input" type="search" placeholder="Nome, efeito ou #ID" value={query} maxLength={100}
-            onKeyDown={event=>{ if(event.key==="Escape") setQuery(""); }}
+            onKeyDown={event=>{
+              if(event.key==="Escape") setQuery("");
+              if(event.key==="Enter" && matches[0]) {event.preventDefault();showNode(matches[0]);}
+            }}
             onChange={event => { setQuery(event.target.value); setLimit(maxSearchResults); }} /></span>
         </label>
         {query.trim() && <div className="build-tree-search-results" role="group" aria-label="Resultados de passivas">
@@ -583,9 +626,9 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
           aria-valuenow={spent} aria-valuemin={0} aria-valuemax={plan.points}><span style={{inlineSize:`${spent / plan.points * 100}%`}} /></div>}
         {plan && <p className="build-tree-note">Caminhos verificados. Ganhos não simulados.</p>}
         {status && <p role="status" className="build-tree-note">{status}</p>}
-        {plan && recommendations.length>1 && <div className="build-tree-nav" role="group" aria-label="Navegar pelas prioridades">
+        {recommendations.length>1 && <div className="build-tree-nav" role="group" aria-label="Navegar pelas prioridades">
           <Button className="action" aria-label="Prioridade anterior" disabled={routeIndex<=0} onClick={()=>focusRoute(recommendations[routeIndex-1])}><ChevronLeft size={16}/></Button>
-          {pending ? <Button className="action" onClick={()=>focusRoute(pending)}>Retomar no {ranks.get(pending.nodeId)}º</Button> :
+          {!plan ? <span>{routeIndex<0 ? "Simulações" : (routeIndex+1)+" de "+recommendations.length}</span> : pending ? <Button className="action" onClick={()=>focusRoute(pending)}>Retomar no {ranks.get(pending.nodeId)}º</Button> :
             <span>Plano concluído</span>}
           <Button className="action" aria-label="Próxima prioridade" disabled={routeIndex===recommendations.length-1} onClick={()=>focusRoute(recommendations[routeIndex+1])}><ChevronRight size={16}/></Button>
         </div>}
@@ -608,6 +651,7 @@ function Explorer({ tree, graph, recommendations: simulated = emptyRecommendatio
           })}
         </ol>}
       </aside>
+      </div>
     </div>
   </section>;
 }

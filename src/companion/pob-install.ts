@@ -139,7 +139,7 @@ export async function verifyBackgroundPob(exe:string,asset:string) {
   const {original,plugin}=await detect(exe);
   if (!original.replace(/\r\n/g,"\n").includes(hook) ||
     !sameBridge(await source(plugin,64*1024).catch(()=>null),await source(asset,64*1024)))
-    throw new PobLinkError("Reconecte a instalação do PoB2 em Build para atualizar a ponte.");
+    throw new PobLinkError("Reconecte a instalação em Ajustes → PoB2 para atualizar a ponte.");
 }
 
 export async function refreshManagedPob(name:string, {interactive, signal}: {interactive:boolean; signal?:AbortSignal}) {

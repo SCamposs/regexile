@@ -1,0 +1,135 @@
+.equipment-workbench {
+  container-type:inline-size;
+  min-width:0;
+}
+.equipment-columns {
+  display:grid;
+  grid-template-columns:minmax(300px, .94fr) minmax(0, 1.25fr);
+  align-items:start;
+  gap:var(--space-6);
+}
+.equipment-map,.equipment-pane,.equipment-actions,.equipment-actions form,.equipment-result {
+  display:grid;
+  min-width:0;
+  gap:var(--space-3);
+}
+.equipment-map {container-type:inline-size;}
+.equipment-map>.section-heading {min-height:34px;}
+.equipment-map small,.equipment-inspector small {
+  color:var(--text-secondary);
+  font-size:.84rem;
+}
+.equipment-workbench h3 {font-size:1rem; margin:0;}
+.equipment-map .gear-paperdoll {
+  grid-template-areas:"main head secondary" "gloves body boots" "ring1 amulet ring2" "belt belt belt";
+}
+.equipment-map .gear-accessories {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));
+}
+.equipment-map .gear-accessories.jewels {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));
+}
+.equipment-map .gear-tile {
+  grid-template-rows:auto auto 1fr;
+  justify-items:center;
+  align-items:start;
+  align-content:start;
+  text-align:center;
+  min-height:0;
+  gap:3px;
+  padding:9px 6px 10px;
+  color:var(--text-primary);
+  border:1px solid var(--border-default);
+  background:var(--surface-primary);
+  transition:border-color .15s,background .15s;
+}
+.equipment-map .gear-tile[data-empty] {
+  border-style:dashed;
+  background:transparent;
+}
+.equipment-map .gear-tile[data-empty] .slot-art {color:var(--border-strong);}
+.equipment-map .gear-tile[data-position="belt"] {
+  grid-template-rows:auto;
+  grid-template-columns: auto auto minmax(0,auto);
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  padding:4px 10px;
+}
+.equipment-workbench [data-rarity="rare"] {--gear-ink:#ebcc80;}
+.equipment-workbench [data-rarity="magic"] {--gear-ink:#a6b9f5;}
+.equipment-workbench [data-rarity="unique"] {--gear-ink:#e89e69;}
+.equipment-workbench [data-rarity="relic"] {--gear-ink:#a9d2ac;}
+.equipment-map .gear-tile .slot-art,.equipment-inspector .slot-art {color:var(--gear-ink,var(--text-secondary));}
+.equipment-map .gear-tile > strong {
+  color:var(--gear-ink,var(--text-primary));
+  line-height:1.3;
+  font-weight:600;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.equipment-map .gear-tile:not([data-empty]):hover,.equipment-map .gear-tile:focus-visible {
+  border-color:var(--gear-ink,var(--gold-bright));
+  background:var(--surface-elevated);
+}
+.equipment-map .gear-tile[aria-pressed=true] {
+  border-color:var(--gold-bright);
+  background:var(--gold-tint);
+  box-shadow:inset 0 -2px var(--gold-bright);
+}
+.equipment-map .gear-accessories .slot-art {width:30px;height:30px;}
+.equipment-map .gear-accessories {padding-block-start:var(--space-3);border-top:1px solid var(--border-default);}
+.equipment-map .gear-accessories.jewels {padding:0;border:0;}
+.equipment-buttons {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);}
+.equipment-actions .select-trigger {max-width:100%;}
+.equipment-actions .control-textarea {font-size:.9rem;min-height:60px;max-height:200px;resize:vertical;}
+.equipment-actions .control-textarea::placeholder {color:var(--text-muted);}
+.equipment-actions form,.equipment-result {gap:var(--space-2);}
+.equipment-pane {gap:var(--space-4);container-type:inline-size;}
+.equipment-result,.equipment-pair {border-top:1px solid var(--border-default);padding-top:var(--space-4);}
+.equipment-pair {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-4);}
+.equipment-inspector {
+  align-self:start;
+  min-width:0;
+  display:grid;
+  gap:var(--space-2);
+  overflow-wrap:anywhere;
+  font-size:.92rem;
+}
+.equipment-inspector header {
+  display:flex;
+  align-items:center;
+  gap:var(--space-3);
+}
+.equipment-inspector header svg {flex:none;}
+.equipment-inspector header h3 {color:var(--gear-ink,var(--text-primary));font-size:1.15rem;}
+.equipment-inspector section {border-top:1px solid var(--border-default);padding-top:var(--space-2);}
+.equipment-inspector .equipment-info {display:flex;flex-wrap:wrap;color:var(--text-secondary);gap:4px 12px;font-size:.88rem;font-variant-numeric:tabular-nums;}
+.equipment-inspector .equipment-info:empty {display:none;}
+.equipment-inspector .equipment-caution {color:var(--gold-bright);}
+.equipment-inspector h4 {font-size:.86rem;font-weight:500;color:var(--text-secondary);margin:0 0 4px;}
+.equipment-inspector ul {list-style:none;display:grid;gap:4px;padding:0;margin:0;}
+.equipment-inspector dl>div {display:flex;justify-content:space-between;gap:10px;}
+.equipment-inspector dt {color:var(--text-secondary);}
+.equipment-inspector pre {font-size:.86rem;max-height:220px;overflow:auto;padding:10px;background:var(--surface-primary);}
+@container (max-width:470px) {
+  .equipment-pair:has(.equipment-inspector+.equipment-inspector) header svg {display:none;}
+}
+@container (max-width:365px) {
+  .equipment-pair {grid-auto-flow:row;}
+  .equipment-inspector+.equipment-inspector {border-top:1px solid var(--border-default);padding-top:var(--space-3);}
+}
+@container (max-width:420px) {
+  .equipment-map .gear-paperdoll,.equipment-map .gear-accessories {gap:8px;}
+  .equipment-map .gear-tile {padding:7px 4px;}
+  .equipment-map .slot-art {width:32px;height:32px;}
+  .equipment-map .gear-tile > strong {font-size:.83rem;}
+}
+@container (max-width:670px) {
+  .equipment-columns {grid-template-columns:minmax(0,1fr);}
+}
+@media (prefers-reduced-motion:reduce) {
+  .equipment-map .gear-tile {transition:none;}
+}

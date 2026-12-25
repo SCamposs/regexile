@@ -1,3 +1,5 @@
+import { equipment, catalog } from "./inspection";
+import { buildHistory } from "./history";
 import { CharacterError, characterCommand, currentRecommendation, localBuildChanges } from "./character-state";
 import { join } from "node:path";
 import { z } from "zod";
@@ -8,7 +10,25 @@ import { desktopBuildCommand } from "./build-analysis";
 const limit = 12 * 1024 * 1024;
 const linkAsset=join(__dirname,"pob","regexile-link.lua");
 
-async function main() {
+// Only a managed import keeps its private input pipe open after the request.
+// Closing it aborts this one worker, even if the host exits unexpectedly.
+const cancellable=process.argv[2]==="--cancellable";
+const cancellation=new AbortController();
+async function request() {
+  if(cancellable) return new Promise<string>((resolve,reject)=>{
+    let text="";
+    const cancel=()=>{
+      cancellation.abort();
+      reject(new PobLinkError("Atualização do PoB2 cancelada."));
+    };
+    process.stdin.setEncoding("utf8");
+    process.stdin.once("end",cancel).once("error",cancel);
+    process.stdin.on("data",(chunk:string)=>{
+      text+=chunk;
+      if(text.length>4096) return cancel();
+      if(text.endsWith("\n")) resolve(text);
+    });
+  });
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of process.stdin) {
@@ -16,7 +36,15 @@ async function main() {
     if (bytes > limit) throw new Error("Request size");
     chunks.push(chunk);
   }
-  const input=JSON.parse(Buffer.concat(chunks).toString("utf8")) as {action?:string};
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function main() {
+  const input=JSON.parse(await request()) as {action?:string};
+  if(cancellable && input.action!=="pobManagedRefresh") throw new Error("Invalid import action");
+  if(input?.action==="build.equipment") return equipment(input);
+  if(input?.action==="build.history") return buildHistory(input);
+  if(input?.action==="mcp.catalog") return catalog();
   if(input?.action==="recommendations.read") return {ok:true,...await currentRecommendation()};
   if(input?.action==="corrections.status") return localBuildChanges();
   if(input?.action==="characterState")
@@ -32,14 +60,15 @@ async function main() {
     if(state.active?.id!==profileId) throw new CharacterError("Selecione o personagem antes de atualizar.");
     const name=pobName.safeParse(state.active.pobCharacter??state.active.label);
     if(!name.success) throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
-    const result=await refreshManagedPob(name.data,{interactive:true});
+    const result=await refreshManagedPob(name.data,{interactive:true,signal:cancellation.signal});
+    if(cancellation.signal.aborted) throw new PobLinkError("Atualização do PoB2 cancelada.");
     if(!state.active.pobCharacter) {
       const latest=await characterCommand({action:"characterState"});
       if(latest.active?.id!==profileId || (latest.active.pobCharacter && latest.active.pobCharacter!==name.data))
         throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
       if(!latest.active.pobCharacter) await characterCommand({action:"characterPobLink",profileId,name:name.data});
     }
-    return {...await characterCommand({action:"characterPobImport",profileId,name:name.data,text:result.code}),pobConfigured:true};
+    return {...await characterCommand({action:"characterPobImport",profileId,name:name.data,expected:state.active.effectiveRevision,text:result.code}),pobConfigured:true};
   }
   if(input?.action==="pobRefresh") {
     const {profileId}=z.strictObject({action:z.literal("pobRefresh"),profileId:z.uuid()}).parse(input);
@@ -48,7 +77,7 @@ async function main() {
       throw new CharacterError("Vincule o nome exato do personagem antes de atualizar.");
     const selected=state.active.pobCharacter;
     const result=await refreshFromPob(selected);
-    return {...await characterCommand({action:"characterPobImport",profileId,name:selected,text:result.code}),
+    return {...await characterCommand({action:"characterPobImport",profileId,name:selected,expected:state.active.effectiveRevision,text:result.code}),
       pobNotice:"Referência atualizada pelo PoB2."};
   }
   if(input?.action==="build.analysis" || input?.action==="build.compare" || input?.action==="build.tree")
@@ -63,4 +92,4 @@ main().then(
     message: error instanceof CharacterError || error instanceof PobLinkError ? error.message :
       "Não foi possível abrir o estado local. Confira o perfil e as permissões da pasta.",
   })),
-);
+).finally(()=>{ if(cancellable) process.stdin.destroy(); });

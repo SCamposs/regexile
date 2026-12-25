@@ -164,12 +164,12 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
           "O Windows impediu criar a área de trabalho privada do PoB2." : code===5 ?
           "O Windows impediu iniciar o executável selecionado do PoB2." : code===6 ?
           "O Windows impediu isolar o processo do PoB2." :
-          "O PoB2 encerrou antes de responder. Confira se a instalação está atualizada e reconecte em Build."));
+          "O PoB2 encerrou antes de responder. Confira se a instalação está atualizada e reconecte em Ajustes → PoB2."));
       });
     }
     timer=setTimeout(()=>fail(new PobLinkError(claimed ?
       "O PoB2 demorou para concluir. A referência anterior foi preservada." : background ?
-      "A instalação do PoB2 não respondeu. Selecione o executável novamente em Build." :
+      "A instalação do PoB2 não respondeu. Selecione o executável novamente em Ajustes → PoB2." :
       "Abra o PoB2 com a ponte instalada e tente novamente.")),timeoutMs);
     return await answer;
   } finally {

@@ -8,6 +8,9 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { characterCommand, characterOutputSchema } from "../../src/companion/character-state";
 
+const contextTools=["get_build_context","inspect_skill_groups","inspect_loadout","compare_build_focus","inspect_passive_nodes",
+  "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan"];
+
 for (const mode of ["legacy", "auto"] as const) {
   test("companion STDIO scopes access to the approved active character, " + mode, async t => {
     const original = process.env.LOCALAPPDATA;
@@ -29,7 +32,7 @@ for (const mode of ["legacy", "auto"] as const) {
     const tools = (await client.listTools()).tools;
     assert.deepEqual(tools.map(tool => tool.name), [
       "get_current_character", "refresh_current_build", "search_passive_nodes", "preview_passive_plan", "publish_passive_plan", "get_item_details", "get_build_changes", "preview_build_changes", "propose_build_changes",
-      "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",
+      "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",...contextTools,"get_build_history",
     ]);
     assert.equal(tools[0].annotations?.readOnlyHint, true);
     const read = async () => {
@@ -86,7 +89,7 @@ test("the remote process allows only the scoped, opted-in refresh and read tools
     env:{LOCALAPPDATA:root},
   }));
   const tools=(await client.listTools()).tools;
-  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap"]);
+  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools]);
   assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint === !["refresh_current_build","publish_passive_plan"].includes(tool.name)));
   const read=async()=>characterOutputSchema.parse((await client.callTool({name:"get_current_character",arguments:{}})).structuredContent);
   assert.equal((await read()).character?.label,"Remote_QA");

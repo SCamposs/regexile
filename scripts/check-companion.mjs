@@ -29,6 +29,8 @@ function request(message) {
 
 const client=new Client({name:"regexile-check",version:"2.0.0"});
 const refreshClients=[];
+const contextTools=["get_build_context","inspect_skill_groups","inspect_loadout","compare_build_focus","inspect_passive_nodes",
+  "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan"];
 
 // Check the actual tools/list payload after SDK conversion, including nested
 // output schemas. Runtime-only refinements must not leak JS-specific patterns.
@@ -158,6 +160,11 @@ try {
       assert.ok(!data.includes(Buffer.from(path,encoding)),"Build contains the local checkout path: "+binary);
   }
   const created=request({action:"characterCreate",label:"Deadeye Sintética"});
+  const catalog=request({action:"mcp.catalog"});
+  assert.equal(catalog.local.length,23);
+  assert.equal(catalog.remote.length,18);
+  assert.ok(catalog.remote.includes("simulate_passive_plan"));
+  assert.ok(!catalog.remote.includes("get_build_history"));
   assert.equal(created.accessEnabled,false);
   assert.ok(created.activeId);
   await client.connect(new StdioClientTransport({
@@ -165,7 +172,7 @@ try {
   }));
   assert.deepEqual(await checkDiscovery(client),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
-    "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",
+    "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",...contextTools,"get_build_history",
   ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
   assert.equal((await read()).access,"disabled");
@@ -241,6 +248,29 @@ try {
   const node=paths.paths[0];
   const priorities=[{nodeId:node.nodeId,reason:"Prioridade de defesa após comparar rotas."}];
   const planInput={revision,strategy:"independent",pointBudget:5,priorities};
+  const baseline=request({action:"characterState"}).active;
+  const scope={profileId:baseline.id,effectiveRevision:baseline.effectiveRevision};
+  assert.equal((await call("get_build_context")).revision,revision);
+  assert.ok((await call("inspect_skill_groups",{revision})).groups.length);
+  assert.ok((await call("inspect_loadout",{revision})).items.length);
+  assert.ok((await call("compare_build_focus",{revision})).gear.length);
+  assert.ok((await call("inspect_passive_nodes",{revision,ids:[node.nodeId]})).nodes[0].known);
+  const candidate={slot:"Helmet",item:replacement};
+  assert.ok((await call("simulate_equipment_set",{revision,swaps:[candidate]})).delta.Life>0);
+  const ranking=await call("rank_gear_candidates",{revision,metric:"Life",
+    candidates:[candidate,{...candidate,item:replacement.replace("+80","+90")}]});
+  assert.deepEqual(ranking.ranked.map(v=>v.index),[2,1]);
+  assert.equal((await call("simulate_gem_changes",{revision,edits:[{socket:1,level:10}]})).skill,"Ice Shot");
+  const simulated=await call("simulate_passive_plan",{...planInput,travelAttribute:"Dexterity"});
+  assert.ok(simulated.nodes.includes(node.nodeId));
+  assert.equal(simulated.saved,false);
+  assert.equal((await client.callTool({name:"inspect_loadout",arguments:{revision:randomUUID()}})).isError,true);
+  assert.deepEqual(request({action:"characterState"}).active,baseline);
+  request({action:"history.save",...scope,slot:"Helmet",raw:replacement,skill:analysis.skill,skillKey:analysis.skillKey});
+  assert.equal((await call("get_build_history",{revision})).upgrades.length,1);
+  const saved=request({action:"build.history",...scope});
+  request({action:"history.remove",...scope,id:saved.upgrades[0].id});
+  assert.equal((await call("get_build_history",{revision})).upgrades.length,0);
   const preview=await call("preview_passive_plan",planInput);
   assert.equal(preview.saved,false);
   assert.equal(preview.canPublishPlan,false);
@@ -261,7 +291,7 @@ try {
   }));
   assert.deepEqual(await checkDiscovery(remotePlanClient),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan",
-    "get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",
+    "get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools,
   ]);
   const search=await remotePlanClient.callTool({name:"search_passive_nodes",arguments:{query:`#${node.nodeId}`}});
   assert.ok(!search.isError,search.content[0]?.text);

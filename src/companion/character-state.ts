@@ -41,7 +41,13 @@ const reference = z.strictObject({
 const signal = z.strictObject({
   source:z.literal("log"), capturedAt:at, text:z.string().max(400),
 });
+const revisionEntry=z.strictObject({id:uuid,at,level:z.int().nullable(),input:z.string().max(POB_INPUT_BYTES)});
+const upgrade=z.strictObject({id:uuid,at,importedAt:at,revision:uuid,skillKey:z.string().max(128),
+  skill:z.string().max(160),slot:z.string().max(80),raw:z.string().max(8192),label:z.string().max(160)});
 const profile = z.strictObject({
+  retention:z.int().min(0).max(10).optional(),
+  history:z.array(revisionEntry).max(10).optional(),
+  upgrades:z.array(upgrade).max(12).optional(),
   id:uuid, label:profileNameSchema,
   reference:reference.nullable(), candidates:z.array(item).max(maxCandidates), session:z.array(signal).max(2),
   pobCharacter:pobName.optional(),
@@ -75,8 +81,14 @@ const storedState = stateSchema.safeExtend({profiles:z.array(storedProfile).max(
     Object.entries(entry).filter(([key])=>Object.hasOwn(profile.shape,key))))),
 }));
 
+const historyScope={profileId:uuid,effectiveRevision:uuid};
 const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterState")}),
+  z.strictObject({action:z.literal("history.clear"),...historyScope}),
+  z.strictObject({action:z.literal("history.retention"),...historyScope,count:z.int().min(0).max(10)}),
+  z.strictObject({action:z.literal("history.remove"),...historyScope,id:uuid}),
+  z.strictObject({action:z.literal("history.save"),...historyScope,skillKey:z.string().min(1).max(128),
+    skill:z.string().max(160),slot:z.string().min(1).max(80),raw:z.string().max(8192)}),
   z.strictObject({action:z.literal("characterCreate"),label:profileNameSchema}),
   z.strictObject({action:z.literal("characterSelect"),id:uuid}),
   z.strictObject({action:z.literal("characterDelete"),id:uuid}),
@@ -94,7 +106,7 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("characterSetFocus"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
   z.strictObject({action:z.literal("characterClearFocus"),profileId:uuid}),
   z.strictObject({action:z.literal("characterPobLink"),profileId:uuid,name:pobName}),
-  z.strictObject({action:z.literal("characterPobImport"),profileId:uuid,name:pobName,text:z.string().min(1).max(POB_INPUT_BYTES)}),
+  z.strictObject({action:z.literal("characterPobImport"),profileId:uuid,expected:uuid.optional(),name:pobName,text:z.string().min(1).max(POB_INPUT_BYTES)}),
   z.strictObject({action:z.literal("characterItem"),profileId:uuid,raw:z.string().min(1).max(8192)}),
   z.strictObject({action:z.literal("characterDiscardItem"),profileId:uuid,id:uuid}),
   z.strictObject({action:z.literal("characterSession"),profileId:uuid,path:z.string().min(1).max(2048)}),
@@ -260,7 +272,7 @@ function refreshContext(state:State, remoteProfile?:string) {
     throw new CharacterError("No Companion, autorize Atualização pelo MCP para o personagem selecionado.");
   const name=pobName.safeParse(active.pobCharacter??active.label);
   if (!name.success) throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
-  return {profileId:active.id,name:name.data,grant,reference:active.reference?.capturedAt};
+  return {profileId:active.id,name:name.data,grant,effective:correctionState(active).revision,reference:active.reference?.capturedAt};
 }
 
 export async function mcpRefreshContext(remoteProfile?:string) {
@@ -271,7 +283,7 @@ export async function saveMcpRefresh(expected:ReturnType<typeof refreshContext>,
   return change(state=>{
     const current=refreshContext(state,remoteProfile);
     if (current.profileId!==expected.profileId || current.name!==expected.name ||
-      current.grant!==expected.grant || current.reference!==expected.reference || signal?.aborted)
+      current.effective!==expected.effective || current.grant!==expected.grant || current.reference!==expected.reference || signal?.aborted)
       throw new CharacterError("O perfil, a build ou o acesso mudou. Atualização descartada.");
     const active=activeProfile(state)!;
     const importedAt=new Date().toISOString();
@@ -352,14 +364,32 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string) {
     const previous=active.corrections;
     const next={...emptyCorrections(randomUUID(),randomUUID()),character:identityKey(active.pobCharacter??active.label)};
     if (previous) reconcile(build,previous,next,now,randomUUID());
+    if(previous?.character && previous.character!==next.character) {
+      // Do not silently mix another character into the current timeline.
+      if(active.history?.length || active.upgrades?.length)
+        throw new CharacterError("Para outro personagem, crie um perfil separado ou limpe o histórico e os itens salvos.");
+    } else if(active.reference && active.buildInput && (active.retention??5)>0) {
+      const old=effectiveBuild(active);
+      const entry={at:active.reference.capturedAt,id:randomUUID(),level:old.level,input:buildSnapshotCode(old)};
+      let bytes=0;
+      active.history=[entry,...active.history??[]].filter(row=>(bytes+=row.input.length)<=POB_INPUT_BYTES).slice(0,active.retention??5);
+    }
     active.reference={source:"pob",capturedAt:now,sheet:prepareSheet(build,{importedAt:now}).markdown,equipment};
     active.buildInput=buildSnapshotCode(build);
     active.corrections=next;
     active.recommendations=undefined;
     active.passivePlan=passivePlan;
-  } catch {
+  } catch(error) {
+    if(error instanceof CharacterError) throw error;
     throw new CharacterError("Use um arquivo XML ou código do PoB2 de até 1 MiB, sem credenciais.");
   }
+}
+
+export async function readHistory(profileId:string,revision:string) {
+  const active=activeProfile(await currentState());
+  if(!active?.reference || active.id!==profileId || correctionState(active).revision!==revision)
+    throw new CharacterError("A revisão mudou. Consulte o histórico novamente.");
+  return {retention:active.retention??5,entries:active.history??[],upgrades:active.upgrades??[],focus:active.focus};
 }
 
 // Desktop calculation only. The raw snapshot is deliberately absent from UI and MCP views.
@@ -611,7 +641,26 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
       default: {
         const active=activeProfile(state);
         if(!active || active.id!==input.profileId) throw new CharacterError("Selecione o personagem correto antes de atualizar a ficha.");
+        if("effectiveRevision" in input && (!active.reference || input.effectiveRevision!==correctionState(active).revision))
+          throw new CharacterError("O perfil ou a revisão mudou.");
         switch(input.action) {
+          case "history.clear": active.history=[]; break;
+          case "history.retention":
+            active.retention=input.count;
+            active.history=active.history?.slice(0,input.count);
+            break;
+          case "history.remove": active.upgrades=active.upgrades?.filter(entry=>entry.id!==input.id); break;
+          case "history.save": {
+            const candidate=buildCandidate(input.raw,now);
+            if(!isGearSlot(input.slot) || !active.reference) throw new CharacterError("Confira o item e o espaço selecionado.");
+            const list=active.upgrades??[];
+            if(list.length>=12) throw new CharacterError("Remova um dos 12 itens salvos.");
+            if(list.some(entry=>entry.raw===input.raw && entry.slot===input.slot && entry.skillKey===input.skillKey))
+              throw new CharacterError("Item já salvo para esta habilidade.");
+            active.upgrades=[{at:now,id:candidate.id,label:candidate.label,importedAt:active.reference.capturedAt,
+              revision:input.effectiveRevision,skill:input.skill,skillKey:input.skillKey,raw:input.raw,slot:input.slot},...list];
+            break;
+          }
           case "buildApprove": case "buildReject": case "buildUndo": case "buildRestore": case "buildReconcile":
             try { localCorrection(state,active,input,now); }
             catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Não foi possível concluir a correção."); }
@@ -638,6 +687,8 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             active.pobCharacter=input.name;
             break;
           case "characterPobImport":
+            if(input.expected && input.expected!==correctionState(active).revision)
+              throw new CharacterError("A build mudou durante a importação. Atualização descartada.");
             if(active.pobCharacter!==input.name) throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
             putImport(active,input.text,now);
             break;

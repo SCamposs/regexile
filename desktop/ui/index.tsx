@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "@base-ui/react/button";
+import { Dialog } from "@base-ui/react/dialog";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Tabs } from "@base-ui/react/tabs";
 import { CircleAlert, Copy, Minus, Pin, Square, X } from "lucide-react";
 import { request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
-import { ProfilePicker, Setup, type Act } from "./sections";
+import { ProfilePicker, type Act } from "./sections";
+import { Setup } from "./settings";
+import { QuickFind } from "./quick-find";
+import { forget, type SetupTab, type BuildDestination } from "./session";
 import { BuildPanel } from "./build-panel";
-import { UpdateConfirmation, UpdateSettings, useCompanionUpdates } from "./updates";
+import { UpdateConfirmation, useCompanionUpdates } from "./updates";
 import brand from "../../src/brand.json";
 import "./styles.css";
 
@@ -61,20 +65,47 @@ function App() {
   const [state, setState] = useState(initialState);
   const [windowState, setWindowState] = useState(initialWindow);
   const [tab, setTab] = useState("build");
+  const [setupTab,setSetupTab]=useState<SetupTab>("general");
+  const [destination,setDestination]=useState<{profile:string;target:BuildDestination}>();
+  const [profilesOpen,setProfilesOpen]=useState(false);
+  const [finding,setFinding]=useState(false);
+  const stateVersion=useRef(0);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const busyRef = useRef(false);
   const viewport = useRef<HTMLDivElement>(null);
+  const normalScroll=useRef(0);
 
   function openTab(next: string) {
     setTab(next);
     setError("");
   }
 
+  const compact=!!windowState.compact;
+  function toggleCompact() {
+    if(!compact) normalScroll.current=viewport.current?.scrollTop??0;
+    sendWindowAction("window.compact",{compact:!compact});
+  }
+  function toBuild(dest?:BuildDestination) {
+    normalScroll.current=0;
+    if(compact) toggleCompact();
+    openTab("build");
+    setDestination(dest && state.activeId ? {profile:state.activeId,target:dest} : undefined);
+    viewport.current?.scrollTo({top:0});
+  }
+  function toSetup(next:SetupTab) {
+    normalScroll.current=0;
+    if(compact) toggleCompact();
+    setSetupTab(next);
+    openTab("setup");
+  }
+
   useEffect(() => { viewport.current?.scrollTo({ top: 0 }); }, [tab]);
+  useEffect(()=>{viewport.current?.scrollTo({top:compact?0:normalScroll.current});},[compact]);
 
   function update(next: CharacterState) {
+    stateVersion.current++;
     setState(current => ({
       ...next,
       mcpCommand: next.mcpCommand ?? current.mcpCommand,
@@ -92,8 +123,9 @@ function App() {
         setWindowState(event.data);
       }
     });
+    const start=stateVersion.current;
     void request<CharacterState>("app.read").then(next => {
-      if (live) { update(next); setReady(true); }
+      if (live) { if(start===stateVersion.current) update(next); setReady(true); }
     }).catch((failure: unknown) => {
       if (live) setError(failure instanceof Error ? failure.message : "Não foi possível carregar o estado.");
     });
@@ -105,11 +137,24 @@ function App() {
     busyRef.current = true;
     setBusy(true);
     setError("");
+    const start=stateVersion.current;
     try {
-      update(await request<CharacterState>(action, payload));
+      const next=await request<CharacterState>(action, payload);
+      if(start!==stateVersion.current && action==="build.update") {
+        const readAt=stateVersion.current;
+        const latest=await request<CharacterState>("app.read");
+        if(readAt===stateVersion.current) update(latest);
+      } else update(next);
+      if(action==="characterDelete" && state.activeId) forget(state.activeId);
+      if(["characterCreate","characterSelect","characterDelete"].includes(action)){
+        setDestination(undefined);
+        setProfilesOpen(false);
+        openTab("build");
+      }
       return true;
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "A ação não foi concluída.");
+      if(start===stateVersion.current || action!=="build.update")
+        setError(failure instanceof Error ? failure.message : "A ação não foi concluída.");
       return false;
     } finally {
       busyRef.current = false;
@@ -120,32 +165,51 @@ function App() {
   const { active } = state;
   const interact = busy || !ready || updates.state?.phase==="downloading" || updates.state?.phase==="restarting";
 
-  return <div className="frame">
+  const picker=<ProfilePicker profiles={state.profiles} activeId={state.activeId} busy={interact} act={act} error={error}/>;
+  return <div className="frame" data-compact={compact}>
     <Titlebar state={windowState} available={updates.state?.available} onUpdate={()=>updates.show()} />
     <UpdateConfirmation updates={updates} busy={busy} />
-    <Tabs.Root className="workspace" render={<main />} value={tab} onValueChange={openTab}>
+    <QuickFind open={finding} setOpen={setFinding} state={state} busy={interact} act={act} toBuild={toBuild} toSetup={toSetup}/>
+    <Tabs.Root className="workspace" render={<main />} value={compact?"build":tab} onValueChange={openTab}>
+      <div className="navigation-strip">
       <Tabs.List className="nav" aria-label="Seções do Companion">
         <Tabs.Tab className="nav-tab" value="build">Build</Tabs.Tab>
         <Tabs.Tab className="nav-tab" value="setup">Ajustes</Tabs.Tab>
       </Tabs.List>
+      <div className="nav-utils">
+        {!compact && <Button onClick={()=>setFinding(true)} aria-keyshortcuts="Control+k">Buscar <kbd>Ctrl K</kbd></Button>}
+        {!compact && active && <Dialog.Root open={profilesOpen} onOpenChange={setProfilesOpen}>
+          <Dialog.Trigger>Personagens</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Backdrop className="confirm-backdrop"/>
+            <Dialog.Popup className="confirm-popup manage-profiles">
+              <div className="section-heading"><Dialog.Title>Personagens</Dialog.Title>
+                <Dialog.Close aria-label="Fechar personagens" className="action"><X size={16}/></Dialog.Close></div>
+              {picker}
+              {error && <p role="alert" className="build-error">{error}</p>}
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>}
+        {(active || compact) && <Button onClick={toggleCompact} aria-pressed={compact}>{compact?"Voltar à janela completa":"Compacto"}</Button>}
+      </div>
+      </div>
       {error && <div className="inline-error" role="alert"><CircleAlert size={16} aria-hidden /><span>{error}</span></div>}
       {!error && !ready && <div className="loading" role="status">Carregando o estado local…</div>}
       {ready && <ScrollArea.Root className="scroll-region">
         <ScrollArea.Viewport className="scroll-viewport" ref={viewport}>
           <ScrollArea.Content className="scroll-content">
             <div className="content" data-page={tab}>
-              <Tabs.Panel className="tab-panel" value="build">
-                <ProfilePicker profiles={state.profiles} activeId={state.activeId} busy={interact} act={act} error={error} />
+              <Tabs.Panel className="tab-panel" value="build" keepMounted>
+                {!active && !profilesOpen && picker}
                 {state.notice && <p className="profile-status" role="status">{state.notice}</p>}
                 <BuildPanel active={active} busy={interact} act={act} notice={state.pobNotice}
+                  compact={compact} destination={destination && destination.profile===active?.id?destination.target:undefined} onNavigate={toBuild} onSetup={toSetup}
                   pobConfigured={state.pobConfigured===true} analysisEnabled={state.analysisEnabled===true}
                   passivePlan={state.passivePlan} passivePlanEnabled={state.passivePlanEnabled===true}
-                  onMcp={() => openTab("setup")} />
+                />
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="setup">
-                <div className="character-heading"><h1>Ajustes</h1></div>
-                <UpdateSettings updates={updates} />
-                <Setup state={state} busy={interact} act={act} />
+                <Setup key={setupTab} initialTab={setupTab} state={state} busy={interact} act={act} updates={updates}/>
               </Tabs.Panel>
             </div>
           </ScrollArea.Content>

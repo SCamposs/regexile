@@ -1,19 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { GearCompare } from "./gear-compare";
+import { BuildHistory } from "./build-history";
+import { recall, remember, type BuildDestination, type SetupTab } from "./session";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Tabs } from "@base-ui/react/tabs";
-import { ChevronRight, ClipboardPaste, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import { Disclosure } from "../../src/components/disclosure";
 import { CopyButton } from "../../src/components/copy-button";
 import type { RecommendationReport } from "../../src/companion/recommendations";
 import type { PassivePlan } from "../../src/companion/passive-plan";
 import { BuildFocusControl } from "./build-focus";
 import { BuildChanges } from "./build-changes";
-import { EquippedGear, slotLabel } from "./equipped-gear";
+import { slotLabel } from "./equipped-gear";
 import { BuildTree, travelLabels } from "./build-tree";
-import { ChoiceSelect, Textarea } from "./controls";
+import { ChoiceSelect } from "./controls";
 import { timeLabel } from "./fields";
-import { request, type BuildAnalysis, type BuildComparison, type BuildTreeAnalysis, type Character } from "./protocol";
-import { PobLink, type Act } from "./sections";
+import { request, sendWindowAction, type BuildAnalysis, type BuildTreeAnalysis, type Character } from "./protocol";
+import { type Act } from "./sections";
 
 const metrics: Record<string, string> = {
   LifeRegenRecovery: "Saldo de recuperação de vida/s",
@@ -39,38 +42,46 @@ function reason(error: unknown) {
   return error instanceof Error ? error.message : "O cálculo local não foi concluído.";
 }
 
-export function BuildPanel({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }: {
-  active: Character | null;
-  act: Act;
-  busy: boolean;
-  notice?: string;
-  pobConfigured: boolean;
-  analysisEnabled: boolean;
-  passivePlan?: PassivePlan | null;
-  passivePlanEnabled:boolean;
-  onMcp(): void;
-}) {
-  return active ? <CharacterBuild key={active.id} {...{ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }} /> :
+type PanelProps={
+  active: Character|null; act: Act; busy: boolean; notice?: string; pobConfigured:boolean; analysisEnabled:boolean;
+  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; compact:boolean;
+  destination?:BuildDestination;onNavigate(destination:BuildDestination):void;onSetup(tab:SetupTab):void;
+};
+
+export function BuildPanel(props:PanelProps) {
+  return props.active ? <CharacterBuild key={props.active.id} {...props} active={props.active}/> :
     <section className="build-card build-empty">
       <h1>Build</h1>
-      <p>Escolha um personagem para importar e analisar a build no PoB2.</p>
+      <p>Crie um perfil para importar e analisar seu personagem pelo PoB2.</p>
     </section>;
 }
 
-function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, onMcp }: {
-  active: Character; act: Act; busy: boolean; notice?: string; pobConfigured:boolean; analysisEnabled:boolean;
-  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; onMcp(): void;
-}) {
+function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, compact, destination, onNavigate, onSetup }: PanelProps & {active:Character}) {
   const [skillKey, setSkill] = useState<string>();
   const [revision, setRevision] = useState(0);
-  const [selectedTab, setSelectedTab] = useState("overview");
-  const [openedTree, setOpenedTree] = useState(false);
+  const [selectedTab,setSelectedTab]=useState<string>(()=>recall(active.id,"tab",(value):value is string=>
+    typeof value==="string"&&["overview","gear","tree","history"].includes(value))??"overview");
+  const [openedTree,setOpenedTree]=useState(selectedTab==="tree");
+  const [slotRequest,setSlotRequest]=useState<{slot:string;visit:number;key:string}>();
   const [updating,setUpdating]=useState(false);
-  const [focusNode, setFocusNode] = useState<{ id:number; visit:number }>();
-  const [result, setResult] = useState<{ key: string; data?: BuildAnalysis; error?: string }>();
+  const [focusNode, setFocusNode] = useState<{ id:number; visit:number; key:string }>();
   const referenceTime = active.reference?.capturedAt;
   const effectiveRevision=active.effectiveRevision;
   const key = JSON.stringify([active.id, referenceTime, effectiveRevision, skillKey, revision]);
+  function navigate(next:string){
+    if(next==="tree") setOpenedTree(true);
+    setSelectedTab(next);
+  }
+  useEffect(()=>remember(active.id,"tab",selectedTab),[active.id,selectedTab]);
+  const [lastDestination,setLastDestination]=useState<BuildDestination>();
+  if(destination && destination!==lastDestination) {
+    setLastDestination(destination);
+    navigate(destination.tab);
+    const {slot,node}=destination;
+    if(slot) setSlotRequest(current=>({slot,key,visit:(current?.visit??0)+1}));
+    if(node) setFocusNode(current=>({id:node,key,visit:(current?.visit??0)+1}));
+  }
+  const [result, setResult] = useState<{ key: string; data?: BuildAnalysis; error?: string }>();
   const evaluation = result?.key === key ? result : undefined;
   const analysis = evaluation?.data;
 
@@ -92,77 +103,92 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     try { await act("build.update", {profileId:active.id}); }
     finally { setUpdating(false); }
   }
+  const plan=passivePlan?.importedAt===referenceTime ? passivePlan : undefined;
+  const next=plan?.priorities.find(priority=>!priority.path.slice(1).every(id=>analysis?.tree?.nodes.includes(id)));
+  const openNode=(node:number)=>onNavigate({tab:"tree",node});
+  const refresh=pobConfigured ? <Button className="action primary" disabled={busy || evaluating}
+    onClick={()=>void updateBuild()}>
+    <RefreshCw size={15} aria-hidden className={updating || evaluating ? "build-spinner" : undefined}/>
+    {updating?"Atualizando…":referenceTime?"Atualizar e reavaliar":"Importar e avaliar"}
+  </Button> : <Button className="action primary" disabled={busy} onClick={()=>void act("pob.install")}>Conectar PoB2</Button>;
+  const step=next ? <Button className="next-step" onClick={()=>openNode(next.nodeId)}>
+    <span><strong>Próxima prioridade · #{next.nodeId}</strong>{next.reason}</span><ChevronRight size={16}/></Button> :
+    analysis && compact ? <Button className="next-step" onClick={()=>onNavigate({tab:"tree"})}>
+      {plan?"Revisar plano concluído":"Simular próximos pontos"}<ChevronRight size={16}/></Button> : null;
   return <div className="build-workspace">
     <header className="build-heading">
-      <div>
-        <h1>{active.label}</h1>
-        {displayedTime && <p className="build-source">{analysis?.engineAvailable ? `Motor PoB2 ${analysis.version}` : "PoB2"} · {timeLabel(displayedTime)}</p>}
+      <div className="build-identity">
+        <div><h1>{active.label}</h1>{analysis?.level!=null&&<span>Nível {analysis.level}</span>}</div>
+        {displayedTime && <p className="build-source">{analysis?.engineAvailable ? "PoB2 "+analysis.version : "PoB2"} · {timeLabel(displayedTime)}</p>}
       </div>
-      {pobConfigured && <Button className="action primary" disabled={busy || evaluating}
-        onClick={() => void updateBuild()}>
-        <RefreshCw size={15} aria-hidden className={updating || evaluating ? "build-spinner" : undefined} />
-        {updating ? "Atualizando…" : active.reference ? "Atualizar e reavaliar" : "Importar e avaliar"}
-      </Button>}
+      {!compact && analysis && analysis.skills.length>0 && <div className="build-context-choice">
+        <span>Habilidade simulada</span>
+        <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
+          items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
+      </div>}
+      {updating ? <Button className="action" onClick={()=>sendWindowAction("build.cancel")}>Cancelar atualização</Button> : refresh}
     </header>
-    <BuildFocusControl active={active} act={act} busy={busy || evaluating} />
-    <PobLink active={active} busy={busy || evaluating} act={act} notice={notice} configured={pobConfigured} />
-    {referenceTime && <BuildChanges profileId={active.id} revision={effectiveRevision} busy={busy || evaluating} act={act} />}
-    {updating && <p role="status" className="build-feedback">Buscando a build no PoB2. Se o navegador abrir, conclua a autorização da GGG.</p>}
+    {updating && <p role="status" className="build-feedback">{referenceTime?"Exibindo a última importação. ":""}Buscando o personagem no PoB2. Se o navegador abrir, conclua o login na GGG.</p>}
     {evaluating && <p role="status" className="build-feedback">Reavaliando a build no PoB2…</p>}
     {evaluation?.error && <div className="build-feedback build-error">
       <p role="alert">{evaluation.error}</p>
       <Button className="action" disabled={busy} onClick={() => setRevision(value => value + 1)}>Tentar reavaliar</Button>
     </div>}
-    {analysis && <>
-      <div className="build-context">
-        {analysis.level != null && <span>Nível {analysis.level}</span>}
-        {analysis.skills?.length > 0 && <div className="build-context-choice">
-          <span>Habilidade simulada</span>
-          <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
-            items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
-        </div>}
+    {notice && <p role="status">{notice}</p>}
+    {!referenceTime && <div className="build-card">
+      <h2>Primeira importação</h2>
+      <p>{pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
+      <div><Button className="action" onClick={()=>onSetup("pob")}>Configurar nome e PoB2</Button></div>
+    </div>}
+    {compact && <>{active.focus&&<p>Foco · {active.focus.label}</p>}{step}
+      {analysis&&<Overview analysis={analysis} compact/>}</>}
+    <div className="build-full" hidden={compact}>
+      <div className="context-line">
+        <BuildFocusControl active={active} act={act} busy={busy || evaluating} />
+        {referenceTime && <BuildChanges profileId={active.id} revision={effectiveRevision} busy={busy || evaluating} act={act}/>}
       </div>
-      {analysis.metricsError && <p className="build-feedback" role="status">{analysis.metricsError}</p>}
-      {!!analysis.unmodelledSlots?.length && <p className="build-feedback" role="status">
-          Estimativa parcial. Modificadores fora do cálculo em {analysis.unmodelledSlots.map(slotLabel).join(", ")}.
+      {analysis?.metricsError && <p className="build-feedback" role="status">{analysis.metricsError}</p>}
+      {!!analysis?.unmodelledSlots?.length && <p className="build-feedback partial" role="status">
+        Estimativa parcial · {analysis.unmodelledSlots.map(slotLabel).join(", ")} com modificadores fora do cálculo.
       </p>}
-      {!!analysis.unresolvedPassives?.length && <p className="build-feedback" role="status">
-        Estimativa parcial. O motor integrado do PoB2 deixou {analysis.unresolvedPassives.length} IDs importados fora da simulação.
+      {!!analysis?.unresolvedPassives?.length && <p className="build-feedback partial" role="status">
+        Estimativa parcial · {analysis.unresolvedPassives.length} passivas fora do cálculo.
       </p>}
-      <Tabs.Root value={selectedTab} onValueChange={tab => {
-        setSelectedTab(tab);
-        if (tab === "tree") setOpenedTree(true);
-      }}>
+      {referenceTime && <Tabs.Root value={selectedTab} onValueChange={navigate}>
         <Tabs.List className="build-tabs" aria-label="Análise da build">
           <Tabs.Tab value="overview" className="build-tab">Visão geral</Tabs.Tab>
           <Tabs.Tab value="gear" className="build-tab">Equipamento</Tabs.Tab>
           <Tabs.Tab value="tree" className="build-tab">Árvore</Tabs.Tab>
+          <Tabs.Tab value="history" className="build-tab">Histórico</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="overview" className="build-panel build-brief">
-          <Overview analysis={analysis} />
-          <CodexRecommendations key={effectiveRevision??referenceTime} analysis={analysis} enabled={analysisEnabled} onMcp={onMcp}
-            onNode={id=>{
-              setFocusNode(current=>({id,visit:(current?.visit??0)+1}));
-              setOpenedTree(true);
-              setSelectedTab("tree");
-            }} />
+          {analysis && <>
+            <Overview analysis={analysis}/>
+            <div className="overview-actions">{step}
+              <CodexRecommendations key={effectiveRevision??referenceTime} analysis={analysis} enabled={analysisEnabled} onMcp={()=>onSetup("mcp")}
+                onSlot={slot=>onNavigate({tab:"gear",slot})} onNode={openNode}/>
+            </div>
+          </>}
         </Tabs.Panel>
         <Tabs.Panel value="gear" className="build-panel" keepMounted>
-          <GearCompare key={key} analysis={analysis} disabled={busy} />
+          {analysis && <GearCompare key={key} analysis={analysis} disabled={busy} slotRequest={slotRequest?.key===key?slotRequest:undefined} />}
+        </Tabs.Panel>
+        <Tabs.Panel value="history" className="build-panel">
+          <BuildHistory active={active} disabled={busy} analysis={analysis??null}/>
         </Tabs.Panel>
         <Tabs.Panel value="tree" className="build-panel" keepMounted>
-          {openedTree && <TreeAnalysis key={key} analysis={analysis} disabled={busy} focusNode={focusNode}
-            passivePlanEnabled={passivePlanEnabled} focus={active.focus} plan={passivePlan?.importedAt===analysis.importedAt?passivePlan:undefined} act={act} />}
+          {openedTree && analysis && <TreeAnalysis key={key} analysis={analysis} disabled={busy} focusNode={focusNode?.key===key?focusNode:undefined}
+            passivePlanEnabled={passivePlanEnabled} focus={active.focus} plan={plan??undefined} act={act}/>}
         </Tabs.Panel>
-      </Tabs.Root>
-    </>}
+      </Tabs.Root>}
+    </div>
   </div>;
 }
 
 const analysisPrompt="Use o MCP Regexile Companion para analisar minha build atual. Use o foco de build se estiver definido. Avalie melhorias de equipamento e próximos pontos da árvore com o PoB2. Envie as prioridades para a aba Build com publish_build_recommendations.";
 
-function CodexRecommendations({analysis,enabled,onMcp,onNode}: {
-  analysis:BuildAnalysis; enabled:boolean; onMcp():void; onNode(id:number):void;
+function CodexRecommendations({analysis,enabled,onMcp,onNode,onSlot}: {
+  analysis:BuildAnalysis; enabled:boolean; onMcp():void; onNode(id:number):void; onSlot(slot:string|undefined):void;
 }) {
   const {profileId,importedAt}=analysis;
   const [report,setReport]=useState<RecommendationReport|null>(null);
@@ -201,101 +227,32 @@ function CodexRecommendations({analysis,enabled,onMcp,onNode}: {
       </ul></div>}
       {!!report.gear.length && <div><h3>Prioridades de equipamento</h3><ul className="codex-recommendation-list">
         {report.gear.map((item,index)=><li key={`${item.slot}-${index}`}>
-          <strong>{item.slot} · {item.upgrade}</strong><p>{item.reason}</p>
+          <span><Button className="passive-reference" onClick={()=>onSlot(analysis.gear.find(({slot})=>
+            [slot,slotLabel(slot)].some(label=>label.toLowerCase()===item.slot.toLowerCase()))?.slot)}>
+            {item.slot} <ChevronRight size={14} aria-hidden /></Button> {item.upgrade}</span><p>{item.reason}</p>
         </li>)}
       </ul></div>}
     </>}
   </section>;
 }
 
-function Overview({ analysis }: { analysis: BuildAnalysis }) {
+function Overview({ analysis,compact }: { analysis: BuildAnalysis;compact?:boolean }) {
   const stats = analysis.metrics ?? {};
   const highlights = ["TotalDPS", "TotalEHP", "Life", "EnergyShield", "Spirit"];
   const values = Object.entries(stats);
-  return <section className="build-overview" aria-labelledby="build-summary">
-    <h2 id="build-summary">Resultados da simulação</h2>
+  const id=useId();
+  return <section className="build-overview" aria-labelledby={id}>
+    <h2 id={id}>Resultados da simulação</h2>
     {analysis.skill && !analysis.skills.length && <p>{analysis.skill}</p>}
     {values.length ? <>
       <dl className="build-metrics">{highlights.filter(metric => stats[metric] !== undefined).map(metric =>
         <div key={metric}><dt>{metrics[metric]}</dt><dd>{readMetric(metric, stats[metric])}</dd></div>)}</dl>
-      <dl className="build-secondary-metrics">{values.filter(([metric]) => !highlights.includes(metric)).map(([metric, value]) =>
+      {!compact && <dl className="build-secondary-metrics">{values.filter(([metric]) => !highlights.includes(metric)).map(([metric, value]) =>
         <div key={metric}><dt>{metrics[metric] ?? metric}</dt><dd>{readMetric(metric, value)}</dd></div>)}</dl>
-      {analysis.limitations && <Disclosure label="Escopo do cálculo"><p>{analysis.limitations}</p></Disclosure>}
+      }
+      {!compact && analysis.limitations && <Disclosure label="Escopo do cálculo"><p>{analysis.limitations}</p></Disclosure>}
     </> : <p>Nenhuma métrica foi calculada para esta referência.</p>}
   </section>;
-}
-
-function GearCompare({ analysis, disabled }: { analysis: BuildAnalysis; disabled: boolean }) {
-  const [slotValue, setSlot] = useState<string>();
-  const [raw, setRaw] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [comparison, setComparison] = useState<{ slot: string; name: string; values: BuildComparison }>();
-  const slots = analysis.gear.map(item => ({ value: item.slot, label: slotLabel(item.slot) }));
-  const slot = slotValue ?? slots[0]?.value;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (loading || disabled || !slot || !raw.trim()) return;
-    setLoading(true);
-    setError("");
-    try {
-      const values = await request<BuildComparison>("build.compare", {
-        profileId: analysis.profileId, skillKey: analysis.skillKey ?? undefined, importedAt: analysis.importedAt,
-        effectiveRevision:analysis.effectiveRevision,slot, raw: raw.trim(),
-      });
-      const name = raw.trim().split(/\r?\n/).find((line, i, lines) => i > 0 && /^Rarity:/i.test(lines[i - 1])) ?? "Item proposto";
-      setComparison({ slot, name, values });
-    } catch (failure) {
-      setError(reason(failure));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const locked = disabled || loading || !analysis.engineAvailable;
-  return <div className="build-gear">
-    <EquippedGear gear={analysis.gear} weaponSet={analysis.weaponSet} onSlot={setSlot} selected={slot} />
-    <div className="gear-comparison">
-    <section className="build-card" aria-labelledby="compare-gear">
-      <h2 id="compare-gear">Comparar equipamento</h2>
-      <p>Cole o texto de um item identificado em inglês e escolha qual peça equipada substituir na simulação.</p>
-      <form className="build-form" onSubmit={event => void submit(event)}>
-        <div className="build-gear-slot"><span>Slot da troca</span><ChoiceSelect label="Slot da troca" disabled={locked || !slots.length}
-          value={slot ?? null} items={slots} onChange={setSlot} /></div>
-        <label>Item proposto
-          <Textarea rows={5} value={raw} onChange={event => setRaw(event.target.value)} maxLength={8192} disabled={locked} required />
-        </label>
-        <Button type="submit" className="action primary" disabled={locked || !slot || !raw.trim()}><ClipboardPaste size={15} aria-hidden />
-          {loading ? "Calculando troca…" : "Comparar com o equipado"}
-        </Button>
-      </form>
-      {!analysis.engineAvailable && <p className="build-footnote">O motor local do PoB2 está indisponível.</p>}
-      {error && <p className="build-error" role="alert">{error}</p>}
-    </section>
-    {comparison && <section className="build-card" aria-labelledby="gear-result" aria-live="polite">
-      <h2 id="gear-result">{comparison.name}</h2>
-      <p>Troca em {slotLabel(comparison.slot)} · {analysis.skill || "Cenário importado"}</p>
-      <DeltaTable comparison={comparison.values} />
-      {comparison.values.limitations && <p className="build-footnote">{comparison.values.limitations}</p>}
-    </section>}
-    </div>
-  </div>;
-}
-
-function DeltaTable({ comparison }: { comparison: BuildComparison }) {
-  const keys = Object.keys(metrics).filter(metric => comparison.before[metric] !== undefined || comparison.after[metric] !== undefined);
-  return <table className="build-deltas">
-    <thead><tr><th scope="col">Métrica</th><th scope="col">Antes</th><th scope="col">Depois</th><th scope="col">Variação</th></tr></thead>
-    <tbody>{keys.map(metric => {
-      const delta = comparison.delta[metric];
-      return <tr key={metric}>
-        <th scope="row">{metrics[metric] ?? metric}</th>
-        <td>{readMetric(metric, comparison.before[metric])}</td><td>{readMetric(metric, comparison.after[metric])}</td>
-        <td data-delta={delta === undefined || !delta ? undefined : delta > 0 ? "gain" : "loss"}>{readMetric(metric, delta, true)}</td>
-      </tr>;
-    })}</tbody>
-  </table>;
 }
 
 const travelAttributes = Object.entries(travelLabels).map(([value,label])=>({value,label}));
@@ -354,7 +311,7 @@ function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, passivePlanE
       <Button type="button" className="action" disabled={disabled} onClick={()=>void act("characterPassivePlanAccess",{enabled:true})}>Permitir sugestões</Button>
     </div>}
     {!shownPlan && current?.error && <p className="build-error" role="alert">{current.error}</p>}
-    <BuildTree key={focusNode?.visit} initialNode={focusNode?.id} tree={analysis.tree} characterClass={analysis.className} ascendancy={analysis.ascendancy} travelAttribute={travelAttribute} weaponSet={analysis.weaponSet} focus={focus} level={analysis.level}
+    <BuildTree profileId={analysis.profileId} key={focusNode?.visit} initialNode={focusNode?.id} tree={analysis.tree} characterClass={analysis.className} ascendancy={analysis.ascendancy} travelAttribute={travelAttribute} weaponSet={analysis.weaponSet} focus={focus} level={analysis.level}
       plan={shownPlan} recommendations={!shownPlan && paths?.status === "calculated" ? paths.paths : undefined}
       status={shownPlan ? undefined : loading ? "Simulando caminhos no PoB2…" : paths?.status === "unavailable" ? paths.reason : undefined} busy={loading} />
     {!shownPlan && paths?.status === "calculated" && <p className="build-footnote">{paths.examined} caminhos avaliados. {paths.limitations}</p>}

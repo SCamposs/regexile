@@ -46,6 +46,21 @@ test("PoB bridge allows a single authenticated refresh and cleans up its ticket"
   await assert.rejects(readFile(ticket),{code:"ENOENT"});
 });
 
+test("cancelling an import closes only its own background worker and clears the ticket",async t=>{
+  const {root}=await fixture(t);
+  const ticket=join(root,"Regexile","Companion","pob-background-request.json");
+  const executable=join(root,"pob.cjs");
+  await writeFile(executable,"setInterval(()=>{},5000)");
+  const controller=new AbortController();
+  const pending=refreshFromPob("QA_One",5000,{helper:process.execPath,executable,signal:controller.signal});
+  const {endpoint,headers}=await connect(ticket);
+  assert.equal((await fetch(endpoint+"/request",{headers})).status,200);
+  controller.abort();
+  await assert.rejects(pending,/cancelada/);
+  await assert.rejects(readFile(ticket),{code:"ENOENT"});
+  await assert.rejects(fetch(endpoint+"/request",{headers}));
+});
+
 test("unexpected identity and a missing or closed PoB never return a build",async t=>{
   const {ticket}=await fixture(t);
   const pending=refreshFromPob("QA_One",3000);

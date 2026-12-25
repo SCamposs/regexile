@@ -1,13 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Button } from "@base-ui/react/button";
-import { Switch } from "@base-ui/react/switch";
 import { ChoiceSelect, Input } from "./controls";
 import { UserRoundPlus, Trash2 } from "lucide-react";
-import { CopyButton } from "../../src/components/copy-button";
 import { Disclosure } from "../../src/components/disclosure";
-import { RemoteMcp } from "./remote-mcp";
-import { request, type Character, type CharacterState, type Profile } from "./protocol";
+import { type Character, type Profile } from "./protocol";
 
 export type Act = (action: string, payload?: object) => Promise<boolean>;
 
@@ -110,71 +107,5 @@ export function PobLink({active,busy,act,notice,configured}:{active:Character;bu
       </form>
     </Disclosure>
     {notice && <p role="status">{notice}</p>}
-  </div>;
-}
-
-export function Setup({ state, act, busy }: {
-  state: CharacterState; act: Act; busy: boolean;
-}) {
-  return <div className="detail-stack">
-    <section className="setup-section" aria-labelledby="mcp-refresh-title">
-      <div className="section-heading mcp-setting">
-        <div>
-          <h2 id="mcp-refresh-title">Atualização pelo MCP</h2>
-          <p id="mcp-refresh-scope">Clientes conectados podem atualizar a build deste personagem pelo PoB2.</p>
-        </div>
-        <Switch.Root className="mcp-switch" aria-labelledby="mcp-refresh-title" aria-describedby="mcp-refresh-scope"
-          checked={state.refreshEnabled===true} disabled={busy || !state.active}
-          onCheckedChange={enabled=>void act("characterRefreshAccess",{enabled})}>
-          <Switch.Thumb className="mcp-switch-thumb" />
-        </Switch.Root>
-      </div>
-    </section>
-    <section className="setup-section" aria-labelledby="mcp-title">
-      <h2 id="mcp-title">MCP local</h2>
-      <div className="section-heading mcp-setting">
-        <div>
-          <p id="mcp-activate">Ativar MCP</p>
-          <p id="mcp-scope">Codex e clientes MCP via stdio podem analisar o personagem selecionado e salvar sugestões na aba Build.</p>
-        </div>
-        <Switch.Root className="mcp-switch" aria-labelledby="mcp-activate" aria-describedby="mcp-scope"
-          checked={state.analysisEnabled===true} disabled={busy || !state.active}
-          onCheckedChange={enabled=>void act("characterAccess",{enabled})}>
-          <Switch.Thumb className="mcp-switch-thumb" />
-        </Switch.Root>
-      </div>
-      <div className="section-heading mcp-setting">
-        <div>
-          <p id="mcp-corrections">Permitir propostas de correção</p>
-          <p id="mcp-corrections-scope">O cliente local envia propostas. As alterações só entram na build após sua aprovação no Companion.</p>
-        </div>
-        <Switch.Root className="mcp-switch" aria-labelledby="mcp-corrections" aria-describedby="mcp-corrections-scope"
-          checked={state.editingEnabled===true} disabled={busy || !state.analysisEnabled}
-          onCheckedChange={enabled=>void act("characterEditsAccess",{enabled})}>
-          <Switch.Thumb className="mcp-switch-thumb" />
-        </Switch.Root>
-      </div>
-      {state.mcpCommand && <Disclosure label="Configurar no Codex" className="mcp-command">
-        <p>Cole no config.toml do Codex. Se já houver uma entrada do Regexile, substitua-a e reinicie o Codex.</p>
-        <pre><code>{state.mcpCommand}</code></pre>
-        <CopyButton value={state.mcpCommand} label="Copiar configuração" privateText />
-        <Button className="action" onClick={() => void request("remote.help", { page: "local-guide" })}>Guia do MCP local</Button>
-      </Disclosure>}
-    </section>
-    <section className="setup-section" aria-labelledby="mcp-plan-title">
-      <div className="section-heading mcp-setting">
-        <div><h2 id="mcp-plan-title">Sugestões na árvore</h2>
-          <p id="mcp-plan-scope">O Codex e o ChatGPT podem conferir caminhos antes de salvar. Ative para exibir o plano na árvore deste personagem sem redistribuir os pontos.</p></div>
-        <Switch.Root className="mcp-switch" aria-labelledby="mcp-plan-title" aria-describedby="mcp-plan-scope"
-          checked={state.passivePlanEnabled===true} disabled={busy || !state.active}
-          onCheckedChange={enabled=>void act("characterPassivePlanAccess",{enabled})}>
-          <Switch.Thumb className="mcp-switch-thumb" />
-        </Switch.Root>
-      </div>
-    </section>
-    <RemoteMcp active={state.active} />
-    <footer className="companion-attribution">
-      <p>Regexile Companion é um projeto independente, sem afiliação ou endosso da Grinding Gear Games.</p>
-    </footer>
   </div>;
 }

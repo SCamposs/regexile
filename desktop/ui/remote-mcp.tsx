@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Button } from "@base-ui/react/button";
 import { Switch } from "@base-ui/react/switch";
@@ -27,7 +27,9 @@ function GuideLink({ page, children }: { page: string; children: string }) {
   return <Button className="action" onClick={() => void request("remote.help", { page })}>{children}</Button>;
 }
 
-export function RemoteMcp({ active }: { active: Profile | null }) {
+export function RemoteMcp({ active,diagnostics }: {
+  active: Profile | null; diagnostics:(remote?:RemoteMcpState)=>ReactNode;
+}) {
   const [state, setState] = useState<RemoteMcpState>();
   const [tunnelId, setTunnelId] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -65,12 +67,12 @@ export function RemoteMcp({ active }: { active: Profile | null }) {
     event.preventDefault();
     if (editedId && active) void act("remote.configure", { tunnelId: editedId });
   }
-  return <section aria-labelledby="remote-mcp-title">
+  return <>{diagnostics(state)}<section aria-labelledby="remote-mcp-title">
     <div className="section-heading">
       <h2 id="remote-mcp-title">MCP remoto</h2>
       {state && <span className="remote-status" data-phase={state.phase} role="status">{labels[state.phase]}</span>}
     </div>
-    <p>Use o Secure MCP Tunnel da OpenAI para consultar a build e simular mudanças no ChatGPT web. Integração experimental. A conta e o workspace precisam permitir MCP personalizado.</p>
+    <p>Use sua build no ChatGPT web com um túnel privado da OpenAI. Seu workspace precisa permitir MCP personalizado.</p>
     {!state?.available && state && <p role="status">Esta instalação precisa de um pacote do Companion com o runtime oficial do túnel.</p>}
     {state?.error && <p className="build-error" role="status">{state.error}</p>}
     {failure && <p className="build-error" role="alert">{failure}</p>}
@@ -116,12 +118,12 @@ export function RemoteMcp({ active }: { active: Profile | null }) {
       </div>
       {state.processRunning && <p>{state.runtimeReady ? "Runtime pronto." : "Runtime iniciando."}{" "}
         {state.polling ? "Comunicação recente com a OpenAI." : "Aguardando resposta da OpenAI."}{" "}
-        {state.discovered ? "O ChatGPT consultou as ferramentas do túnel." : "Aguardando consulta de ferramentas pelo ChatGPT."}</p>}
+        {state.discovered ? "Catálogo consultado pelo túnel." : "Aguardando consulta das ferramentas."}</p>}
       {state.phase==="connected" && <Disclosure label="Faltam ferramentas na conversa?">
         <p>Atualize o plugin do Regexile no ChatGPT. Selecione o plugin em uma conversa nova e confira as ferramentas antes de pedir o plano.</p>
         <div className="toolbar">
           <GuideLink page="plugins">Abrir Plugins</GuideLink>
-          <CopyButton value={firstPrompt} label="Copiar diagnóstico" />
+          <CopyButton value={firstPrompt} label="Copiar pedido de teste" />
         </div>
       </Disclosure>}
     </div>}
@@ -159,5 +161,5 @@ export function RemoteMcp({ active }: { active: Profile | null }) {
       </div>
       <GuideLink page="openai-guide">Guia oficial do túnel</GuideLink>
     </Disclosure>
-  </section>;
+  </section></>;
 }

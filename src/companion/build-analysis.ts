@@ -24,12 +24,8 @@ const analysisInput = z.discriminatedUnion("action", [
   }),
 ]);
 
-export async function desktopBuildCommand(request:unknown, options:{ treeTimeoutMs?:number } = {}) {
-  const parsed=analysisInput.safeParse(request);
-  if(!parsed.success) throw new CharacterError("Seleção de análise inválida.");
-  const { data }=parsed;
-  const snapshot=await readBuildSnapshot(data.profileId,data.importedAt,data.effectiveRevision);
-  const imported=parsePob(snapshot.input);
+export function selectSkill(input:string,requested?:string,fallback=false) {
+  const imported=parsePob(input);
   const activeSet=imported.skillSets.find(set=>set.id===imported.active.skillSetId);
   const groups=activeSet?.groups.filter(group=>group.enabled && group.gems.some(gem=>gem.enabled) &&
     (imported.active.weaponSet===null || group.weaponSets.includes(imported.active.weaponSet))) ?? [];
@@ -47,17 +43,26 @@ export async function desktopBuildCommand(request:unknown, options:{ treeTimeout
   }
   const named=choices.map(({group,key})=>({group,id:duplicates.has(key)?`${key}:${group.id}`:key}));
   // Secondary keys bind the group, PoB selector position and actual effect ID.
-  const effectKey=data.skillKey?.match(/^([^@]+)@([1-9]\d{0,2}):([A-Za-z0-9_]+)$/);
+  const effectKey=requested?.match(/^([^@]+)@([1-9]\d{0,2}):([A-Za-z0-9_]+)$/);
   const expectedEffect=effectKey?.[3];
-  const main=named.find(choice=>choice.id===(effectKey?.[1]??data.skillKey));
-  if(data.skillKey && !main && data.action!=="build.analysis")
+  const main=named.find(choice=>choice.id===(effectKey?.[1]??requested));
+  if(requested && !main && !fallback)
     throw new CharacterError("A habilidade selecionada mudou. Reavalie a build.");
   const selectedChoice=main ?? named.find(({group})=>group.id===imported.active.mainSkillId) ?? named[0];
   const selected=selectedChoice?.group;
   // parsePob created this request-local copy. Never write the selector to the snapshot.
   if(main && effectKey) main.group.mainActiveSkill=Number(effectKey[2]);
-  const skillKey=main ? data.skillKey : selectedChoice?.id;
+  const skillKey=main ? requested : selectedChoice?.id;
   const build=selected ? selectContext(imported,{ mainSkillId:selected.id }) : imported;
+  return {build,named,selectedChoice,selected,skillKey,expectedEffect};
+}
+
+export async function desktopBuildCommand(request:unknown, options:{ treeTimeoutMs?:number } = {}) {
+  const parsed=analysisInput.safeParse(request);
+  if(!parsed.success) throw new CharacterError("Seleção de análise inválida.");
+  const { data }=parsed;
+  const snapshot=await readBuildSnapshot(data.profileId,data.importedAt,data.effectiveRevision);
+  const {build,named,selectedChoice,selected,skillKey,expectedEffect}=selectSkill(snapshot.input,data.skillKey,data.action==="build.analysis");
   const extraCharms=snapshot.extendedCharms.length ? "O motor PoB2 empacotado só calcula três slots numerados de charm. Os slots adicionais ficam disponíveis na inspeção." : null;
   const verifySnapshot=()=>readBuildSnapshot(data.profileId,snapshot.importedAt,snapshot.effectiveRevision);
 

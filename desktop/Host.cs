@@ -31,6 +31,7 @@ namespace Regexile {
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = PayloadLimit, RecursionLimit = 32 };
     readonly CancellationTokenSource shutdown = new CancellationTokenSource();
     readonly Window window;
+    readonly CompanionWindowFrame.Session placement;
     readonly WebView2 view = new WebView2();
     readonly RemoteTunnel remote;
     readonly CompanionUpdates updates;
@@ -38,7 +39,8 @@ namespace Regexile {
     readonly string characterFile;
     DateTime observedWrite;
     HwndSource source;
-    Process bridge;
+    Process bridge, importProcess;
+    bool importReady, cancelPending;
     bool busy, closing, closeWhenIdle, readingState;
 
     Host() {
@@ -57,6 +59,7 @@ namespace Regexile {
         data=>Post(new {@event="remote",data}));
       updates=new CompanionUpdates(folder,data=>Post(new {@event="updates",data}),shutdown.Token);
       CompanionWindowFrame.Attach(window,view);
+      placement=new CompanionWindowFrame.Session(window,Path.Combine(local,"Regexile","Companion","window.txt"));
       window.SourceInitialized += (_,e) => {
         source = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
       };
@@ -121,7 +124,7 @@ namespace Regexile {
       if (IsSafePage()) view.CoreWebView2.PostWebMessageAsJson(json.Serialize(message));
     }
     void WindowState() {
-      Post(new { @event="window", data=new { maximized=window.WindowState == System.Windows.WindowState.Maximized, pinned=window.Topmost } });
+      Post(new { @event="window", data=new { maximized=window.WindowState == System.Windows.WindowState.Maximized, pinned=window.Topmost, compact=placement.Compact } });
     }
     static string Property(IDictionary<string,object> obj, string name) {
       object value;
@@ -166,7 +169,9 @@ namespace Regexile {
             ? System.Windows.WindowState.Normal : System.Windows.WindowState.Maximized;
           return null;
         case "window.close": window.Close(); return null;
+        case "build.cancel": CancelImport(); return null;
         case "window.pin": window.Topmost=Flag(payload,"pinned"); WindowState(); return null;
+        case "window.compact": placement.SetCompact(Flag(payload,"compact")); WindowState(); return null;
         case "updates.status": return updates.View();
         case "updates.check": return await updates.Check(true);
         case "updates.periodic": return updates.SetPeriodic(Flag(payload,"enabled"));
@@ -176,6 +181,9 @@ namespace Regexile {
       switch (action) {
         case "recommendations.read": return await Call(new {action},10,false);
         case "corrections.status": return await Call(new {action},10,false);
+        case "mcp.catalog": return await Call(new {action},25,false);
+        case "build.history": return await Call(Merge(payload,"action",action),110,false);
+        case "build.equipment": return await Call(Merge(payload,"action",action),35,false);
         case "remote.status": return remote.View();
         case "remote.help": OpenMcpHelp(Property(payload,"page")); return null;
         case "remote.configure":
@@ -209,12 +217,13 @@ namespace Regexile {
           case "build.analysis": case "build.compare": return await Call(Merge(payload,"action",action),105);
           case "build.tree": return await Call(Merge(payload,"action",action),112);
           case "build.update":
-            return await Call(new {action="pobManagedRefresh",profileId=Property(payload,"profileId")},112);
+            return await Call(new {action="pobManagedRefresh",profileId=Property(payload,"profileId")},112,true,true);
           case "pob.install": return await InstallPobLink();
           case "item.add":
             return await Call(new {action="characterItem",profileId=Property(payload,"profileId"),raw=Property(payload,"text")});
           case "focus.open": return await OpenFocus(Property(payload,"profileId"));
           case "characterSetFocus": case "characterClearFocus":
+          case "history.clear": case "history.retention": case "history.save": case "history.remove":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
           case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
           case "characterEditsAccess": case "characterRefreshAccess": case "characterPassivePlanAccess":
@@ -290,8 +299,16 @@ namespace Regexile {
       }
       throw new UserError("Instale o Node.js 22 ou coloque node.exe na pasta do Companion.");
     }
-    async Task<IDictionary<string,object>> Call(object command,int timeoutSeconds=35,bool track=true) {
-      var start = new ProcessStartInfo(NodeExecutable(),"\""+Path.Combine(folder,"bridge.cjs")+"\"") {
+    void CancelImport() {
+      if (importProcess==null) return;
+      cancelPending=true;
+      if (!importReady) return;
+      try { importProcess.StandardInput.Close(); }
+      catch (IOException) {}
+      catch (InvalidOperationException) {}
+    }
+    async Task<IDictionary<string,object>> Call(object command,int timeoutSeconds=35,bool track=true,bool cancellable=false) {
+      var start = new ProcessStartInfo(NodeExecutable(),"\""+Path.Combine(folder,"bridge.cjs")+"\""+(cancellable?" --cancellable":"")) {
         CreateNoWindow=true, UseShellExecute=false, WorkingDirectory=folder,
         RedirectStandardOutput=true, RedirectStandardError=true, RedirectStandardInput=true,
         StandardOutputEncoding=Encoding.UTF8, StandardErrorEncoding=Encoding.UTF8
@@ -305,15 +322,17 @@ namespace Regexile {
       using (var process = new Process { StartInfo = start }) {
         process.Start();
         if (track) bridge = process;
+        if (cancellable) importProcess = process;
         try {
           var output = process.StandardOutput.ReadToEndAsync();
           var stderr = process.StandardError.ReadToEndAsync();
-          var bytes=Encoding.UTF8.GetBytes(json.Serialize(command));
+          var bytes=Encoding.UTF8.GetBytes(json.Serialize(command)+(cancellable?"\n":""));
           var write=process.StandardInput.BaseStream.WriteAsync(bytes,0,bytes.Length);
           var timeout=Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), shutdown.Token);
           if (await Task.WhenAny(write,timeout) != write) throw new TimeoutException();
           await write;
-          process.StandardInput.Close();
+          if (cancellable) importReady=true;
+          if (!cancellable || cancelPending) process.StandardInput.Close();
           if (await Task.WhenAny(output,timeout) != output) throw new TimeoutException();
           var result=await output;
           await stderr;
@@ -322,6 +341,7 @@ namespace Regexile {
             throw new UserError(Property(values,"message") ?? "Os dados não puderam ser validados.");
           return values;
         } finally {
+          if (cancellable) { importProcess=null; importReady=false; cancelPending=false; }
           if (track) bridge=null;
           Stop(process);
           if (track && closeWhenIdle) QueueClose();
@@ -338,9 +358,11 @@ namespace Regexile {
       if (bridge!=null) {
         args.Cancel=true;
         closeWhenIdle=true;
+        CancelImport();
         return;
       }
       closing=true;
+      placement.Save();
       shutdown.Cancel();
       updates.Dispose();
       remote.Dispose();

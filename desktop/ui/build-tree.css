@@ -185,3 +185,22 @@
 @container character-tree (min-width: 650px) {
   .build-tree-grid { grid-template-columns: minmax(0, 1fr) clamp(230px, 27%, 350px); }
 }
+.tree-dock { min-width:0; display:grid; align-content:start; gap:10px; }
+.tree-dock .dock-toggle { justify-self:end; min-height:30px; color:var(--text-secondary); padding-inline:10px; font-size:.84rem; }
+.build-tree-grid[data-collapsed=true] { grid-template-columns:minmax(0,1fr); }
+.build-tree-grid[data-collapsed=true] .tree-dock { order:-1; }
+.build-tree-legend [data-legend="reassign"]::before { border-style:dashed; }
+.build-tree-legend [data-legend="target"]::before { border-width:2px; }
+.build-tree-legend [data-legend="priority"]::before { outline:1px solid currentColor; outline-offset:2px; margin-inline:2px; }
+.build-tree-heading p { margin-top:0; }
+.build-tree-heading > div:first-child { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:baseline; }
+.build-tree-heading h2 { font-size:1.1rem; }
+.build-tree { gap:8px; }
+.build-tree-map canvas { height:clamp(255px,calc(100vh - 438px),900px); }
+.build-tree-inspector { padding-block:12px; }
+.build-tree-steps { max-height:100px; }
+@container character-tree (max-width:649px) {
+  .tree-dock .dock-toggle { justify-self:stretch; }
+  .build-tree-grid[data-collapsed=true] .tree-dock { order:0; }
+  .build-tree-map canvas { height:clamp(240px,46vh,510px); }
+}

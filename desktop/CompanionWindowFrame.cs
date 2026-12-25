@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -91,7 +92,120 @@ namespace Regexile {
       return fit.Right>fit.Left && fit.Bottom>fit.Top;
     }
 
+    // Keep screen coordinates in physical pixels but restore the client size
+    // in logical units if the desktop scale has changed since the last run.
+    internal static Rect Fit(Rect saved,Rect work,double scale,double oldScale,bool compact) {
+      int width=Math.Min(work.Right-work.Left,(int)Math.Round(
+        Math.Max(compact?340:MinimumWidth,(saved.Right-saved.Left)/oldScale)*scale));
+      int height=Math.Min(work.Bottom-work.Top,(int)Math.Round(
+        Math.Max(compact?320:MinimumHeight,(saved.Bottom-saved.Top)/oldScale)*scale));
+      int x=Math.Max(work.Left,Math.Min(saved.Left,work.Right-width));
+      int y=Math.Max(work.Top,Math.Min(saved.Top,work.Bottom-height));
+      return new Rect {Left=x,Top=y,Right=x+width,Bottom=y+height};
+    }
+
+    internal sealed class Session {
+      readonly Window window;
+      readonly string file;
+      IntPtr handle;
+      Rect normal,small;
+      int normalDpi,smallDpi;
+      bool maximized,changing;
+      public bool Compact {get;private set;}
+
+      internal Session(Window window,string file) {
+        this.window=window;
+        this.file=file;
+        Load();
+        if(normalDpi>0) window.WindowStartupLocation=WindowStartupLocation.Manual;
+        window.SourceInitialized+=(_,e)=>{
+          handle=new WindowInteropHelper(window).Handle;
+          if(normalDpi>0) {
+            changing=true;
+            try {
+              Apply(normal,normalDpi);
+              if(maximized) window.WindowState=WindowState.Maximized;
+            } finally { changing=false; }
+          }
+          Track();
+        };
+        window.LocationChanged+=(_,e)=>Track();
+        window.SizeChanged+=(_,e)=>Track();
+        window.StateChanged+=(_,e)=>Track();
+      }
+      int Dpi() {
+        return (int)Math.Round(96*HwndSource.FromHwnd(handle).CompositionTarget.TransformToDevice.M11);
+      }
+      void Track() {
+        if(changing || handle==IntPtr.Zero || window.WindowState==WindowState.Minimized || IsIconic(handle)) return;
+        bool zoom=window.WindowState==WindowState.Maximized || IsZoomed(handle);
+        if(!Compact) maximized=zoom;
+        Rect rect;
+        if(zoom || !GetWindowRect(handle,out rect) || rect.Right<=rect.Left || rect.Bottom<=rect.Top) return;
+        if(Compact) {small=rect;smallDpi=Dpi();}
+        else {normal=rect;normalDpi=Dpi();}
+      }
+      void Apply(Rect rect,int dpi) {
+        var work=new MonitorInfo {Size=Marshal.SizeOf(typeof(MonitorInfo))};
+        if(!GetMonitorInfo(MonitorFromRect(ref rect,NearestMonitor),ref work)) return;
+        var target=Fit(rect,work.Work,Dpi()/96.0,dpi/96.0,Compact);
+        SetWindowPos(handle,IntPtr.Zero,target.Left,target.Top,target.Right-target.Left,target.Bottom-target.Top,
+          0x0004|0x0010); // No Z-order or activation changes.
+      }
+      internal void SetCompact(bool compact) {
+        if(Compact==compact || handle==IntPtr.Zero) return;
+        Track();
+        changing=true;
+        try {
+          window.WindowState=WindowState.Normal;
+          // A window opened maximized may not have had a normal layout pass yet.
+          if(normalDpi==0 && GetWindowRect(handle,out normal)) normalDpi=Dpi();
+          Compact=compact;
+          window.MinWidth=compact?340:MinimumWidth;
+          window.MinHeight=compact?320:MinimumHeight;
+          if(compact) {
+            if(smallDpi==0) {
+              smallDpi=Dpi();
+              small=new Rect {Left=normal.Left,Top=normal.Top,
+                Right=normal.Left+410*smallDpi/96,Bottom=normal.Top+490*smallDpi/96};
+            }
+            Apply(small,smallDpi);
+          } else {
+            Apply(normal,normalDpi);
+            if(maximized) window.WindowState=WindowState.Maximized;
+          }
+        } finally { changing=false; }
+        Track();
+      }
+      // A corrupt preference must never block startup or prevent closing.
+      void Load() {
+        try {
+          var info=new FileInfo(file);
+          if(!info.Exists || info.Length>256) return;
+          var values=File.ReadAllText(file).Split(',');
+          if(values.Length!=6) return;
+          int[] n=new int[6];
+          for(int i=0;i<n.Length;i++)
+            if(!Int32.TryParse(values[i],out n[i]) || n[i]<-100000 || n[i]>100000) return;
+          if(n[2]<=n[0] || n[3]<=n[1] || n[4]<48 || n[4]>768) return;
+          normal=new Rect {Left=n[0],Top=n[1],Right=n[2],Bottom=n[3]};
+          normalDpi=n[4]; maximized=n[5]==1;
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+      }
+      internal void Save() {
+        Track();
+        if(normalDpi==0) return;
+        try {
+          Directory.CreateDirectory(Path.GetDirectoryName(file));
+          File.WriteAllText(file,String.Join(",",new[]{normal.Left,normal.Top,normal.Right,normal.Bottom,normalDpi,maximized?1:0}));
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+      }
+    }
+
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Rect rect);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref Rect bounds,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref uint value,int size);

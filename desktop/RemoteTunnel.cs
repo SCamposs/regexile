@@ -32,6 +32,7 @@ namespace Regexile {
     FileStream lease;
     IntPtr job;
     bool wanted, working, disposed, runtimeReady, polling, discovered;
+    string[] observedTools;
     volatile bool updateRequired;
     int generation, retries;
     DateTime nextAttempt, started;
@@ -82,7 +83,7 @@ namespace Regexile {
     public object View() {
       var configured=settings!=null;
       return new { tunnelId=configured?settings.tunnelId:null, profileId=configured?settings.profileId:null,
-        automatic=configured && settings.automatic, phase, error, runtimeReady, polling, discovered,
+        automatic=configured && settings.automatic, phase, error, runtimeReady, polling, discovered, observedTools,
         processRunning=process!=null && !process.HasExited, available=File.Exists(client) && File.Exists(relay) };
     }
     void Emit() { if (!disposed) changed(View()); }
@@ -203,6 +204,7 @@ namespace Regexile {
         healthFile=null;
       }
       runtimeReady=polling=discovered=false;
+      observedTools=null;
     }
 
     async Task Check() {
@@ -244,6 +246,7 @@ namespace Regexile {
         runtimeReady=observed.ready;
         polling=observed.polling;
         discovered=observed.discovered;
+        observedTools=observed.tools;
         if (runtimeReady && polling) { phase="connected"; retries=0; }
         else if (phase=="connected" || (DateTime.UtcNow-started).TotalSeconds>45) phase="reconnecting";
         Emit();
@@ -335,7 +338,10 @@ namespace Regexile {
       object value;
       return input!=null && input.TryGetValue(name,out value) ? Convert.ToString(value,CultureInfo.InvariantCulture) : "";
     }
-    internal struct Observation { public bool ready,polling,discovered,authenticationFailed; }
+    internal struct Observation {
+      public bool ready,polling,discovered,authenticationFailed;
+      public string[] tools;
+    }
     internal static Observation Observe(IDictionary<string,object> health,string metrics,DateTimeOffset now) {
       var components=Object(health,"components");
       var mcp=Object(components,"mcp");
@@ -346,8 +352,19 @@ namespace Regexile {
       double stamp;
       bool fresh=match.Success && Double.TryParse(match.Groups[1].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out stamp) &&
         Math.Abs(now.ToUnixTimeSeconds()-stamp)<75;
+      var list=Object(Object(mcp,"details"),"tools_list");
+      bool complete=Flag(list,"complete") && !Flag(list,"partial") && !Flag(list,"limited");
+      var tools=new List<string>();
+      object raw;
+      if(complete && list.TryGetValue("tool_names",out raw) && raw is object[]) {
+        foreach(var value in (object[])raw) {
+          var name=value as string;
+          if (name!=null && Regex.IsMatch(name,@"\A[a-z0-9_]{1,64}\z") && tools.Count<128)
+            tools.Add(name);
+        }
+      }
       return new Observation { ready=Flag(health,"ready"),polling=fresh,
-        discovered=Flag(Object(Object(mcp,"details"),"tools_list"),"complete"),
+        discovered=complete, tools=tools.Count>0 ? tools.ToArray() : null,
         authenticationFailed=status=="401" || status=="403" };
     }
     Observation ReadHealth(string urlFile) {

@@ -1,0 +1,12 @@
+.build-timeline {display:grid;gap:16px;min-width:0}
+.build-timeline header,.timeline-row,.timeline-goals,.timeline-results {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.build-timeline header h3,.timeline-row>div:first-child {flex:1 1 240px;overflow-wrap:anywhere}
+.build-timeline :is(p,small,span) {color:var(--text-secondary);margin:0}
+.build-timeline h3 {margin:8px 0 0}
+.build-timeline article {border-top:1px solid var(--border-default);padding-top:16px}
+.timeline-row>div:first-child {display:grid;gap:4px}
+.timeline-results {padding:16px;margin-top:12px;gap:16px 28px;background:var(--surface-primary);font-variant-numeric:tabular-nums}
+.timeline-results .gain {color:var(--success)}
+.timeline-results .loss,.build-timeline [role=alert] {color:var(--error)}
+.timeline-goals b {color:var(--gold-bright)}
+.timeline-results small {flex-basis:100%}

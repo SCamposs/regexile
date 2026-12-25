@@ -74,6 +74,18 @@ try {
     };
     window.mockRequestLog = [];
     window.emit = data => listeners.forEach(listener => listener({ data }));
+    window.switchAwayDuringImport=()=>{
+      const stale=state;
+      const active={...state.active,id:"another-fixture",label:"Outro personagem"};
+      state={...state,active,activeId:active.id};
+      window.emit({event:"state",data:state});
+      window.emit({id:window.pendingRefresh,ok:true,data:stale});
+      window.pendingRefresh=null;
+      window.restoreProfile=()=>{
+        state=stale;
+        window.emit({event:"state",data:state});
+      };
+    };
     window.mockPlanUpdate = () => {
       const importedAt=state.active.reference.capturedAt;
       state={...state,active:{...state.active,focus:{source:"pob",label:"Foco de teste",treeVersion:"1_0",
@@ -94,6 +106,7 @@ try {
     };
     const at = new Date().toISOString();
     let refreshes = 0;
+    let upgrades=[];
     window.chrome ??= {};
     window.chrome.webview = {
       addEventListener(event, listener) {
@@ -103,7 +116,12 @@ try {
         window.mockRequestLog.push({ action, payload });
         queueMicrotask(() => {
           let data = state;
-          if (action.startsWith("updates.")) {
+          if(action==="window.compact") {
+            window.emit({event:"window",data:{compact:payload.compact,pinned:false,maximized:false}});
+          } else if(action==="mcp.catalog") {
+            const tools=["search_passive_nodes","publish_passive_plan"];
+            data={ok:true,version,local:tools,remote:tools};
+          } else if (action.startsWith("updates.")) {
             if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
             if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.6.0",highlights:["Uma novidade da próxima versão."]};
             if(action === "updates.install") {
@@ -160,9 +178,14 @@ try {
             }
             state = { ...state, pobConfigured:true };
             data = state;
+          } else if(action==="build.cancel"&&window.pendingRefresh){
+            window.emit({id:window.pendingRefresh,ok:false,error:"Atualização do PoB2 cancelada."});
+            window.pendingRefresh=null;
+            return;
           } else if (action === "build.update") {
+            if(window.deferRefresh){window.pendingRefresh=id;return;}
             const capturedAt = new Date(Date.parse(at) + 1000 * ++refreshes).toISOString();
-            state = { ...state, active:{...state.active,reference:{sheet:"Referência da ponte",capturedAt,equipment:[]}} };
+            state = { ...state, active:{...state.active,reference:{sheet:"Referência da ponte",capturedAt,equipment:[{slot:"Helmet"}]}} };
             data = state;
           } else if (action === "recommendations.read") {
             const importedAt=state.active?.reference?.capturedAt;
@@ -182,6 +205,18 @@ try {
               weaponSet:1, gear:[{slot:"Helmet",description:"Test Hat · 49 Life"}], metrics:{Life:669,TotalDPS:1200,FireResist:-33},
               className:state.active.effectiveRevision==="witch-layout"?"Witch":"Ranger",
               tree:{id:"1",title:"Principal",version:"1_0",nodes:state.active.effectiveRevision==="witch-layout"?[54447,7855]:[1140,13828],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
+            };
+          } else if(action==="build.equipment") {
+            data={ok:true,emptySlots:[],items:[{slot:"Helmet",name:"Test Hat",runeSlots:[],raw:"Rarity: Rare\nTest Hat\nShabby Hood",
+              details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[]}}]};
+          } else if(action==="history.save"){
+            upgrades=[{...payload,id:"upgrade",importedAt:at,label:"Novo elmo"}];
+          } else if(action==="history.remove"){
+            upgrades=upgrades.filter(row=>row.id!==payload.id);
+          } else if(action==="build.history"){
+            data=payload.id?{comparison:{before:{Life:530},after:{Life:669}}}:{
+              retention:3,entries:[{id:"earlier",gear:["Helmet · Test Hat"],tree:2,skills:1,at,level:43}],
+              milestones:[{stage:48,missing:6,total:43}],upgrades,
             };
           } else if (action === "build.compare") {
             data = {before:{Life:669,FireResist:-33},after:{Life:706,FireResist:-42},delta:{Life:37,FireResist:-9}};
@@ -205,8 +240,11 @@ try {
   await page.getByRole("button", { name: "Novo personagem" }).click();
   await page.getByRole("textbox", { name: "Nome do personagem" }).fill("Deadeye de teste");
   await page.getByRole("button", { name: "Criar perfil" }).click();
+  const profiles=page.getByRole("button",{name:"Personagens",exact:true});
+  await profiles.click();
   await assertClearance(page.getByRole("combobox", { name: "Personagem" }),
     page.getByRole("button", { name: "Novo personagem" }));
+  await page.getByRole("button",{name:"Fechar personagens"}).click();
   const connectPob = page.getByRole("button",{name:"Conectar PoB2"});
   await page.evaluate(() => { window.mockPobInstallError = "O backup do Launch.lua precisa ser conferido."; });
   await connectPob.click();
@@ -221,13 +259,15 @@ try {
   await alert.waitFor({state:"hidden"});
   await page.getByRole("button",{name:"Importar e avaliar"}).click();
   await page.getByRole("heading",{name:"Resultados da simulação"}).waitFor();
+  await page.getByRole("tab",{name:"Ajustes"}).click();
+  await page.getByRole("tab",{name:"PoB2",exact:true}).click();
   await page.getByRole("button",{name:"Configuração do PoB2"}).click();
   await page.getByRole("textbox",{name:"Nome exato do personagem no jogo"}).fill("Ranger_com_nome_longo_para_teste_de_layout");
   await page.getByRole("button",{name:"Salvar nome",exact:true}).click();
   await assertClearance(page.getByRole("button",{name:"Salvar nome",exact:true}),
     page.getByRole("button",{name:"Reconectar instalação"}));
   await page.setViewportSize({ width: 760, height: 690 });
-  await page.getByRole("tab", { name: "Ajustes" }).click();
+  await page.getByRole("tab", { name: "MCP",exact:true }).click();
   const mcpSwitch=page.getByRole("switch",{name:"Ativar MCP"});
   await mcpSwitch.click();
   await page.locator('[role="switch"][aria-labelledby="mcp-activate"][aria-checked="true"]').waitFor();
@@ -302,8 +342,25 @@ try {
   const refresh = page.getByRole("button", { name: "Atualizar e reavaliar" });
   await page.getByRole("heading", { name: "Resultados da simulação" }).waitFor();
   const previousAnalysis = await page.evaluate(() => window.mockRequestLog.filter(event => event.action === "build.analysis").length);
+  await page.evaluate(()=>{window.deferRefresh=true;});
   await refresh.click();
-  await page.waitForFunction(previous => window.mockRequestLog.filter(event => event.action === "build.analysis").length === previous + 1, previousAnalysis);
+  await page.getByText(/Exibindo a última importação/).waitFor();
+  await page.getByRole("heading",{name:"Resultados da simulação"}).waitFor();
+  await page.getByRole("button",{name:"Cancelar atualização"}).click();
+  await page.getByRole("alert").getByText("Atualização do PoB2 cancelada.").waitFor();
+  await refresh.click();
+  await page.getByRole("button",{name:"Cancelar atualização"}).waitFor();
+  await page.evaluate(()=>window.switchAwayDuringImport());
+  await page.getByRole("heading",{name:"Outro personagem"}).waitFor();
+  await page.getByRole("heading",{name:"Resultados da simulação"}).waitFor();
+  await page.evaluate(()=>window.restoreProfile());
+  await page.getByRole("heading",{name:"Deadeye de teste"}).waitFor();
+  await page.getByRole("heading",{name:"Resultados da simulação"}).waitFor();
+  await page.evaluate(()=>{window.deferRefresh=false;});
+  const refreshedAnalysis=await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="build.analysis").length);
+  assert.ok(refreshedAnalysis>=previousAnalysis+2);
+  await refresh.click();
+  await page.waitForFunction(previous => window.mockRequestLog.filter(event => event.action === "build.analysis").length === previous + 1, refreshedAnalysis);
   await page.getByRole("heading", { name: "Resultados da simulação" }).waitFor();
   await page.evaluate(()=>{ window.mockReport={
     summary:"Priorize vida antes de trocar a arma.",
@@ -313,6 +370,12 @@ try {
   await page.getByText("Priorize vida antes de trocar a arma.").waitFor();
   await page.setViewportSize({width:1080,height:970});
   await page.screenshot({ path: resolve(out, "build-overview.png") });
+  await page.getByRole("button",{name:"Compacto",exact:true}).click();
+  await page.setViewportSize({width:340,height:320});
+  await page.getByRole("button",{name:"Simular próximos pontos"}).waitFor();
+  assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
+  await page.screenshot({path:resolve(out,"compact.png")});
+  await page.getByRole("button",{name:"Voltar à janela completa"}).click();
   await page.setViewportSize({width:330,height:660});
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   const overviewAxe=await new AxeBuilder({page}).analyze();
@@ -321,7 +384,8 @@ try {
   await page.setViewportSize({width:1080,height:830});
   await page.getByRole("button",{name:"Copiar pedido de análise"}).click();
   assert.match(await page.evaluate(()=>window.copiedText),/publish_build_recommendations/);
-  await page.getByRole("tab",{name:"Equipamento",exact:true}).click();
+  await page.getByRole("region",{name:"Sugestões do Codex"}).getByRole("button",{name:"Elmo"}).click();
+  assert.equal(await page.getByRole("tab",{name:"Equipamento",exact:true}).getAttribute("aria-selected"),"true");
   const paperdoll=page.locator(".gear-paperdoll");
   assert.equal(await paperdoll.evaluate(element=>getComputedStyle(element).display),"grid");
   const mainHand=await paperdoll.locator('[data-position="main"]').boundingBox();
@@ -334,6 +398,20 @@ try {
   await page.getByRole("heading",{name:"Novo elmo"}).waitFor();
   assert.match(await page.getByRole("row",{name:/Resistência a fogo/}).innerText(), /[-−]9 p\.p\./);
   await page.screenshot({ path: resolve(out, "build-gear.png") });
+  await page.getByRole("button",{name:"Salvar para depois"}).click();
+  await page.getByRole("button",{name:"Salvo no histórico"}).waitFor();
+  await page.getByRole("tab",{name:"Histórico",exact:true}).click();
+  await page.getByRole("button",{name:"Comparar com atual"}).click();
+  await page.getByText("+139",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Recalcular troca"}).click();
+  await page.locator(".build-timeline").getByText("+37",{exact:true}).waitFor();
+  await page.screenshot({path:resolve(out,"build-history.png")});
+  await page.setViewportSize({width:340,height:485});
+  assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.locator(".build-timeline").getByRole("button",{name:"Remover",exact:true}).click();
+  await page.getByRole("button",{name:"Confirmar exclusão"}).click();
+  await page.getByText(/Salve um item após comparar/).waitFor();
+  await page.setViewportSize({width:1080,height:850});
   await page.getByRole("tab",{name:"Visão geral",exact:true}).click();
   await page.getByRole("region",{name:"Sugestões do Codex"}).getByRole("button",{name:"Blur"}).click();
   await page.getByRole("button",{name:"Permitir sugestões"}).click();
@@ -342,6 +420,16 @@ try {
   await node.click();
   assert.equal(await node.getAttribute("aria-pressed"),"true");
   await page.getByRole("heading",{name:"Caminho selecionado"}).waitFor();
+  await page.getByRole("button",{name:"Recolher painel"}).click();
+  assert.equal(await node.isVisible(),false);
+  await page.getByRole("button",{name:"Mostrar sugestões e busca"}).click();
+  await page.keyboard.press("Control+k");
+  const quick=page.getByRole("combobox",{name:"Buscar no Companion"});
+  await quick.fill("#35987");
+  await page.getByRole("option",{name:/Blur/}).waitFor();
+  await page.screenshot({path:resolve(out,"search.png")});
+  await quick.press("Enter");
+  await page.locator('canvas[data-selected="35987"]').waitFor();
   await page.getByRole("combobox",{name:"Atributo dos pontos de viagem"}).click();
   await page.getByRole("option",{name:"Destreza"}).click();
   await page.waitForFunction(()=>window.mockRequestLog.some(event=>event.action==="build.tree"&&event.payload.travelAttribute==="Dexterity"));
@@ -389,7 +477,7 @@ try {
   }
   await page.screenshot({ path: resolve(out, "build-tree.png") });
   const buildAxe=await new AxeBuilder({page}).analyze();
-  assert.deepEqual(buildAxe.violations.map(issue=>issue.id),[]);
+  assert.deepEqual(buildAxe.violations.map(issue=>[issue.id,issue.nodes.map(node=>node.html)]),[]);
   await page.setViewportSize({width:1280,height:1000});
   await page.evaluate(()=>window.mockPlanUpdate());
   await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor();
@@ -453,9 +541,12 @@ try {
   await page.getByRole("group",{name:"Resultados de passivas"}).getByRole("button",{name:/Raw Destruction/}).click();
   await page.locator(".build-tree-inspector").getByText(/#51184/).waitFor();
   await searchBox.press("Escape");
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("regexile:workspace:test-profile:tree"))?.selected===51184);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("regexile:workspace:test-profile:tab"))),"tree");
   await plannedTree.screenshot({path:resolve(out,"build-tree-long-plan.png")});
   await page.setViewportSize({width:330,height:590});
   assert.equal(await viewport.evaluate(view=>view.scrollWidth<=view.clientWidth),true);
+  await profiles.click();
   const remove = page.getByRole("button", { name:"Excluir perfil", exact:true });
   await remove.click();
   const dialog = page.getByRole("alertdialog", { name:/Excluir perfil de/ });
@@ -468,6 +559,7 @@ try {
   await remove.click();
   await dialog.getByRole("button", { name:"Excluir definitivamente" }).click();
   await page.getByText("Perfil excluído do Companion.").waitFor();
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith("regexile:workspace:test-profile:"))),false);
   assert.equal(await remove.count(),0);
   assert.deepEqual(await page.evaluate(() => window.mockRequestLog.filter(event => event.action === "characterDelete").map(event => event.payload)), [{ id:"test-profile" }]);
   await page.setViewportSize({width:760,height:690});
@@ -508,7 +600,7 @@ try {
   await installed.getByRole("button",{name:"Tudo certo"}).click();
   await installed.waitFor({state:"hidden"});
   assert.deepEqual(issues, []);
-  console.log("Companion · MCP remoto, foco de build, equipamento, navegação, rolagem da árvore e Axe");
+  console.log("Companion · MCP, importação, equipamento, histórico, modo compacto, busca, árvore e Axe");
 } finally {
   await browser.close();
 }

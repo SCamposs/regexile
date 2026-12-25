@@ -1,3 +1,4 @@
+import { registerAnalysis } from "./mcp-analysis";
 import companion from "../../desktop/companion-version.json";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
@@ -244,6 +245,7 @@ function createServer() {
       return textResult({saved:true});
     } catch(error) { return failure(error); }
   });
+  registerAnalysis(server,remote,authorizedAnalysis,passiveContext);
   return server;
 }
 

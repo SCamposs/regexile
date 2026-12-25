@@ -1,0 +1,11 @@
+.companion-settings h1 { margin-bottom: var(--space-4); }
+.companion-settings .mcp-setting > div > p:first-child { color: var(--text-primary); font-weight: 600; margin-bottom: 3px; }
+.companion-settings .mcp-setting > div > p + p { font-size: .91rem; }
+.companion-settings .detail-stack > section { gap: var(--space-4); }
+.companion-settings .detail-stack > section:last-child { border-bottom: 0; padding-bottom: 0; }
+.companion-settings pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-diagnostic dl { display: grid; gap: var(--space-2); width: 100%; font-size: .92rem; }
+.mcp-diagnostic dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px var(--space-3); }
+.mcp-diagnostic dt { color: var(--text-secondary); }
+.mcp-diagnostic h3 { margin: 0; font-size: .92rem; }
+.mcp-diagnostic code { font-size: .86rem; color: var(--text-secondary); line-height: 1.75; overflow-wrap: anywhere; }

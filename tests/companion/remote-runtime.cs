@@ -70,6 +70,7 @@ static class RemoteRuntimeTest {
       File.WriteAllText(pulse,"connected");
       Until(()=>Phase(remote)=="connected","Readiness and fresh polling required");
       Assert(Json.Serialize(remote.View()).Contains("\"discovered\":true"),"Same-child catalog evidence");
+      Assert(Json.Serialize(remote.View()).Contains("\"observedTools\":[\"search_passive_nodes\"]"),"Only advertised tool identifiers are exposed");
       File.WriteAllText(pulse,"offline");
       Until(()=>Phase(remote)=="reconnecting","With no fresh poll, runtime liveness does not imply connectivity");
       File.WriteAllText(pulse,"connected");
@@ -139,7 +140,7 @@ static class RemoteRuntimeTest {
         } else {
           var details=signal=="auth" ? "\"http_status\":401" : "";
           body="{\"schema_version\":1,\"ready\":true,\"components\":{\"control-plane\":{\"details\":{"+details+
-            "}},\"mcp\":{\"details\":{\"tools_list\":{\"complete\":"+(signal=="connected"?"true":"false")+"}}}}}";
+            "}},\"mcp\":{\"details\":{\"tools_list\":{\"tool_names\":[\"search_passive_nodes\",\"bad:payload\"],\"complete\":"+(signal=="connected"?"true":"false")+"}}}}}";
         }
         var reply=Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: "+Encoding.UTF8.GetByteCount(body)+"\r\nConnection: close\r\n\r\n"+body);
         stream.Write(reply,0,reply.Length);

@@ -14,6 +14,7 @@ export type RemoteMcpState = {
   runtimeReady: boolean;
   polling: boolean;
   discovered: boolean;
+  observedTools?: string[];
 };
 export type Character = Profile & {
   pobCharacter?: string;
@@ -38,7 +39,7 @@ export type CharacterState = {
   pobConfigured?: boolean;
 };
 
-export type WindowState = { maximized: boolean; pinned: boolean };
+export type WindowState = { maximized: boolean; pinned: boolean; compact?:boolean };
 export type UpdateState = {
   version: string;
   available: string | null;
