@@ -8,12 +8,12 @@ Os tiers para Grand Expedition seguem a [estratégia do Fubgun para 1.0](https:/
 
 ## Ilustrações
 
-Cold, Opulent e Moon são SVGs autorais do Regexile em `public/reference/expedition`. Os glifos planos usam fundo transparente e um halo discreto em CSS. A arte do Expedition Tablet já fazia parte do [registro de assets](../public/game-assets/SOURCES.md).
+Cold, Opulent e Moon são SVGs autorais do Regexile em `public/reference/expedition`. Os glifos planos usam fundo transparente e borda dourada sem halo na sequência. A arte do Expedition Tablet já fazia parte do [registro de assets](../public/game-assets/SOURCES.md).
 
 Cada glifo associa uma silhueta a uma runa da demonstração.
 
 - **Cold** usa facetas em branco neutro.
-- **Opulent** usa arcos em leque e brilho dourado.
+- **Opulent** usa arcos dourados em leque.
 - **Moon** combina um crescente e um feixe em branco neutro.
 
 As imagens servem de identificadores na demonstração. O guia de campo oferece footage da GGG para reconhecer os elementos no jogo.

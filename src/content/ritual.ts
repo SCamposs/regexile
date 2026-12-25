@@ -47,8 +47,8 @@ export const ritualGuide: FarmGuide = {
   difficulty: "Advanced",
   investment: "Low-entry, extra rerolls or Citadel setups",
   farmTypes: ["mechanic", "city"],
-  artwork: gameAssets.ritualAltar,
-  heroArtwork: gameAssets.headOfTheKing,
+  artwork: gameAssets.headOfTheKing,
+  heroArtwork: gameAssets.ritualAltar,
   flow: [
     { id: "key", label: "Acquire Head of the King" },
     { id: "waystone", label: "Prepare Waystones and read route options" },

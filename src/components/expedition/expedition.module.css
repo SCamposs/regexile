@@ -155,7 +155,7 @@
 .tierRunes li { display: grid; align-content: start; gap: .1rem; }
 .tierRunes strong { font-size: .86rem; }
 .tierRunes span { color: var(--text-secondary); font-size: .77rem; line-height: 1.4; }
-.tierArt { width: 3rem; height: 3rem; object-fit: contain; margin-inline-end: .25rem; filter: drop-shadow(0 0 7px rgb(228 193 108 / .6)); }
+.tierArt { width: 3rem; height: 3rem; object-fit: contain; margin-inline-end: .25rem; }
 .routing { margin-block: 1rem .8rem; }
 .routing p { margin-top: .3rem; max-width: 78ch; }
 
@@ -176,9 +176,8 @@
   object-fit: contain;
   border: 1px solid var(--gold);
   border-radius: 4px;
-  filter: drop-shadow(0 0 4px rgb(238 234 225 / .28));
 }
-.runeArt[data-tone="opulent"] { border-color: var(--gold-bright); filter: drop-shadow(0 0 5px rgb(228 193 108 / .55)); }
+.runeArt[data-tone="opulent"] { border-color: var(--gold-bright); }
 .inheritance { margin-top: .55rem; padding-top: .4rem; border-top: 1px solid var(--border-default); font-size: .76rem; }
 .inheritance > span { color: var(--text-secondary); }
 .inheritance ul { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin-top: .14rem; }
@@ -225,7 +224,7 @@
   .tierRunes { grid-template-columns: 1fr; gap: .42rem; }
   .tierArt { width: 2.3rem; height: 2.3rem; margin: 0; }
   .track { grid-template-columns: 1fr; gap: .4rem; }
-  .step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .45rem; }
+  .step { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr); gap: .45rem; }
   .stepHeading { grid-column: 1 / -1; }
   .stepRune, .inheritance { margin-top: 0; }
   .inheritance { border-top: 0; padding: 0 0 0 .5rem; border-inline-start: 1px solid var(--border-default); }
