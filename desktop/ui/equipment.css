@@ -1,7 +1,79 @@
 .equipment-workbench {
   container-type:inline-size;
   min-width:0;
+  display:grid;
+  gap:var(--space-4);
 }
+.gear-toolbar,.gear-switch,.gear-routes,.gear-sockets {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--space-2);
+}
+.gear-toolbar {
+  gap:10px var(--space-6);
+  font-size:.92rem;
+}
+.gear-switch {cursor:pointer;}
+.gear-switch:has([data-checked]) {color:var(--text-primary);}
+.gear-toolbar small {
+  color:var(--text-secondary);
+  margin-inline-start:auto;
+  overflow-wrap:anywhere;
+}
+.gear-routes {
+  gap:10px;
+  padding-bottom:var(--space-3);
+  border-bottom:1px solid var(--border-default);
+}
+.gear-routes .action[aria-pressed=true] {
+  border-color:var(--gold);
+  background:var(--gold-tint);
+}
+.gear-routes h3 {padding-right:4px;}
+.gear-routes .action:not([aria-pressed]):last-child {margin-left:auto;}
+.gear-advice {
+  display:grid;
+  gap:4px;
+  border-inline-start:2px solid var(--gold);
+  padding:4px 0 4px var(--space-3);
+  overflow-wrap:anywhere;
+}
+.gear-advice small {color:var(--gold-bright);}
+.gear-advice p,.focus-details {color:var(--text-secondary);white-space:pre-line;}
+.item-art {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:60px;
+  max-width:100%;
+  height:54px;
+}
+.item-art img {width:100%;height:100%;min-height:0;min-width:0;object-fit:contain;}
+.equipment-map .gear-accessories .item-art {width:44px;height:42px;}
+.equipment-map [data-position="belt"] .item-art {height:38px;}
+.equipment-inspector .item-art {width:84px;height:84px;}
+.equipment-inspector .item-art[data-shape="tall"] {height:104px;width:64px;}
+.equipment-inspector .item-art[data-shape="wide"] {height:60px;}
+.equipment-inspector .slot-art {width:54px;height:54px;}
+.gear-sockets {color:var(--text-secondary);font-size:.86rem;}
+.gear-rune {display:inline-flex;align-items:center;gap:6px;color:var(--text-primary);}
+.equipment-inspector .gear-rune :is(.item-art,.slot-art) {height:23px;width:23px;}
+.gear-popover {z-index:5;pointer-events:none;}
+.gear-hint {
+  display:grid;
+  gap:2px;
+  font-size:.84rem;
+  max-width:min(260px,90vw);
+  overflow-wrap:anywhere;
+  padding:8px 12px;
+  color:var(--text-secondary);
+  border:1px solid var(--border-strong);
+  border-radius:5px;
+  background:var(--surface-elevated);
+}
+.gear-hint strong {color:var(--text-primary);}
+.equipment-info .gear-shortfall {color:var(--error);}
 .equipment-columns {
   display:grid;
   grid-template-columns:minmax(300px, .94fr) minmax(0, 1.25fr);
@@ -30,6 +102,7 @@
   grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));
 }
 .equipment-map .gear-tile {
+  position:relative;
   grid-template-rows:auto auto 1fr;
   justify-items:center;
   align-items:start;
@@ -50,12 +123,33 @@
 .equipment-map .gear-tile[data-empty] .slot-art {color:var(--border-strong);}
 .equipment-map .gear-tile[data-position="belt"] {
   grid-template-rows:auto;
-  grid-template-columns: auto auto minmax(0,auto);
+  grid-template-columns: auto auto minmax(0,auto) auto auto;
   justify-content:center;
   align-items:center;
   gap:10px;
-  padding:4px 10px;
+  padding:4px 12px;
 }
+.gear-tile .gear-priority,.gear-routes .action>span {
+  display:grid;
+  place-items:center;
+  height:21px;
+  min-width:21px;
+  border-radius:50%;
+  padding:0 3px;
+  color:var(--canvas);
+  background:var(--gold-bright);
+  font-size:.8rem;
+  font-weight:700;
+}
+.equipment-map .gear-tile .gear-priority {
+  position:absolute;
+  top:5px;left:5px;
+  color:var(--canvas);
+  pointer-events:none;
+}
+.equipment-map .gear-tile .gear-match {font-size:.78rem;color:var(--text-secondary);}
+.equipment-map .gear-match[data-match="match"] {color:var(--success);}
+.equipment-map .gear-match:is([data-match="different"],[data-match="missing"]) {color:var(--gold-bright);}
 .equipment-workbench [data-rarity="rare"] {--gear-ink:#ebcc80;}
 .equipment-workbench [data-rarity="magic"] {--gear-ink:#a6b9f5;}
 .equipment-workbench [data-rarity="unique"] {--gear-ink:#e89e69;}
@@ -104,6 +198,7 @@
   gap:var(--space-3);
 }
 .equipment-inspector header svg {flex:none;}
+.equipment-inspector header>div {min-width:0;}
 .equipment-inspector header h3 {color:var(--gear-ink,var(--text-primary));font-size:1.15rem;}
 .equipment-inspector section {border-top:1px solid var(--border-default);padding-top:var(--space-2);}
 .equipment-inspector .equipment-info {display:flex;flex-wrap:wrap;color:var(--text-secondary);gap:4px 12px;font-size:.88rem;font-variant-numeric:tabular-nums;}
@@ -114,8 +209,13 @@
 .equipment-inspector dl>div {display:flex;justify-content:space-between;gap:10px;}
 .equipment-inspector dt {color:var(--text-secondary);}
 .equipment-inspector pre {font-size:.86rem;max-height:220px;overflow:auto;padding:10px;background:var(--surface-primary);}
-@container (max-width:470px) {
-  .equipment-pair:has(.equipment-inspector+.equipment-inspector) header svg {display:none;}
+@container (max-width:610px) {
+  .equipment-pair:has(.equipment-inspector+.equipment-inspector) header {
+    display:grid;justify-items:start;align-content:start;gap:var(--space-2);
+  }
+  .equipment-pair:has(.equipment-inspector+.equipment-inspector) header .item-art {
+    height:72px;width:72px;
+  }
 }
 @container (max-width:365px) {
   .equipment-pair {grid-auto-flow:row;}
@@ -125,10 +225,17 @@
   .equipment-map .gear-paperdoll,.equipment-map .gear-accessories {gap:8px;}
   .equipment-map .gear-tile {padding:7px 4px;}
   .equipment-map .slot-art {width:32px;height:32px;}
+  .equipment-map .gear-tile .item-art {height:42px;width:42px;}
+  .equipment-map .gear-tile[data-position="belt"] {display:flex;flex-wrap:wrap;padding:4px 25px;}
   .equipment-map .gear-tile > strong {font-size:.83rem;}
 }
 @container (max-width:670px) {
   .equipment-columns {grid-template-columns:minmax(0,1fr);}
+  .equipment-pane {scroll-margin-block:var(--space-4);}
+}
+@container (min-width:671px) {
+  .equipment-pane {position:sticky;top:var(--space-3);}
+  .equipment-workbench .gear-back {display:none;}
 }
 @media (prefers-reduced-motion:reduce) {
   .equipment-map .gear-tile {transition:none;}

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@base-ui/react/button";
-import { ClipboardPaste } from "lucide-react";
+import { Switch } from "@base-ui/react/switch";
+import { ArrowUp, ClipboardPaste } from "lucide-react";
 import { Disclosure } from "../../src/components/disclosure";
 import type { EquipmentResponse } from "../../src/companion/inspection";
 import { compatibleItem, itemFacts } from "../../src/domain/items";
 import { ChoiceSelect, Textarea } from "./controls";
 import { request, type BuildAnalysis, type BuildComparison } from "./protocol";
-import { EquippedGear, slotLabel, ItemInspector, type Gear } from "./equipped-gear";
+import { EquippedGear, slotLabel, ItemInspector, FocusInspector, type Gear } from "./equipped-gear";
+import { ItemImages, useCandidateArt } from "./item-art";
+import type { Act } from "./sections";
+import type { BuildFocus } from "../../src/companion/build-focus";
 import { SaveUpgrade } from "./build-history";
 import { recall, remember } from "./session";
 
@@ -69,30 +73,67 @@ function suggestSlot(raw:string) {
 
 type GearProps={
   analysis:BuildAnalysis;disabled:boolean;slotRequest?:{slot:string;visit:number};
+  act:Act;gearPlanId?:string;focus?:BuildFocus;active?:boolean;
 };
 
 export function GearCompare(props:GearProps) {
   return <EquipmentView key={props.slotRequest?.visit} {...props}/>;
 }
 
-function EquipmentView({analysis,disabled,slotRequest}:GearProps) {
+function Preference({label,checked,disabled,change}:{label:string;checked:boolean;disabled?:boolean;change(value:boolean):void}) {
+  return <label className="gear-switch">
+    <Switch.Root className="mcp-switch" aria-label={label} checked={checked} disabled={disabled} onCheckedChange={change}>
+      <Switch.Thumb className="mcp-switch-thumb"/>
+    </Switch.Root>{label}
+  </label>;
+}
+
+function Candidate({slot,raw,analysis,comparison}:{slot:string;raw:string;analysis:BuildAnalysis;comparison?:BuildComparison}) {
+  const art=useCandidateArt(raw);
+  return <ItemInspector gear={{slot,description:raw,art}} caption="Proposta" level={analysis.level}
+    metrics={comparison?.after} partial={comparison?.unmodelledSlots?.includes(slot)}/>;
+}
+
+function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,active=true}:GearProps) {
   const {profileId,importedAt,effectiveRevision}=analysis;
   const [selection,setSelection]=useState<string|undefined>(()=>
     slotRequest?.slot??recall(profileId,"slot",(value):value is string=>typeof value==="string"));
   const [preview,setPreview]=useState<string>();
-  const [source,setSource]=useState<EquipmentResponse>();
+  const [response,setResponse]=useState<{scope:string;data:EquipmentResponse}>();
+  const [reload,setReload]=useState(0);
+  const [preference,setPreference]=useState<boolean>();
+  const [saving,setSaving]=useState(false);
+  const [compareFocus,setCompareFocus]=useState(false);
+  const [confirmClear,setConfirmClear]=useState(false);
+  const scope=JSON.stringify([profileId,effectiveRevision,gearPlanId,focus?.equipment]);
+  const source=response?.scope===scope?response.data:undefined;
+  const images=preference??source?.imagesEnabled??true;
   const [unavailable,setUnavailable]=useState(false);
   const [raw,setRaw]=useState("");
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   const [comparison,setComparison]=useState<BuildComparison>();
   const serial=useRef(0);
+  const pane=useRef<HTMLDivElement>(null);
+  const returnTo=useRef<HTMLElement|null>(null);
   const slots=analysis.gear.map(item=>({value:item.slot,label:slotLabel(item.slot)}));
   const gear:Gear[]=analysis.gear.map(g=>({...g,item:source?.items.find(i=>i.slot===g.slot)}));
   for(const item of source?.items??[]) {
     if(!gear.some(g=>g.slot===item.slot)) gear.push({slot:item.slot,description:item.name??"",corrected:item.corrected,item});
   }
-  const selected=gear.find(g=>g.slot===selection)??gear[0];
+  const priorities=source?.priorities??[];
+  const targets=source?.focusGear??[];
+  const withFocus=compareFocus && targets.length>0;
+  function entry(slot:string) {
+    const existing=gear.find(g=>g.slot===slot);
+    if(existing)return existing;
+    const absent:Gear={slot,description:"",absent:true};
+    gear.push(absent);
+    return absent;
+  }
+  if(withFocus)for(const target of targets)entry(target.slot).target=target;
+  for(const priority of priorities)entry(priority.slot).priority=priority;
+  const selected=gear.find(g=>g.slot===selection)??gear.find(g=>g.priority?.priority===1)??gear[0];
   const shown=gear.find(g=>g.slot===preview)??selected;
   const slot=selected?.slot;
   const comparable=slots.some(s=>s.value===slot);
@@ -100,17 +141,29 @@ function EquipmentView({analysis,disabled,slotRequest}:GearProps) {
   useEffect(()=>{
     if(!preview)return;
     const close=(event:KeyboardEvent)=>{if(event.key==="Escape")setPreview(undefined);};
-    document.addEventListener("keydown",close);
-    return ()=>document.removeEventListener("keydown",close);
+    window.addEventListener("keydown",close,true);
+    return ()=>window.removeEventListener("keydown",close,true);
   },[preview]);
 
   useEffect(()=>{
+    if(!active)return;
     let live=true;
     void request<EquipmentResponse>("build.equipment",{profileId,importedAt,effectiveRevision}).then(data=>{
-      if(live) setSource(data);
+      if(live){setResponse({data,scope});setUnavailable(false);setPreference(undefined);}
     },()=>{if(live)setUnavailable(true);});
     return ()=>{live=false;};
-  },[profileId,importedAt,effectiveRevision]);
+  },[profileId,importedAt,effectiveRevision,scope,reload,active]);
+
+  async function changeImages(enabled:boolean) {
+    setSaving(true);setPreference(enabled);setError("");
+    try {
+      await request("build.artPreference",{profileId,effectiveRevision,enabled});
+      setReload(n=>n+1);
+    } catch {
+      setPreference(undefined);
+      setError("Não foi possível salvar a preferência de imagens.");
+    } finally {setSaving(false);}
+  }
 
   useEffect(()=>{
     if(selection)remember(profileId,"slot",selection);
@@ -126,6 +179,16 @@ function EquipmentView({analysis,disabled,slotRequest}:GearProps) {
   function select(value:string){
     if(value!==slot) resetResult();
     setSelection(value);
+  }
+  function inspect(value:string) {
+    select(value);
+    const view=pane.current;
+    if(!view||!view.parentElement||view.parentElement.clientWidth>670)return;
+    returnTo.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    requestAnimationFrame(()=>{
+      view.querySelector<HTMLElement>(".gear-back")?.focus({preventScroll:true});
+      view.scrollIntoView({block:"start"});
+    });
   }
   function updateRaw(value:string) {
     setRaw(value);
@@ -153,11 +216,39 @@ function EquipmentView({analysis,disabled,slotRequest}:GearProps) {
       if(serial.current===attempt)setError(error instanceof Error ? error.message : "Não foi possível simular a troca.");
     } finally { if(serial.current===attempt)setLoading(false); }
   }
-  return <div className="equipment-workbench">
+  return <ItemImages profileId={profileId} effectiveRevision={effectiveRevision} enabled={images&&active&&!!source}>
+    <div className="equipment-workbench">
+    <div className="gear-toolbar">
+      <Preference label="Imagens oficiais" checked={images} disabled={!source||saving||disabled} change={enabled=>void changeImages(enabled)}/>
+      {targets.length>0&&<Preference label="Comparar com a referência" checked={withFocus} change={enabled=>{
+        setCompareFocus(enabled);setPreview(undefined);
+      }}/>}
+      {withFocus&&<small>{focus?.label} · {targets.filter(t=>t.status==="match").length}/{targets.length} correspondem</small>}
+    </div>
+    {!!priorities.length&&<div className="gear-routes">
+      <h3>Prioridades</h3>
+      {priorities.map(p=><Button key={p.slot} className="action" aria-pressed={p.slot===slot}
+        onClick={()=>inspect(p.slot)}><span>{p.priority}</span>{slotLabel(p.slot)}</Button>)}
+      {gearPlanId&&(confirmClear?<><Button className="action" disabled={disabled}
+        onClick={()=>void act("characterClearGearPlan",{profileId,effectiveRevision,id:gearPlanId}).then(()=>setConfirmClear(false))}>Confirmar remoção</Button>
+        <Button className="action" onClick={()=>setConfirmClear(false)}>Cancelar</Button></>:
+        <Button className="action" disabled={disabled} onClick={()=>setConfirmClear(true)}>Remover prioridades</Button>)}
+    </div>}
     <div className="equipment-columns">
       <EquippedGear gear={gear} emptySlots={source?.emptySlots??[]} weaponSet={analysis.weaponSet}
-        selected={slot} onSlot={select} onPreview={setPreview}/>
-      <div className="equipment-pane">
+        selected={slot} onSlot={inspect} onPreview={setPreview}/>
+      <div className="equipment-pane" ref={pane}>
+        <Button className="action gear-back" onClick={()=>{
+          const target=returnTo.current?.isConnected?returnTo.current:
+            pane.current?.parentElement?.querySelector<HTMLElement>(".gear-tile[aria-pressed=true]");
+          target?.focus({preventScroll:true});
+          target?.scrollIntoView({block:"center"});
+        }}><ArrowUp size={15} aria-hidden/>Voltar aos itens</Button>
+        {shown?.priority&&<section className="gear-advice">
+          <small>Prioridade {shown.priority.priority} · {shown.priority.strategy==="focus"?"Seguir referência":"Alternativa independente"}</small>
+          <h3>{shown.priority.upgrade}</h3>
+          <p>{shown.priority.reason}</p>
+        </section>}
         <section className="equipment-actions" aria-labelledby="compare-gear">
           <form onSubmit={event=>void submit(event)}>
             <div className="section-heading">
@@ -186,11 +277,13 @@ function EquipmentView({analysis,disabled,slotRequest}:GearProps) {
         </section>
         {comparison&&shown===selected&&<Result comparison={comparison} skill={analysis.skill}/>}
         {shown&&<div className="equipment-pair">
-          <ItemInspector gear={shown} key={shown.slot} caption={shown===selected?"Atual":"Prévia"}
-            partial={analysis.unmodelledSlots?.includes(shown.slot)}/>
-          {candidate&&slot&&comparable&&shown===selected&&<ItemInspector gear={{slot,description:candidate}} caption="Proposta"/>}
+          {shown.absent?<p>{slotLabel(shown.slot)} · {source?.emptySlots.includes(shown.slot)?"Vazio":"Sem dados"}</p>:
+            <ItemInspector gear={shown} key={shown.slot} caption={shown===selected?"Atual":"Prévia"} level={analysis.level}
+              metrics={analysis.metrics} partial={analysis.unmodelledSlots?.includes(shown.slot)}/>}
+          {candidate&&slot&&comparable&&shown===selected?<Candidate slot={slot} raw={candidate} analysis={analysis} comparison={comparison}/>:
+            shown.target&&<FocusInspector target={shown.target}/>}
         </div>}
       </div>
     </div>
-  </div>;
+  </div></ItemImages>;
 }

@@ -7,6 +7,38 @@ import { z } from "zod";
 import { POB_INPUT_BYTES } from "../domain/pob/xml";
 
 export const pobName = z.string().trim().regex(/^[a-zA-Z0-9_]{1,48}$/);
+const artLimit=96;
+const dimension=z.int().min(1).max(4);
+const itemId=z.string().regex(/^[\da-fA-F]{64}$/);
+// Keep the CDN URL opaque. Never follow URLs from item text, credentials,
+// other hosts, traversal paths, or arbitrary query parameters.
+export const pobArtItem=z.strictObject({
+  id:itemId,parentId:itemId.optional(),socket:z.int().min(0).max(31).optional(),
+  socketBase:z.string().max(96).regex(/^[A-Za-z][A-Za-z0-9 '-]+$/).optional(),
+  icon:z.string().max(1024).regex(/^https:\/\/web\.poecdn\.com\/(?:gen\/)?image\/(?:[\w./~+'()=!-]|%20|%27)+\.png(?:\?(?:w|h|scale)=\d(?:&(?:w|h|scale)=\d){0,2})?$/)
+    .refine(url=>!url.includes("..")&&!url.includes("/./")&&!url.slice(8).includes("//")),
+  w:dimension,h:dimension,
+}).refine(item=>(item.parentId===undefined)===(item.socket===undefined) && item.parentId!==item.id &&
+  (item.socketBase===undefined || item.parentId!==undefined));
+export const pobArt=z.array(pobArtItem).max(artLimit);
+export type PobArt=z.infer<typeof pobArt>;
+
+function cleanArt(raw:unknown):PobArt|undefined {
+  if(!Array.isArray(raw)||raw.length>artLimit) return;
+  const unique=new Map<string,PobArt[number]|null>();
+  for(const item of raw) {
+    const result=pobArtItem.safeParse(item);
+    if(!result.success) continue;
+    const {id,icon,w,h,parentId,socket}=result.data;
+    const old=unique.get(id);
+    if(old===undefined) unique.set(id,result.data);
+    else if(old && (old.icon!==icon || old.w!==w || old.h!==h || old.parentId!==parentId || old.socket!==socket ||
+      old.socketBase!==result.data.socketBase))
+      unique.set(id,null);
+  }
+  const valid=[...unique.values()].filter(entry=>entry!==null);
+  return valid.length ? valid : undefined;
+}
 const key = z.string().regex(/^[a-f0-9]{64}$/);
 const rendezvous = z.strictObject({version:z.literal(1),port:z.number().int().min(1024).max(65535),
   key,expires:z.number().int()});
@@ -20,7 +52,7 @@ const messages = {
 const incoming = z.union([
   z.strictObject({error:z.enum(["unsupported-name","sign-in","lookup-failed","wrong-character","export-failed"])}),
   z.strictObject({name:pobName,league:z.string().min(1).max(100),code:z.string().min(1)
-    .max(POB_INPUT_BYTES).regex(/^[A-Za-z0-9_-]+={0,2}$/)}),
+    .max(POB_INPUT_BYTES).regex(/^[A-Za-z0-9_-]+={0,2}$/),art:z.unknown().optional()}),
 ]);
 
 export class PobLinkError extends Error {}
@@ -39,19 +71,24 @@ export async function pobDirectory() {
   return folder;
 }
 
-async function parseReply(request:IncomingMessage) {
+async function parseReply(request:IncomingMessage, includeArt:boolean) {
   let size=0;
+  const limit=POB_INPUT_BYTES+512+(includeArt ? 128*1024 : 0);
   const chunks:Buffer[]=[];
   for await (const chunk of request) {
     size+=chunk.length;
-    if (size>POB_INPUT_BYTES+512) throw new PobLinkError("A build do PoB2 excede o limite local.");
+    if (size>limit) throw new PobLinkError("A build do PoB2 excede o limite local.");
     chunks.push(chunk);
   }
-  return incoming.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+  const result=incoming.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+  if("error" in result) return result;
+  const {art:raw,...snapshot}=result;
+  const art=includeArt ? cleanArt(raw) : undefined;
+  return art ? {...snapshot,art} : snapshot;
 }
 
-type Snapshot = { name:string; league:string; code:string };
-type Background = { helper:string; executable:string; interactive?:boolean; signal?:AbortSignal };
+type Snapshot = { name:string; league:string; code:string; art?:PobArt };
+type Background = { helper:string; executable:string; interactive?:boolean; signal?:AbortSignal; includeArt?:boolean };
 
 async function openAuthorization(helper:string,address:string) {
   const url=new URL(address);
@@ -73,6 +110,7 @@ async function openAuthorization(helper:string,address:string) {
 
 export async function refreshFromPob(name:string, timeoutMs=30_000, background?:Background):Promise<Snapshot> {
   const character=pobName.parse(name);
+  const includeArt=background?.includeArt===true;
   const directory=await pobDirectory();
   const ticket=join(directory,background ? "pob-background-request.json" : "pob-request.json");
   const secret=randomBytes(32).toString("hex");
@@ -104,7 +142,7 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
     }
     if(request.method==="GET" && request.url==="/request" && !claimed) {
       claimed=true;
-      response.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({version:1,name:character}));
+      response.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({version:1,name:character,art:includeArt||undefined}));
       return;
     }
     if(request.method!=="POST" || request.url!=="/reply" || !claimed || replied) {
@@ -112,7 +150,7 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
       return;
     }
     replied=true;
-    void parseReply(request).then(result=>{
+    void parseReply(request,includeArt).then(result=>{
       response.writeHead(204).end();
       if("error" in result) fail(new PobLinkError(messages[result.error]));
       else if(result.name!==character) fail(new PobLinkError(messages["wrong-character"]));

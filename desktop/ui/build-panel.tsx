@@ -44,7 +44,7 @@ function reason(error: unknown) {
 
 type PanelProps={
   active: Character|null; act: Act; busy: boolean; notice?: string; pobConfigured:boolean; analysisEnabled:boolean;
-  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; compact:boolean;
+  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; gearPlanId?:string; compact:boolean;
   destination?:BuildDestination;onNavigate(destination:BuildDestination):void;onSetup(tab:SetupTab):void;
 };
 
@@ -56,7 +56,7 @@ export function BuildPanel(props:PanelProps) {
     </section>;
 }
 
-function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, compact, destination, onNavigate, onSetup }: PanelProps & {active:Character}) {
+function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, gearPlanId, compact, destination, onNavigate, onSetup }: PanelProps & {active:Character}) {
   const [skillKey, setSkill] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [selectedTab,setSelectedTab]=useState<string>(()=>recall(active.id,"tab",(value):value is string=>
@@ -171,7 +171,8 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
           </>}
         </Tabs.Panel>
         <Tabs.Panel value="gear" className="build-panel" keepMounted>
-          {analysis && <GearCompare key={key} analysis={analysis} disabled={busy} slotRequest={slotRequest?.key===key?slotRequest:undefined} />}
+          {analysis && <GearCompare key={key} analysis={analysis} disabled={busy} slotRequest={slotRequest?.key===key?slotRequest:undefined}
+            focus={active.focus} active={selectedTab==="gear"} gearPlanId={gearPlanId} act={act}/>}
         </Tabs.Panel>
         <Tabs.Panel value="history" className="build-panel">
           <BuildHistory active={active} disabled={busy} analysis={analysis??null}/>

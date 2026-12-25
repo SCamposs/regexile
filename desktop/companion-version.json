@@ -1,8 +1,8 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "highlights": [
-    "Equipamento com inspeção por slot, comparação lado a lado e itens salvos para recalcular após uma importação.",
-    "Histórico por personagem, navegação rápida, modo compacto e retomada da árvore.",
-    "O MCP compara a referência e simula conjuntos de itens, gemas e rotas de passivas. Ajustes mostra o catálogo disponível e a descoberta pelo túnel."
+    "Equipamentos, joias e runas com as imagens da importação do PoB2. Os vetores continuam disponíveis se a imagem faltar ou estiver desativada.",
+    "Compare o equipamento com a referência e inspecione encaixes, requisitos e mudanças nas métricas da build.",
+    "Autorize a IA a marcar prioridades de equipamento no Companion pelo MCP local ou remoto, sem trocar os itens do personagem."
   ]
 }

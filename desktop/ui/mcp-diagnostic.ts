@@ -8,7 +8,7 @@ const list=(names:string[])=>names.join(", ");
 // Include only fixed labels, counts and known public tool names in copyable text.
 // Never forward command lines, transport errors, profiles or tunnel identifiers.
 export function describeMcp(version:string, catalog:Catalog|undefined, remote:RemoteMcpState|undefined,
-  state:Pick<CharacterState,"analysisEnabled"|"refreshEnabled"|"passivePlanEnabled"|"editingEnabled">) {
+  state:Pick<CharacterState,"analysisEnabled"|"refreshEnabled"|"passivePlanEnabled"|"gearPlanEnabled"|"editingEnabled">) {
   const connected=remote?.phase==="connected" && remote.polling && remote.runtimeReady && remote.processRunning;
   const observed=connected && remote.discovered ? remote.observedTools : undefined;
   const missing=treeTools.filter(name=>!catalog?.local.includes(name) || !catalog.remote.includes(name));
@@ -31,6 +31,7 @@ export function describeMcp(version:string, catalog:Catalog|undefined, remote:Re
     "Propostas locais · "+enabled(state.editingEnabled),
     "Atualização · "+enabled(state.refreshEnabled),
     "Gravação do plano · "+enabled(state.passivePlanEnabled),
+    "Sugestões de equipamento · "+enabled(state.gearPlanEnabled),
     ...treeTools.map(name=>[name,catalog?.local.includes(name)?"local":"",catalog?.remote.includes(name)?"remoto":"",
       observed?.includes(name)?"descoberto":""].filter(Boolean).join(" · ")),
   ]).join("\n");

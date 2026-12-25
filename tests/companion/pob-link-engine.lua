@@ -14,9 +14,14 @@ local function test()
 	local main = assert(__mainObject__.main)
 	local before = assert(live:SaveDB("code"))
 	local activeMode, activeBuild, itemTab, latestSpec = main.mode, main.modes.BUILD, live.itemsTab, live.spec
+	local helmetId, helmetIcon = string.rep("a1",32), "https://web.poecdn.com/gen/image/fixture/helmet.png"
 	local character = {
 		name="QA_One", league="Standard", level=42, class="Ranger",
 		equipment={{inventoryId="Helm",name="Synthetic Hood",baseType="Shabby Hood",typeLine="Shabby Hood",
+			id=helmetId,icon=helmetIcon,w=2,h=2,
+			sockets={{type="rune"},{type="rune"}},
+			socketedItems={{baseType="Iron Rune",id=string.rep("bc",32),w=1,h=1,socket=1,
+				icon="https://web.poecdn.com/image/Art/2DItems/IronRune.png"}},
 			frameType=2,ilvl=42,identified=true,explicitMods={"+35 to maximum Life"}}},
 		jewels={}, skills={},
 		passives={jewel_data={}, hashes={}, specialisations={}, skill_overrides={}, quest_stats={}, mastery_effects={}},
@@ -66,10 +71,24 @@ local function test()
 	local response = json.decode(calls[2].body)
 	assert(response.name==character.name and response.league==character.league
 		and type(response.code)=="string", calls[2].body)
+	assert(response.art == nil, "An old Companion requested code only")
+	-- A new Companion can opt in without changing the XML input or open build.
+	ticket = json.encode({version=1,port=14001,key=string.rep("b",64),expires=os.time()+45})
+	GetTime = function() return 1000 end
+	fakeLaunch:OnFrame()
+	fakeLaunch.subScripts[3].callback(true,json.encode({version=1,name=character.name,art=true}))
+	local enriched = json.decode(calls[4].body)
+	assert(queries==2 and #enriched.art==2)
+	local art = enriched.art[1]
+	assert(art.id==helmetId and art.icon==helmetIcon and art.w==2 and art.h==2)
+	assert(art.name==nil and art.explicitMods==nil and art.inventoryId==nil)
+	local rune = enriched.art[2]
+	assert(rune.id==string.rep("bc",32) and rune.parentId==helmetId)
+	assert(rune.socket==1 and rune.socketBase=="Iron Rune" and rune.baseType==nil)
 	io.open, os.getenv, GetTime, LaunchSubScript = oldOpen, oldEnv, oldTime, oldLaunch
 	main.api.DownloadCharacter = oldDownload
 	assert(live:SaveDB("code") == before, "The delegated refresh changed the open build")
-	io.write(response.code)
+	io.write(enriched.code)
 end
 local ok, message = xpcall(test, debug.traceback)
 if not ok then io.stderr:write(tostring(message), "\n"); error("fixture failed") end

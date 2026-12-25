@@ -123,7 +123,7 @@ try {
             data={ok:true,version,local:tools,remote:tools};
           } else if (action.startsWith("updates.")) {
             if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
-            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.6.0",highlights:["Uma novidade da próxima versão."]};
+            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.8.0",highlights:["Uma novidade da próxima versão."]};
             if(action === "updates.install") {
               updateState={...updateState,phase:"downloading",progress:40};
               window.emit({event:"updates",data:updateState});
@@ -160,6 +160,9 @@ try {
             data = state;
           } else if (action === "characterPassivePlanAccess") {
             state = { ...state, passivePlanEnabled:payload.enabled };
+            data = state;
+          } else if (action === "characterGearPlanAccess") {
+            state = { ...state, gearPlanEnabled:payload.enabled };
             data = state;
           } else if (action === "characterClearPassivePlan") {
             state = { ...state, passivePlan:null };
@@ -208,7 +211,7 @@ try {
             };
           } else if(action==="build.equipment") {
             data={ok:true,emptySlots:[],items:[{slot:"Helmet",name:"Test Hat",runeSlots:[],raw:"Rarity: Rare\nTest Hat\nShabby Hood",
-              details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[]}}]};
+              details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[],ranges:[]}}]};
           } else if(action==="history.save"){
             upgrades=[{...payload,id:"upgrade",importedAt:at,label:"Novo elmo"}];
           } else if(action==="history.remove"){
@@ -273,6 +276,8 @@ try {
   await page.locator('[role="switch"][aria-labelledby="mcp-activate"][aria-checked="true"]').waitFor();
   await page.getByRole("switch",{name:"Atualização pelo MCP"}).click();
   await page.locator('[role="switch"][aria-labelledby="mcp-refresh-title"][aria-checked="true"]').waitFor();
+  await page.getByRole("switch",{name:"Sugestões de equipamento"}).click();
+  await page.locator('[role="switch"][aria-labelledby="mcp-gear-title"][aria-checked="true"]').waitFor();
   await page.getByRole("button",{name:"Configurar no Codex"}).click();
   await page.getByText(/mcp_servers.regexile_character/).waitFor();
   const remote = page.getByRole("region", { name:"MCP remoto" });
@@ -578,9 +583,9 @@ try {
     assert.ok(gap>=12,`Novidades and periodic checks are only ${gap}px apart at ${width}px`);
   }
   await updater.screenshot({path:resolve(out,"update-settings.png")});
-  const upgrade=page.getByRole("button",{name:"Nova versão 1.6.0 disponível"});
+  const upgrade=page.getByRole("button",{name:"Nova versão 1.8.0 disponível"});
   await upgrade.click();
-  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.6.0?"});
+  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.8.0?"});
   await confirm.getByText(/reiniciar assim que/).waitFor();
   await confirm.getByText("Uma novidade da próxima versão.").waitFor();
   await confirm.screenshot({path:resolve(out,"update-confirmation.png")});
@@ -590,7 +595,7 @@ try {
   await confirm.getByRole("button",{name:"Atualizar e reiniciar"}).click();
   await confirm.getByRole("progressbar",{name:"Progresso do download"}).waitFor();
   await confirm.getByText("Reiniciando o Companion…").waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.6.0"}]);
+  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.8.0"}]);
   // Simulate a fresh renderer seeing the successful update receipt at startup.
   await page.reload();
   await page.getByRole("button",{name:"Novo personagem"}).waitFor();

@@ -206,6 +206,7 @@ function App() {
                   compact={compact} destination={destination && destination.profile===active?.id?destination.target:undefined} onNavigate={toBuild} onSetup={toSetup}
                   pobConfigured={state.pobConfigured===true} analysisEnabled={state.analysisEnabled===true}
                   passivePlan={state.passivePlan} passivePlanEnabled={state.passivePlanEnabled===true}
+                  gearPlanId={state.gearPlanId}
                 />
               </Tabs.Panel>
               <Tabs.Panel className="tab-panel" value="setup">

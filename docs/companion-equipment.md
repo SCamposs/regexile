@@ -8,9 +8,15 @@ Para simular uma troca, cole o texto em inglês de um item identificado. O Compa
 
 ## Origem das imagens
 
-A [referência da GGG](https://www.pathofexile.com/developer/docs/reference) documenta os campos de ícone e dimensões de um item. A ponte atual importa um snapshot do PoB2. O modelo em `src/domain/pob/types.ts` conserva texto, atributos e faixas de modificadores, sem um catálogo de URLs oficiais estáveis por base, variante ou item único. Também não identificamos nesse fluxo uma autorização de redistribuição de um catálogo de arte. Consulte as [orientações da GGG](https://www.pathofexile.com/developer/docs) antes de integrar outra fonte.
+A partir da 1.7, use **Atualizar e reavaliar** para obter imagens. A ponte local preserva o identificador, o ícone e as dimensões dos [itens da importação do PoB2](https://www.pathofexile.com/developer/docs/reference). A atualização do MCP usa a mesma ponte. Os dados visuais ficam associados à última importação do perfil, fora do código exportado e das respostas do MCP. O PoB2 continua responsável pelo login. A distribuição do Companion não inclui um catálogo de arte da GGG.
 
-Os glifos vetoriais em `desktop/ui/slot-art.tsx` são desenhos originais do Regexile. São distribuídos com a versão do Companion e funcionam offline. Representam a posição de equipamento, com símbolos de categoria para bases conhecidas como arcos e aljavas segundo `src/domain/item-classes.json`. A cor e o texto indicam a raridade informada. Os desenhos não identificam uma variante específica. Nenhum nome, descrição ou URL de item é enviado a um serviço de imagens.
+Em **Equipamento**, o controle **Imagens oficiais** permite desativar a busca e o uso de imagens no perfil. Quando ativo, o Companion consulta apenas os PNGs do domínio `web.poecdn.com` associados à importação. O provedor recebe o endereço IP e o caminho da imagem. O pedido não inclui cookies, nome da conta, ficha ou credenciais. O cache local em `%LOCALAPPDATA%\Regexile\Companion\item-art-v1` tem limite de 32 MiB e expiração de 30 dias. A opção desativada não apaga arquivos já armazenados.
+
+O quadro associa equipamentos e joias pelo identificador individual preservado pelo PoB2. Para runas, exige a peça correta e o nome do encaixável. Para candidatos e referências, a reutilização é restrita a únicos reconhecidos por nome e base sem variante ambígua na importação. Um item corrigido, sem imagem identificável, indisponível ou ainda carregando usa os desenhos originais de `desktop/ui/slot-art.tsx`. Os vetores indicam a categoria ou o slot. Consulte as [orientações da GGG](https://www.pathofexile.com/developer/docs) antes de integrar outra fonte.
+
+## Comparações e prioridades
+
+Selecione uma peça para fixar a inspeção. Compare o texto de outro item para calcular a troca no PoB2. A comparação com o foco usa os itens da etapa correspondente, sem tratar semelhança com o guia como ganho calculado. Reimporte referências anteriores à 1.7 se faltarem dados detalhados. Autorize sugestões de equipamento em Ajustes para receber prioridades pela IA. A ordem é uma recomendação e não altera o equipamento.
 
 ## Verificação
 

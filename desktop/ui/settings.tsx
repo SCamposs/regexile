@@ -123,6 +123,9 @@ export function Setup({state,act,busy,updates,initialTab="general"}:{
         <Permission id="mcp-plan-title" title="Sugestões na árvore" checked={state.passivePlanEnabled} disabled={disabled}
           description="Permite salvar um plano no Companion sem alocar pontos no jogo. Desativado, só permite consultar e simular."
           onChange={enabled=>void act("characterPassivePlanAccess",{enabled})} />
+        <Permission id="mcp-gear-title" title="Sugestões de equipamento" checked={state.gearPlanEnabled} disabled={disabled}
+          description="Permite destacar prioridades na aba Equipamento. Nenhum item será trocado."
+          onChange={enabled=>void act("characterGearPlanAccess",{profileId:state.activeId,enabled})} />
       </section>
       <RemoteMcp active={state.active} diagnostics={remote=><Diagnostic state={state} remote={remote} />} />
     </Tabs.Panel>

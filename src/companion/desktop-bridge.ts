@@ -1,4 +1,5 @@
 import { equipment, catalog } from "./inspection";
+import { artworkRequest } from "./item-art";
 import { buildHistory } from "./history";
 import { CharacterError, characterCommand, currentRecommendation, localBuildChanges } from "./character-state";
 import { join } from "node:path";
@@ -43,6 +44,7 @@ async function main() {
   const input=JSON.parse(await request()) as {action?:string};
   if(cancellable && input.action!=="pobManagedRefresh") throw new Error("Invalid import action");
   if(input?.action==="build.equipment") return equipment(input);
+  if(input?.action==="build.art" || input?.action==="build.artLookup") return artworkRequest(input);
   if(input?.action==="build.history") return buildHistory(input);
   if(input?.action==="mcp.catalog") return catalog();
   if(input?.action==="recommendations.read") return {ok:true,...await currentRecommendation()};
@@ -68,7 +70,7 @@ async function main() {
         throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
       if(!latest.active.pobCharacter) await characterCommand({action:"characterPobLink",profileId,name:name.data});
     }
-    return {...await characterCommand({action:"characterPobImport",profileId,name:name.data,expected:state.active.effectiveRevision,text:result.code}),pobConfigured:true};
+    return {...await characterCommand({action:"characterPobImport",profileId,name:name.data,expected:state.active.effectiveRevision,text:result.code,art:result.art}),pobConfigured:true};
   }
   if(input?.action==="pobRefresh") {
     const {profileId}=z.strictObject({action:z.literal("pobRefresh"),profileId:z.uuid()}).parse(input);
@@ -77,7 +79,7 @@ async function main() {
       throw new CharacterError("Vincule o nome exato do personagem antes de atualizar.");
     const selected=state.active.pobCharacter;
     const result=await refreshFromPob(selected);
-    return {...await characterCommand({action:"characterPobImport",profileId,name:selected,expected:state.active.effectiveRevision,text:result.code}),
+    return {...await characterCommand({action:"characterPobImport",profileId,name:selected,expected:state.active.effectiveRevision,text:result.code,art:result.art}),
       pobNotice:"Referência atualizada pelo PoB2."};
   }
   if(input?.action==="build.analysis" || input?.action==="build.compare" || input?.action==="build.tree")

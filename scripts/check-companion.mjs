@@ -161,8 +161,8 @@ try {
   }
   const created=request({action:"characterCreate",label:"Deadeye Sintética"});
   const catalog=request({action:"mcp.catalog"});
-  assert.equal(catalog.local.length,23);
-  assert.equal(catalog.remote.length,18);
+  assert.equal(catalog.local.length,24);
+  assert.equal(catalog.remote.length,19);
   assert.ok(catalog.remote.includes("simulate_passive_plan"));
   assert.ok(!catalog.remote.includes("get_build_history"));
   assert.equal(created.accessEnabled,false);
@@ -172,7 +172,7 @@ try {
   }));
   assert.deepEqual(await checkDiscovery(client),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
-    "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",...contextTools,"get_build_history",
+    "propose_build_undo","analyze_current_build","simulate_gear_swap","publish_build_recommendations",...contextTools,"get_build_history","publish_gear_priorities",
   ]);
   const read=async()=> (await client.callTool({name:"get_current_character",arguments:{}})).structuredContent;
   assert.equal((await read()).access,"disabled");
@@ -291,13 +291,27 @@ try {
   }));
   assert.deepEqual(await checkDiscovery(remotePlanClient),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan",
-    "get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools,
+    "get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools,"publish_gear_priorities",
   ]);
   const search=await remotePlanClient.callTool({name:"search_passive_nodes",arguments:{query:`#${node.nodeId}`}});
   assert.ok(!search.isError,search.content[0]?.text);
   const remoteResult=JSON.parse(search.content[0].text);
   assert.equal(remoteResult.canPublishPlan,true);
   assert.equal(remoteResult.nodes[0].id,node.nodeId);
+  const postGear=()=>remotePlanClient.callTool({name:"publish_gear_priorities",arguments:{
+    revision:remoteResult.revision,strategy:"independent",gear:[{slot:"Helmet",upgrade:"Mais vida",reason:"Teste do elmo."}],
+  }});
+  assert.equal((await postGear()).isError,true);
+  request({action:"characterGearPlanAccess",profileId:created.activeId,enabled:true});
+  const gearSaved=await postGear();
+  assert.ok(!gearSaved.isError,gearSaved.content[0]?.text);
+  const inspected=request({action:"build.equipment",...scope});
+  assert.equal(inspected.priorities[0].slot,"Helmet");
+  assert.equal(inspected.imagesEnabled,true);
+  request({action:"build.artPreference",...scope,enabled:false});
+  assert.equal(request({action:"build.equipment",...scope}).imagesEnabled,false);
+  request({action:"characterGearPlanAccess",profileId:created.activeId,enabled:false});
+  assert.equal((await postGear()).isError,true);
   for (const name of ["preview_passive_plan","publish_passive_plan"]) {
     const invalid=await remotePlanClient.callTool({name,arguments:{...planInput,revision:remoteResult.revision,
       priorities:[{nodeId:node.nodeId,reason:"Teste\u200boculto"}]}});

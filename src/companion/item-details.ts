@@ -60,17 +60,21 @@ export function itemDetails(item:Pick<PobItem,"raw"|"modRanges">) {
         }
         const ending=suffix.exec(text);
         if (ending) { categories.push(ending[1]); text=text.slice(0,-ending[0].length); }
-        if (gameModifier.test(text) && !/[{}]/.test(text)) {
-          if (implicit>0 && !categories.includes("implicit")) categories.push("implicit");
+        // PoB counts enchantments and bonded lines in Implicits. Even a
+        // line omitted by the display grammar consumes its original position.
+        const inImplicitBlock=implicit>0;
+        if(inImplicitBlock) implicit--;
+        const bonded=categories.includes("rune") && /^Bonded: /i.test(text);
+        if ((gameModifier.test(text)||bonded) && !/[{}]/.test(text)) {
+          if (inImplicitBlock && !categories.some(c=>["implicit","prefix","suffix","rune","enchant"].includes(c))) categories.push("implicit");
           if (/^grants? skills?:?/i.test(text)) categories.push("granted-skill");
           if (/\b(?:affinity|affinities)\b/i.test(text)) categories.push("affinity");
           if (!categories.length) categories.push(/^unique$/i.test(rarity??"") ? "unique" : "explicit");
           ranges.push(...(text.match(/\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/g)??[]));
           const parsed=facts.modifiers.includes(line);
-          modifiers.push({text,categories:[...new Set(categories)],conditional:/\b(?:if|while|when|against|during|recently|as long as|with at least|for each|per|on hit|on kill)\b/i.test(text),
+          modifiers.push({text,categories:[...new Set(categories)],conditional:bonded||/\b(?:if|while|when|against|during|recently|as long as|with at least|for each|per|on hit|on kill)\b/i.test(text),
             ranges,structure:parsed||categories.some(category=>category!=="explicit"&&category!=="unique")?"parsed":"preserved",
             effect:"unknown"});
-          if(implicit>0) implicit--;
           accepted=true;
         }
       }
@@ -117,12 +121,20 @@ export function validateCorrectionText(raw:string) {
 
 export function installedRunes(build:PobBuild, slot:string|null) {
   if (!slot) return [];
-  const stem=slot==="Body Armour" ? "Body" : slot;
+  // PoB2 exports sockets on the item itself even when the RuneSlot controls
+  // still contain "None". Keep empty positions so later sockets don't shift.
+  const raw=equippedItems(build).find(entry=>entry.slot===slot)?.raw;
+  const rows=[...(raw??"").matchAll(/^Rune:[ \t]*([^\r\n]*)/gm)];
+  if(rows.length) return rows.slice(0,16).flatMap(([,value],index)=>{
+    const name=gameName(value.trim());
+    return name && name!=="None" ? [{socket:slot+" Rune "+(index+1),name}] : [];
+  });
   const set=build.itemSets.find(entry=>entry.id===build.active.itemSetId);
   return (set?.runes??[]).flatMap(rune=>{
     const label=rune.slotName??"";
     const name=gameName(rune.runeName??null);
-    return label.startsWith(stem+" Rune ") && /^[1-9]\d?$/.test(label.slice(stem.length+6)) && name ?
+    const match=/^(.+) Rune #?([1-9]\d?)$/.exec(label);
+    return match && (match[1]===slot || slot==="Body Armour" && match[1]==="Body") && name && name!=="None" ?
       [{socket:label,name}] : [];
   }).slice(0,16);
 }

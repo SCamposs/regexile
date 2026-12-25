@@ -1,8 +1,17 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { equippedItems, parsePob } from "../domain/pob";
 import ids from "../domain/pob/planner-ids.json";
 import { checkSecrets } from "../domain/pob/xml";
-import { isGearSlot, itemSummary } from "./sheet-items";
+import { gameName, isGearSlot, itemSummary } from "./sheet-items";
+import { itemFacts, stats } from "../domain/items";
+
+// A matching description can omit mods. Compare complete PoB item lines
+// without the instance ID, keeping the raw reference out of the profile.
+export function gearSignature(raw:string) {
+  const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !/^Unique ID:/i.test(s));
+  return createHash("sha256").update(lines.join("\n")).digest("hex");
+}
 
 const level = z.number().int().min(1).max(100);
 const plannerLevel = z.number().int().min(0).max(100);
@@ -40,6 +49,12 @@ const summary = z.object({
   equipment: z.array(z.object({
     slot: z.string().max(80), details: z.string().max(1000), levels: interval.optional(),
     slotX: position.optional(), slotY: position.optional(),
+    name:z.string().max(72).optional(), base:z.string().max(72).optional(),
+    rarity:z.enum(["Normal","Magic","Rare","Unique","Relic"]).optional(),
+    hasVariant:z.boolean().optional(),
+    signature:z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    requiredLevel:z.int().min(0).max(100).optional(),
+    stats:z.array(z.object({stat:z.enum(stats),value:z.number()})).max(stats.length).optional(),
   })).max(50),
   skills: z.array(z.object({
     name: z.string().max(160), supports: z.array(z.string().max(160)).max(16), levels: interval.optional(),
@@ -75,6 +90,7 @@ export function parseBuildFocus(input: string, label?: string): BuildFocus {
         const details = [slot.unique_name, slot.additional_text].filter(Boolean).join("\n").slice(0, 1000);
         return details ? [{
           slot: slot.inventory_id, details, levels: slot.level_interval, slotX: slot.slot_x, slotY: slot.slot_y,
+          name:gameName(slot.unique_name??null)??undefined, rarity:slot.unique_name?"Unique":undefined,
         }] : [];
       }).slice(0, 50),
       skills: data.skills.map(skill => {
@@ -101,7 +117,23 @@ export function parseBuildFocus(input: string, label?: string): BuildFocus {
     source: "pob",
     label: name || [pob.ascendancy || pob.className, skillSet?.title].filter(Boolean).join(" · ").slice(0, 160) || "Build do PoB2",
     ascendancy: pob.ascendancy, targetLevel: pob.level,
-    equipment: equipment.slice(0, 50).map(item => ({ slot: item.slot, details: itemSummary(item.raw).slice(0, 1000) })),
+    equipment: equipment.slice(0, 50).map(item => {
+      const facts=itemFacts(item.raw);
+      const rarity=facts.rarity?.toLowerCase();
+      const requiredLevel=facts.requiredLevel;
+      return {
+        slot:item.slot,details:itemSummary(item.raw).slice(0,1000),
+        signature:gearSignature(item.raw),
+        name:gameName(facts.name)??undefined,base:gameName(facts.base)??undefined,
+        rarity:["Normal","Magic","Rare","Unique","Relic"].find(r=>r.toLowerCase()===rarity),
+        hasVariant:/^(?:(?:Selected |Base )*Variant|Selected Version|Version)(?: \d+)?:/im.test(item.raw)||undefined,
+        requiredLevel:requiredLevel && requiredLevel<=100 ? requiredLevel : undefined,
+        stats:stats.flatMap(stat=>{
+          const value=facts.totals[stat];
+          return value===undefined ? [] : [{stat,value}];
+        }),
+      };
+    }),
     skills: skillSet?.groups.filter(group => group.enabled).flatMap(group => {
       const gems = group.gems.filter(gem => gem.enabled);
       const [main, ...supports] = gems;

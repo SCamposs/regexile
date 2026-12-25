@@ -9,7 +9,7 @@ import test, { type TestContext } from "node:test";
 import { deflateSync } from "node:zlib";
 import { equippedItems, parsePob } from "../../src/domain/pob";
 import { installPobLink, verifyBackgroundPob } from "../../src/companion/pob-install";
-import { refreshFromPob } from "../../src/companion/pob-link";
+import { pobArtItem, refreshFromPob } from "../../src/companion/pob-link";
 
 async function fixture(t:TestContext) {
   const root=await mkdtemp(join(tmpdir(),"regexile-pob-link-"));
@@ -44,6 +44,47 @@ test("PoB bridge allows a single authenticated refresh and cleans up its ticket"
   assert.equal((await fetch(endpoint+"/reply",{method:"POST",headers,body:JSON.stringify(snapshot)})).status,204);
   assert.deepEqual(await pending,snapshot);
   await assert.rejects(readFile(ticket),{code:"ENOENT"});
+});
+
+const helmet={id:"a1".repeat(32),icon:"https://web.poecdn.com/gen/image/fixture/The%20Auspex.png",w:2,h:2};
+test("item art accepts only exact CDN paths, bounded dimensions and item identities",()=>{
+  assert.ok(pobArtItem.safeParse(helmet).success);
+  assert.ok(pobArtItem.safeParse({...helmet,icon:"https://web.poecdn.com/image/Art/2DItems/Rune.png?w=1&h=1&scale=1"}).success);
+  for(const icon of [
+    "https://web.poecdn.com.example/image/item.png", "https://web.poecdn.com@evil.test/image/item.png",
+    "http://web.poecdn.com/image/item.png","https://web.poecdn.com/image/../api/item.png",
+    "https://web.poecdn.com/image/%2E%2E/private.png","https://web.poecdn.com/image/item.svg",
+    "https://web.poecdn.com/image/item.png?token=secret","https://web.poecdn.com/image/x.png#fragment",
+  ]) assert.equal(pobArtItem.safeParse({...helmet,icon}).success,false);
+  const parentId="cd".repeat(32);
+  assert.ok(pobArtItem.safeParse({...helmet,parentId,socket:0,socketBase:"Iron Rune"}).success);
+  for(const override of [{w:0},{w:5},{h:1.5},{id:"a".repeat(63)},{raw:"unknown"},
+    {socketBase:"Iron Rune"},{parentId},{socket:1},{socket:1,parentId:helmet.id},{parentId,socket:-1},
+    {parentId,socket:0,socketBase:"Iron Rune\nSecret"},{parentId,socket:32}])
+    assert.equal(pobArtItem.safeParse({...helmet,...override}).success,false);
+});
+
+test("metadata handshake tolerates old peers, skips bad and conflicting images and never changes build code", async t=>{
+  const {root}=await fixture(t);
+  const ticket=join(root,"Regexile","Companion","pob-background-request.json");
+  const executable=join(root,"pob.cjs");
+  await writeFile(executable,"setInterval(()=>{},5000)");
+  const jewel={...helmet,id:"cc".repeat(32),w:1,h:1};
+  const snapshot={name:"QA_One",league:"Standard",code:"eJw"};
+  async function receive(includeArt:boolean,art?:unknown) {
+    const pending=refreshFromPob("QA_One",5000,{helper:process.execPath,executable,includeArt});
+    const {endpoint,headers}=await connect(ticket);
+    const request=await (await fetch(endpoint+"/request",{headers})).json();
+    assert.equal(request.art,includeArt||undefined);
+    const result=await fetch(endpoint+"/reply",{method:"POST",headers,body:JSON.stringify({...snapshot,art})});
+    assert.equal(result.status,204);
+    return pending;
+  }
+  assert.deepEqual(await receive(true,[helmet,jewel,{...helmet,w:0},helmet]),{...snapshot,art:[helmet,jewel]});
+  assert.deepEqual(await receive(true,[helmet,{...helmet,w:1},jewel]),{...snapshot,art:[jewel]});
+  assert.deepEqual(await receive(true),snapshot);
+  assert.deepEqual(await receive(true,Array(97).fill(helmet)),snapshot);
+  assert.deepEqual(await receive(false,[helmet]),snapshot);
 });
 
 test("cancelling an import closes only its own background worker and clears the ticket",async t=>{
@@ -170,15 +211,48 @@ test("reconnecting an updated PoB2 backs up the new launcher and preserves the e
   assert.equal(await readFile(launcher,"utf8"),patched);
 });
 
-test("the PoB2 import and export run on a detached build without changing the open build", {
-  skip: !existsSync(".local/engine/host.exe") && "Pinned PoB2 Windows engine required",
+test("the installed 1.5.4 / 1.6 bridge migrates with Windows line endings and after a PoB update",async t=>{
+  const old=spawnSync("git",["show","companion-v1.6.0:desktop/pob/regexile-link.lua"],{encoding:"utf8",windowsHide:true});
+  if(old.status!==0) return t.skip("Requires a checkout with companion-v1.6.0");
+  const {root}=await fixture(t);
+  const exe=join(root,"Path of Building-PoE2.exe");
+  const launcher=join(root,"Launch.lua");
+  const plugin=join(root,"Modules","RegexileLink.lua");
+  const original='APP_NAME="Path of Building (PoE2)"\nfunction launch:OnFrame() end\n';
+  const asset=resolve("desktop/pob/regexile-link.lua");
+  const previous=old.stdout.replace(/\r?\n/g,"\r\n");
+  await mkdir(join(root,"Modules"));
+  await writeFile(exe,"fixture executable");
+  await writeFile(launcher,original);
+  await installPobLink(exe,asset);
+  const hooked=await readFile(launcher,"utf8");
+  await writeFile(plugin,previous);
+  await verifyBackgroundPob(exe,asset,true);
+  assert.equal(await readFile(plugin,"utf8"),await readFile(asset,"utf8"));
+  assert.equal(await readFile(launcher,"utf8"),hooked);
+  await writeFile(plugin,"-- user change\n"+previous);
+  await assert.rejects(verifyBackgroundPob(exe,asset,true),/Reconecte/);
+  assert.equal(await readFile(plugin,"utf8"),"-- user change\n"+previous);
+  await writeFile(plugin,previous);
+  await writeFile(launcher,original);
+  await installPobLink(exe,asset);
+  await verifyBackgroundPob(exe,asset);
+  assert.equal(await readFile(launcher+".regexile-original","utf8"),original);
+});
+
+for(const engine of [".local/engine",".local/engine-desktop"]) test(`the native ${engine} export includes item IDs and keeps the open build unchanged`, {
+  skip: !existsSync(engine+"/host.exe") && "Pinned PoB2 Windows engine required",
 },async()=>{
-  const result=spawnSync(resolve(".local/engine/host.exe"),[resolve("tests/companion/pob-link-engine.lua")],{
-    cwd:resolve(".local/engine/src"),input:await readFile("tests/pob/ice-shot.xml"),
+  const result=spawnSync(resolve(engine+"/host.exe"),[resolve("tests/companion/pob-link-engine.lua")],{
+    cwd:resolve(engine+"/src"),input:await readFile("tests/pob/ice-shot.xml"),
     encoding:"utf8",windowsHide:true,timeout:90_000,
   });
   assert.equal(result.status,0,result.error?.message??result.stderr);
   const xml=Buffer.from(result.stdout.trim(),"base64url");
+  assert.equal(xml.includes("web.poecdn.com"),false);
+  assert.ok(xml.includes("Unique ID: "+helmet.id));
+  assert.equal(xml.includes("bc".repeat(32)),false);
+  assert.ok(xml.includes("Rune: Iron Rune"));
   const code=deflateSync(xml).toString("base64url");
   const imported=parsePob(code);
   assert.equal(imported.level,42);

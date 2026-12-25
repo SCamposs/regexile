@@ -32,7 +32,7 @@ for (const mode of ["legacy", "auto"] as const) {
     const tools = (await client.listTools()).tools;
     assert.deepEqual(tools.map(tool => tool.name), [
       "get_current_character", "refresh_current_build", "search_passive_nodes", "preview_passive_plan", "publish_passive_plan", "get_item_details", "get_build_changes", "preview_build_changes", "propose_build_changes",
-      "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",...contextTools,"get_build_history",
+      "propose_build_undo", "analyze_current_build", "simulate_gear_swap", "publish_build_recommendations",...contextTools,"get_build_history","publish_gear_priorities",
     ]);
     assert.equal(tools[0].annotations?.readOnlyHint, true);
     const read = async () => {
@@ -89,10 +89,36 @@ test("the remote process allows only the scoped, opted-in refresh and read tools
     env:{LOCALAPPDATA:root},
   }));
   const tools=(await client.listTools()).tools;
-  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools]);
-  assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint === !["refresh_current_build","publish_passive_plan"].includes(tool.name)));
+  assert.deepEqual(tools.map(tool=>tool.name),["get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","analyze_current_build","simulate_gear_swap",...contextTools,"publish_gear_priorities"]);
+  assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint === !["refresh_current_build","publish_passive_plan","publish_gear_priorities"].includes(tool.name)));
   const read=async()=>characterOutputSchema.parse((await client.callTool({name:"get_current_character",arguments:{}})).structuredContent);
   assert.equal((await read()).character?.label,"Remote_QA");
+  const profileId=approved.activeId;
+  const text=await readFile(new URL("../pob/ice-shot.xml",import.meta.url),"utf8");
+  await characterCommand({action:"characterImport",profileId,text});
+  const getContext=async()=>{
+    const response=await client.callTool({name:"get_build_context",arguments:{}});
+    const block=response.content[0];
+    if(block.type!=="text") throw new Error("Expected build context");
+    return JSON.parse(block.text);
+  };
+  const initialContext=await getContext();
+  assert.equal(initialContext.canPublishGear,false);
+  assert.ok(initialContext.prioritySlots.includes("Helmet"));
+  const publish=(revision:string,strategy="independent")=>client.callTool({name:"publish_gear_priorities",
+    arguments:{revision,strategy,gear:[{slot:"Helmet",upgrade:"Improve life",reason:"Small roll"}]}});
+  assert.equal((await publish(initialContext.revision)).isError,true);
+  await characterCommand({action:"characterGearPlanAccess",profileId,enabled:true});
+  assert.equal((await getContext()).canPublishGear,true);
+  assert.notEqual((await publish(initialContext.revision)).isError,true);
+  const changed=await characterCommand({action:"characterSetFocus",profileId,text});
+  assert.equal(changed.gearPlanId,undefined);
+  assert.equal((await publish(initialContext.revision)).isError,true);
+  const renewed=await getContext();
+  assert.ok(renewed.focusSlots.some((t:{slot:string})=>t.slot==="Helmet"));
+  assert.notEqual((await publish(renewed.revision,"focus")).isError,true);
+  await characterCommand({action:"characterGearPlanAccess",profileId,enabled:false});
+  assert.equal((await publish(renewed.revision)).isError,true);
   assert.equal((await client.callTool({name:"refresh_current_build",arguments:{}})).isError,true);
   await characterCommand({action:"characterCreate",label:"Another_QA"});
   await characterCommand({action:"characterRefreshAccess",enabled:true});

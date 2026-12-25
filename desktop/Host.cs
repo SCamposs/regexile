@@ -95,7 +95,8 @@ namespace Regexile {
       core.FrameNavigationStarting += (_,e) => e.Cancel = true;
       core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
       core.WebResourceRequested += (_,e) => {
-        if (!e.Request.Uri.StartsWith(Origin,StringComparison.Ordinal))
+        if (!e.Request.Uri.StartsWith(Origin,StringComparison.Ordinal) &&
+            !(e.ResourceContext==CoreWebView2WebResourceContext.Image && e.Request.Uri.StartsWith("data:image/png;base64,",StringComparison.Ordinal)))
           e.Response = env.CreateWebResourceResponse(null,403,"Forbidden","");
       };
       core.WebMessageReceived += Receive;
@@ -184,6 +185,7 @@ namespace Regexile {
         case "mcp.catalog": return await Call(new {action},25,false);
         case "build.history": return await Call(Merge(payload,"action",action),110,false);
         case "build.equipment": return await Call(Merge(payload,"action",action),35,false);
+        case "build.art": case "build.artLookup": return await Call(Merge(payload,"action",action),16,false);
         case "remote.status": return remote.View();
         case "remote.help": OpenMcpHelp(Property(payload,"page")); return null;
         case "remote.configure":
@@ -224,6 +226,7 @@ namespace Regexile {
           case "focus.open": return await OpenFocus(Property(payload,"profileId"));
           case "characterSetFocus": case "characterClearFocus":
           case "history.clear": case "history.retention": case "history.save": case "history.remove":
+          case "build.artPreference": case "characterGearPlanAccess": case "characterClearGearPlan":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
           case "characterAccess": case "characterDiscardItem": case "characterClearSession": case "characterPobLink": break;
           case "characterEditsAccess": case "characterRefreshAccess": case "characterPassivePlanAccess":

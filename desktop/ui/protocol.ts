@@ -32,6 +32,8 @@ export type CharacterState = {
   editingEnabled?: boolean;
   refreshEnabled?: boolean;
   passivePlanEnabled?: boolean;
+  gearPlanEnabled?: boolean;
+  gearPlanId?: string;
   passivePlan?: PassivePlan | null;
   notice?: string;
   mcpCommand?: string;
@@ -75,7 +77,7 @@ export type BuildAnalysis = {
   unresolvedPassives?:number[];
   limitations?:string;
 };
-export type BuildComparison = { before:BuildMetrics; after:BuildMetrics; delta:BuildMetrics; limitations:string };
+export type BuildComparison = { before:BuildMetrics; after:BuildMetrics; delta:BuildMetrics; limitations:string; unmodelledSlots?:string[] };
 export type BuildTreeAnalysis =
   | { status:"calculated"; paths:{
       nodeId:number; path:number[]; points:number; changes:Record<string,number|undefined>; attributes:number[];

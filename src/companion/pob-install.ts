@@ -5,7 +5,14 @@ import { pobDirectory, PobLinkError, refreshFromPob } from "./pob-link";
 
 const marker = "-- BEGIN REGEXILE POB2 LINK";
 const launcherLimit = 256 * 1024;
-const previousLink = "603c774f90417a65699fbdd06b2067f92040404621eff3aee74cdc8c44879dcf";
+// Only migrate exact shipped modules. A local customization needs user review.
+const previousLinks = new Set([
+  "603c774f90417a65699fbdd06b2067f92040404621eff3aee74cdc8c44879dcf",
+  "afc89c2da5d066edae73c9a7f9cf2cfd5f2020da488aea572fb41e3c1cf10aa5", // 1.0–1.6
+]);
+function knownPreviousLink(text:string) {
+  return previousLinks.has(createHash("sha256").update(text.replace(/\r\n/g,"\n")).digest("hex"));
+}
 const hook = [
   marker,
   "do",
@@ -79,8 +86,7 @@ export async function installPobLink(exe:string, asset:string) {
     if (!existing || !original.replace(/\r\n/g,"\n").includes(hook))
       throw new PobLinkError("A instalação já contém outra versão da ponte. Restaure o Launch.lua antes de reinstalar.");
     if (!sameBridge(existing,moduleText)) {
-      const previous=[existing,existing.replace(/\r\n/g,"\n"),existing.replace(/\r?\n/g,"\r\n")];
-      if (!previous.some(text=>createHash("sha256").update(text).digest("hex")===previousLink))
+      if (!knownPreviousLink(existing))
         throw new PobLinkError("Já existe uma ponte local diferente nessa instalação.");
       await replaceFile(plugin,moduleText);
     }
@@ -98,7 +104,8 @@ export async function installPobLink(exe:string, asset:string) {
       await writeFile(plugin,moduleText,{flag:"wx"});
       installedModule=true;
     } else if(!sameBridge(existing,moduleText)) {
-      throw new PobLinkError("Já existe um arquivo RegexileLink.lua diferente nessa instalação.");
+      if(!knownPreviousLink(existing)) throw new PobLinkError("Já existe um arquivo RegexileLink.lua diferente nessa instalação.");
+      await replaceFile(plugin,moduleText);
     }
     await saveLauncherBackup(backup,original);
     await writeFile(temporary,original+suffix+suffix+hook.replace(/\n/g,suffix)+suffix,{flag:"wx"});
@@ -135,19 +142,26 @@ export async function backgroundExecutable() {
   } catch { return null; }
 }
 
-export async function verifyBackgroundPob(exe:string,asset:string) {
+export async function verifyBackgroundPob(exe:string,asset:string,upgradeKnown=false) {
   const {original,plugin}=await detect(exe);
-  if (!original.replace(/\r\n/g,"\n").includes(hook) ||
-    !sameBridge(await source(plugin,64*1024).catch(()=>null),await source(asset,64*1024)))
-    throw new PobLinkError("Reconecte a instalação em Ajustes → PoB2 para atualizar a ponte.");
+  if(original.replace(/\r\n/g,"\n").includes(hook)) {
+    const installed=await source(plugin,64*1024).catch(()=>null);
+    const packaged=await source(asset,64*1024);
+    if(sameBridge(installed,packaged)) return;
+    if(upgradeKnown && installed && knownPreviousLink(installed)) {
+      await replaceFile(plugin,packaged).catch(()=>{throw new PobLinkError("Reconecte a instalação em Ajustes → PoB2 para atualizar a ponte.");});
+      return;
+    }
+  }
+  throw new PobLinkError("Reconecte a instalação em Ajustes → PoB2 para atualizar a ponte.");
 }
 
-export async function refreshManagedPob(name:string, {interactive, signal}: {interactive:boolean; signal?:AbortSignal}) {
+export async function refreshManagedPob(name:string, {interactive, signal, includeArt=true}: {interactive:boolean; signal?:AbortSignal; includeArt?:boolean}) {
   const executable=await backgroundExecutable();
   if(!executable) throw new PobLinkError("Conecte uma instalação do PoB2 para importar.");
   const directory=join(__dirname,"pob");
-  await verifyBackgroundPob(executable,join(directory,"regexile-link.lua"));
+  await verifyBackgroundPob(executable,join(directory,"regexile-link.lua"),true);
   return refreshFromPob(name,interactive ? 105_000 : 40_000,{
-    helper:join(directory,"background.exe"),executable,interactive,signal,
+    helper:join(directory,"background.exe"),executable,interactive,signal,includeArt,
   });
 }

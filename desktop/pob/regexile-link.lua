@@ -1,7 +1,50 @@
 -- Optional local integration for the official PoB2 process. Account credentials
--- stay inside PoB2; the only successful reply is a generated build code.
+-- stay inside PoB2. Art metadata is sent only to clients requesting it.
 local json = require("dkjson")
 local M = {}
+
+-- PoB serializes Unique ID with each item but drops its icon. Preserve only
+-- the CDN reference and dimensions, before the importer processes the data.
+local function itemArt(character)
+	local art = {}
+	local function dimension(n)
+		return type(n) == "number" and n >= 1 and n <= 4 and n % 1 == 0
+	end
+	local function validId(id)
+		return type(id) == "string" and #id == 64 and id:match("^%x+$")
+	end
+	local function collect(items, parent)
+		if type(items) ~= "table" then return end
+		for i, item in ipairs(items) do
+			if #art >= 96 or i > 96 then return end
+			if type(item) == "table" then
+				local id, icon = item.id, item.icon
+				if validId(id) and
+					type(icon) == "string" and #icon <= 1024 and
+					(icon:match("^https://web%.poecdn%.com/gen/image/") or icon:match("^https://web%.poecdn%.com/image/")) and
+					not icon:find('[%s%c"\\#]') and dimension(item.w) and dimension(item.h) then
+					local entry = {id=id, icon=icon, w=item.w, h=item.h}
+					-- PoB keeps runes as base names only. The API's socket field
+					-- is zero based; array order is not a reliable substitute.
+					local socket = item.socket
+					if parent and validId(parent.id) and parent.id ~= id and
+						type(socket) == "number" and socket % 1 == 0 and socket >= 0 and socket < 32 then
+						entry.parentId, entry.socket = parent.id, socket
+						local base = item.baseType
+						if type(base) == "string" and #base <= 96 and base:match("^[A-Za-z][A-Za-z0-9 '%-]+$") then
+							entry.socketBase = base
+						end
+					end
+					art[#art+1] = entry
+				end
+				if not parent then collect(item.socketedItems, item) end
+			end
+		end
+	end
+	collect(character.equipment)
+	collect(character.jewels)
+	if #art > 0 then return art end
+end
 
 function M.exportCharacter(main, character)
 	if type(character) ~= "table" or type(character.name) ~= "string" or
@@ -180,12 +223,14 @@ function M.attach(launch)
 						reply({error="wrong-character"})
 						return
 					end
+					local art
+					if request.art == true then art = itemArt(character) end
 					local ok, code = pcall(M.exportCharacter, main, character)
 					if not ok or type(code) ~= "string" or #code > 1048576 then
 						reply({error="export-failed"})
 						return
 					end
-					reply({name=character.name, league=character.league, code=code})
+					reply({name=character.name, league=character.league, code=code, art=art})
 				end)
 			end
 			refresh()
