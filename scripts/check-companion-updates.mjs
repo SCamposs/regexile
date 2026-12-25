@@ -23,7 +23,8 @@ try {
       .map(name => `/reference:${join(framework, `${name}.dll`)}`),
     ...["desktop/CompanionUpdates.cs", "desktop/CompanionUpdateFiles.cs", "desktop/CompanionUpdateApply.cs", "tests/companion/update-runtime.cs"].map(file=>resolve(file)),
   ], options);
-  execFileSync(fixture, [folder, payload, restart], options);
+  const previous=process.argv[3] ? [resolve(process.argv[3])] : [];
+  execFileSync(fixture, [folder, payload, restart,...previous], options);
 } finally {
   const resolved = await realpath(folder);
   if (resolved !== folder || dirname(resolved) !== temporary) throw new Error("Unexpected update fixture path.");

@@ -1,8 +1,7 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "highlights": [
-    "O Companion calcula a recuperação contínua de vida da Reverie e mostra o resultado na build e nas comparações.",
-    "Motor PoB2 0.28.0 com a árvore do patch 1.0.1. Efeitos Bonded inativos e permissões de crafting deixaram de gerar avisos de cálculo parcial.",
-    "Os avisos indicam os itens afetados. A seção Novidades ganhou mais espaço em Ajustes."
+    "Atualizar e reavaliar volta a funcionar quando a ponte do PoB2 só difere pelas quebras de linha.",
+    "A reconexão preserva pontes equivalentes e continua protegendo arquivos personalizados."
   ]
 }

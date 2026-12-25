@@ -22,6 +22,11 @@ async function source(path:string, limit:number) {
   return readFile(path,"utf8");
 }
 
+// The Companion and PoB2 may have been installed from different Windows checkouts.
+function sameBridge(existing:string|null, packaged:string) {
+  return existing!==null && existing.replace(/\r\n/g,"\n")===packaged.replace(/\r\n/g,"\n");
+}
+
 async function detect(exe:string) {
   if(!isAbsolute(exe) || /^[\\/]{2}/.test(exe) ||
     !/^Path[ _]?of[ _]?Building[ _-]?(?:\(?PoE2\)?)?\.exe$/i.test(basename(exe)))
@@ -73,7 +78,7 @@ export async function installPobLink(exe:string, asset:string) {
     const existing=await source(plugin,64*1024).catch(()=>null);
     if (!existing || !original.replace(/\r\n/g,"\n").includes(hook))
       throw new PobLinkError("A instalação já contém outra versão da ponte. Restaure o Launch.lua antes de reinstalar.");
-    if (existing!==moduleText) {
+    if (!sameBridge(existing,moduleText)) {
       const previous=[existing,existing.replace(/\r\n/g,"\n"),existing.replace(/\r?\n/g,"\r\n")];
       if (!previous.some(text=>createHash("sha256").update(text).digest("hex")===previousLink))
         throw new PobLinkError("Já existe uma ponte local diferente nessa instalação.");
@@ -92,7 +97,7 @@ export async function installPobLink(exe:string, asset:string) {
     if(existing===null) {
       await writeFile(plugin,moduleText,{flag:"wx"});
       installedModule=true;
-    } else if(existing!==moduleText) {
+    } else if(!sameBridge(existing,moduleText)) {
       throw new PobLinkError("Já existe um arquivo RegexileLink.lua diferente nessa instalação.");
     }
     await saveLauncherBackup(backup,original);
@@ -133,7 +138,7 @@ export async function backgroundExecutable() {
 export async function verifyBackgroundPob(exe:string,asset:string) {
   const {original,plugin}=await detect(exe);
   if (!original.replace(/\r\n/g,"\n").includes(hook) ||
-    await source(plugin,64*1024).catch(()=>null)!==await source(asset,64*1024))
+    !sameBridge(await source(plugin,64*1024).catch(()=>null),await source(asset,64*1024)))
     throw new PobLinkError("Reconecte a instalação do PoB2 em Build para atualizar a ponte.");
 }
 

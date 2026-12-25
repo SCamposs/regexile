@@ -39,6 +39,18 @@ namespace Regexile {
       string hash;
       using(var input=File.OpenRead(zip)) hash=CompanionUpdateFiles.Hash(input);
       bool restart;
+      if(args.Length>3) {
+        var upgrade=Path.Combine(work,"previous-release");
+        ZipFile.ExtractToDirectory(args[3],upgrade);
+        Require(CompanionUpdateApply.Apply(upgrade,zip,hash,version,out restart)&&restart,"Previous release upgrade failed.");
+        foreach(var file in Directory.EnumerateFiles(payload,"*",SearchOption.AllDirectories)) {
+          var relative=file.Substring(payload.Length+1);
+          using(var expected=File.OpenRead(file))
+          using(var actual=File.OpenRead(Path.Combine(upgrade,relative)))
+            Require(CompanionUpdateFiles.Hash(expected)==CompanionUpdateFiles.Hash(actual),"Upgrade mismatch: "+relative);
+        }
+        Console.WriteLine("Previous release upgraded and every packaged file verified.");
+      }
       Require(!CompanionUpdateApply.Apply(app,zip,digest,version,out restart)&&restart,"Unexpected archive must leave the current app runnable.");
       Require(File.ReadAllText(Path.Combine(app,"ui","index.html"))=="previous","Digest failure must leave the old UI in place.");
       using(var locked=new FileStream(Path.Combine(app,"mcp.cjs"),FileMode.Open,FileAccess.Read,FileShare.None))
@@ -49,6 +61,15 @@ namespace Regexile {
       Require(!File.Exists(Path.Combine(app,"ui","obsolete.js")),"Do not retain artifacts from earlier versions in managed directories.");
       Require(File.ReadAllText(Path.Combine(app,"keep.txt"))=="user file","Preserve unrelated files beside the portable app.");
       Require(File.ReadAllText(Path.Combine(app,"mcp.cjs"))==File.ReadAllText(Path.Combine(payload,"mcp.cjs")),"Replace the actual installed MCP file.");
+
+      var incomplete=Path.Combine(work,"missing-bridge.zip");
+      File.Copy(zip,incomplete);
+      using(var archive=ZipFile.Open(incomplete,ZipArchiveMode.Update))
+        foreach(var entry in archive.Entries)
+          if(entry.FullName.Replace('\\','/')=="pob/regexile-link.lua") { entry.Delete(); break; }
+      using(var input=File.OpenRead(incomplete)) hash=CompanionUpdateFiles.Hash(input);
+      try { CompanionUpdateApply.ValidateAndExtract(incomplete,Path.Combine(work,"incomplete"),hash,version); throw new Exception("Missing bridge was accepted."); }
+      catch(InvalidDataException) {}
 
       var badPath=Path.Combine(work,"traversal.zip");
       using(var output=File.Create(badPath)) using(var archive=new ZipArchive(output,ZipArchiveMode.Create))

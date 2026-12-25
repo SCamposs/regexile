@@ -61,7 +61,7 @@ namespace Regexile {
         }
       }
       foreach(var required in new [] {CompanionUpdateFiles.App,CompanionUpdateFiles.Helper,"bridge.cjs","mcp.cjs","ui/index.html",
-        "pob/background.exe","engine/runtime.json","tunnel/tunnel-client-runtime.exe","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.Wpf.dll","WebView2Loader.dll"})
+        "pob/background.exe","pob/regexile-link.lua","companion-version.json","engine/runtime.json","tunnel/tunnel-client-runtime.exe","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.Wpf.dll","WebView2Loader.dll"})
         if (!names.Contains(required)) throw new InvalidDataException();
       if (ReadVersion(Path.Combine(staging,CompanionUpdateFiles.App))!=version) throw new InvalidDataException();
     }

@@ -55,6 +55,13 @@ async function checkManagedRefresh(profileId, code, improved) {
     })();
   `);
   request({action:"pobInstall",exe:launcher});
+  const plugin=join(installation,"Modules","RegexileLink.lua");
+  const packaged=readFileSync(plugin,"utf8");
+  assert.ok(!packaged.includes("\r"),"Ship the bridge with LF line endings");
+  const previous=packaged.replace(/\n/g,"\r\n");
+  writeFileSync(plugin,previous);
+  request({action:"pobInstall",exe:launcher});
+  assert.equal(readFileSync(plugin,"utf8"),previous);
   request({action:"characterRefreshAccess",enabled:true});
   for(const remote of [false,true]) {
     const peerClient=new Client({name:"regexile-test-refresh",version:"1.0.0"});

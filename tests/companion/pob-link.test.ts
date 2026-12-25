@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import test, { type TestContext } from "node:test";
 import { deflateSync } from "node:zlib";
 import { equippedItems, parsePob } from "../../src/domain/pob";
-import { installPobLink } from "../../src/companion/pob-install";
+import { installPobLink, verifyBackgroundPob } from "../../src/companion/pob-install";
 import { refreshFromPob } from "../../src/companion/pob-link";
 
 async function fixture(t:TestContext) {
@@ -89,6 +89,42 @@ test("PoB installer is idempotent and keeps a clean backup",async t=>{
   }
   await assert.rejects(installPobLink(asset,asset),/executável/);
 });
+
+for(const [from,to] of [["\n","\r\n"],["\r\n","\n"]]) {
+  test(`Companion upgrade preserves the bridge across ${from.length===1?"LF to CRLF":"CRLF to LF"} changes`,async t=>{
+    const {root}=await fixture(t);
+    const exe=join(root,"Path of Building-PoE2.exe");
+    const launcher=join(root,"Launch.lua");
+    const plugin=join(root,"Modules","RegexileLink.lua");
+    const asset=join(root,"link.lua");
+    const original='APP_NAME="Path of Building (PoE2)"\nfunction launch:OnFrame() end\n';
+    const lua=await readFile("desktop/pob/regexile-link.lua","utf8");
+    const installed=lua.replace(/\r?\n/g,from);
+    await mkdir(join(root,"Modules"));
+    await writeFile(exe,"fixture executable");
+    await writeFile(launcher,original);
+    await writeFile(asset,installed);
+    await installPobLink(exe,asset);
+    const patched=await readFile(launcher,"utf8");
+    await writeFile(asset,lua.replace(/\r?\n/g,to));
+    await verifyBackgroundPob(exe,asset);
+    await installPobLink(exe,asset);
+    assert.equal(await readFile(launcher,"utf8"),patched);
+    await writeFile(launcher,original);
+    await installPobLink(exe,asset);
+    await verifyBackgroundPob(exe,asset);
+    assert.equal(await readFile(plugin,"utf8"),installed);
+    assert.equal(await readFile(launcher+".regexile-original","utf8"),original);
+    const modified="-- custom\n"+installed;
+    await writeFile(plugin,modified);
+    await assert.rejects(verifyBackgroundPob(exe,asset),/Reconecte/);
+    await assert.rejects(installPobLink(exe,asset),/ponte local diferente/);
+    await writeFile(launcher,original);
+    await assert.rejects(installPobLink(exe,asset),/RegexileLink.lua diferente/);
+    assert.equal(await readFile(plugin,"utf8"),modified);
+    assert.equal(await readFile(launcher,"utf8"),original);
+  });
+}
 
 test("reconnecting an updated PoB2 backs up the new launcher and preserves the earlier backup", async t=>{
   const {root}=await fixture(t);
