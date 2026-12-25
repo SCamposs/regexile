@@ -78,3 +78,11 @@ The browser suites used keyboard search, exact clipboard output, an isolated tou
 Captures are private local references in `.local/evidence/before` and `.local/evidence/after`. Look at `maps-1440.png`, `farms-ritual-390.png`, `workbench.png`, `farm-planner.png`, `preview.png`, `build.png`, `tree.png`, `tree-mobile.png`, `comparison.png` and `engine.png`. The browser tests generate current images and metrics. The baseline is retained separately. No screenshots are auto-approved as golden files.
 
 Release checks ran `npm run lint`, `npm run typecheck`, `npm run check:content`, `npm run audit:tablets`, `npm test`, `npm run test:engine`, `npm run build` and `npm run test:e2e` with the native worker check enabled. The local web and MCP configuration needs no external subscription. A production launch still requires review of the upstream artwork rights, durable hosting credentials, origin configuration, HTTPS, rate limits, external OAuth subject grants and a two-user acceptance test on that deployment.
+
+## Equipment and farm release verification
+
+The web suite on 8b41441 passed 136 unit checks, two native engine checks and 26 browser cases. The follow-up on 4ce08de passed three targeted unit checks plus the equipment and private workspace browser flows. The fixture includes a literal level requirement of zero. The inspector keeps it in source text and omits empty or zero requirements in the summary. Tests cover unknown requirements separately.
+
+The private workspace ran against disposable storage and synthetic accounts on a local production build. The public deployment must keep the workspace disabled until the [host checks](web-equipment.md) pass. Check the production domain separately from branch previews. Verify that Maps, current Ritual, Expedition and the new Ritual SVG respond, and that the disabled workspace returns 404 and has no navigation entry.
+
+The [item search matrix](item-search-checks.md) records the remaining in-game and screen reader checks. Browser assertions cover live regions and filter logic only.
