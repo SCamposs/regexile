@@ -178,7 +178,7 @@ try {
           } else if (action === "build.analysis") {
             data = {
               profileId:payload.profileId, importedAt:state.active.reference.capturedAt, engineAvailable:true,
-              version:"0.27.0", level:44, skill:"Ice Shot", skillKey:"1", skills:[{id:"1",label:"Ice Shot"}],
+              version:"0.28.0", level:44, skill:"Ice Shot", skillKey:"1", skills:[{id:"1",label:"Ice Shot"}],
               weaponSet:1, gear:[{slot:"Helmet",description:"Test Hat · 49 Life"}], metrics:{Life:669,TotalDPS:1200,FireResist:-33},
               className:state.active.effectiveRevision==="witch-layout"?"Witch":"Ranger",
               tree:{id:"1",title:"Principal",version:"1_0",nodes:state.active.effectiveRevision==="witch-layout"?[54447,7855]:[1140,13828],weapons:{1:[],2:[],3:[]},jewels:[],overrides:[],attributes:{}},
@@ -479,6 +479,13 @@ try {
   await updater.locator('[aria-labelledby="updates-periodic"][aria-checked="false"]').waitFor();
   await updater.getByRole("button",{name:"Verificar agora"}).click();
   await updater.getByText("Uma novidade da próxima versão.").waitFor();
+  for (const width of [360, 760]) {
+    await page.setViewportSize({width,height:690});
+    const gap=await updater.locator(".update-highlights").evaluate(element=>
+      element.nextElementSibling.getBoundingClientRect().top-element.getBoundingClientRect().bottom);
+    assert.ok(gap>=12,`Novidades and periodic checks are only ${gap}px apart at ${width}px`);
+  }
+  await updater.screenshot({path:resolve(out,"update-settings.png")});
   const upgrade=page.getByRole("button",{name:"Nova versão 1.6.0 disponível"});
   await upgrade.click();
   const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.6.0?"});

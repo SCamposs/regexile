@@ -8,7 +8,7 @@ import { engineProjection } from "@/src/domain/pob/export-pob";
 import { allocations, effectiveAllocation } from "@/src/domain/pob/passive-data";
 
 const webRelease = { version: "0.25.0", revision: "9a094f80853e72e5ca4a71530363dd5ea478dcb0" } as const;
-const desktopRelease = { version: "0.27.0", revision: "fe64d19f40608af7595d4a737441c7651aa33e2f" } as const;
+const desktopRelease = { version: "0.28.0", revision: "e149e23ace8f0af29a50b385d0703c28b3b74701" } as const;
 function runtimePaths() {
   const supplied = process.env.REGEXILE_ENGINE_ROOT;
   const root = resolve(supplied || ".local/engine");
@@ -260,11 +260,18 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
     const omitted = ["AverageHit", "TotalDPS"].filter(metric =>
       baseline.metrics[metric] === undefined || candidate.metrics[metric] === undefined);
     const unmodelledSlots = [...(unmodelled ?? [])];
-    return { status: "calculated" as const, engine, baseline: report(baseline), candidate: report(candidate), unmodelledSlots,
+    const before = report(baseline), after = report(candidate);
+    const reverie = before.metrics.ReverieLifePerSecond !== undefined || after.metrics.ReverieLifePerSecond !== undefined;
+    for (const side of [before, after]) {
+      if (reverie) side.metrics.ReverieLifePerSecond ??= 0;
+      else delete side.metrics.LifeRegenRecovery;
+    }
+    return { status: "calculated" as const, engine, baseline: before, candidate: after, unmodelledSlots,
       unresolvedPassives: baseline.unresolvedPassives,
       recommendations: baseline.recommendations,
       limitations: (omitted.length ? `Unavailable metrics · ${omitted.join(", ")}. ` : "") +
         "PoB2 main skill only. TotalDPS is the configured skill output. Burst, secondary projectiles, triggers, freeze uptime and proc overlap need separate review." +
+        (reverie ? " ReverieLifePerSecond is estimated continuous flask recovery, already included in LifeRegenRecovery (net recovery before incoming damage)." : "") +
         describeUnmodelled(unmodelledSlots) + (baseline.unresolvedPassives.length ?
           ` Partial estimate. The installed PoB2 could not model ${baseline.unresolvedPassives.length} imported passive IDs.` : "") };
   } catch (error) {

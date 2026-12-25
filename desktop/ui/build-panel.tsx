@@ -16,6 +16,8 @@ import { request, type BuildAnalysis, type BuildComparison, type BuildTreeAnalys
 import { PobLink, type Act } from "./sections";
 
 const metrics: Record<string, string> = {
+  LifeRegenRecovery: "Saldo de recuperação de vida/s",
+  ReverieLifePerSecond: "Reverie · vida por segundo",
   TotalDPS: "DPS da habilidade", AverageHit: "Acerto médio",
   Life: "Vida", EnergyShield: "Escudo de energia", Spirit: "Espírito", TotalEHP: "Vida efetiva estimada",
   FireResist: "Resistência a fogo", ColdResist: "Resistência a frio",
@@ -122,7 +124,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
       </div>
       {analysis.metricsError && <p className="build-feedback" role="status">{analysis.metricsError}</p>}
       {!!analysis.unmodelledSlots?.length && <p className="build-feedback" role="status">
-        Estimativa parcial. Alguns modificadores do equipamento e das joias ficaram fora do cálculo.
+          Estimativa parcial. Modificadores fora do cálculo em {analysis.unmodelledSlots.map(slotLabel).join(", ")}.
       </p>}
       {!!analysis.unresolvedPassives?.length && <p className="build-feedback" role="status">
         Estimativa parcial. O motor integrado do PoB2 deixou {analysis.unresolvedPassives.length} IDs importados fora da simulação.

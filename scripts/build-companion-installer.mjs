@@ -10,6 +10,24 @@ const release = process.argv[4];
 if (release && !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(release)) throw new Error("Expected a version such as 1.1.0.");
 const {version}=JSON.parse(readFileSync(join(payload,"companion-version.json"),"utf8"));
 if (release && release!==version) throw new Error("The installer version must match the Companion payload.");
+// Compare the actual payload with PoB2's stable release before distributing it.
+// Keep offline packaging possible. Never execute code downloaded by this check.
+if (release) {
+  const runtime=JSON.parse(readFileSync(join(payload,"engine/runtime.json"),"utf8"));
+  let latest;
+  try {
+    const response=await fetch("https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest",{
+      signal:AbortSignal.timeout(10000),headers:{"User-Agent":"Regexile-Companion-Release"},
+    });
+    if(!response.ok) throw new Error();
+    latest=(await response.json()).tag_name;
+  } catch {
+    console.warn("PoB2 release check unavailable. Verify the pinned engine and game patch manually before publishing.");
+  }
+  if (latest && latest!=="v"+runtime.version)
+    console.warn("PoB2 release differs from the packaged engine. Review the passive tree and Reverie integration before publishing.");
+  else if (latest) console.log("Verified current PoB2 release:",latest);
+}
 const appName = release ? "Regexile Companion" : "Regexile Companion Preview";
 for (const file of ["Regexile Companion.exe", "Companion Update.exe", "tunnel/tunnel-client-runtime.exe", "MCP-INTEGRATION.txt"]) {
   if (!existsSync(join(payload, file))) throw new Error(`Missing installer payload: ${file}`);

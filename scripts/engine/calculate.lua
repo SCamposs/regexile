@@ -122,6 +122,20 @@ end
 
 -- Checking the selected slot alone misses dropped items and inactive weapons.
 -- Record only entries the engine resolved and actually included in this calculation.
+local function missingCombatEffect(item, line)
+  if env.regexileReverieLines and env.regexileReverieLines[line] then return false end
+  if not line.extra or line.disabled or not item:CheckModLineVariant(line) then return false end
+  -- This permission changes crafting limits only. The actual crafted affixes
+  -- are separate lines and must still pass the normal checks.
+  if line.rune and line.line == "Can have 1 additional Crafted Modifier" then return false end
+  -- Mirror PoB2's GetActiveModListForSlotNum, including the Idol-only unlock.
+  if line.bonded and item.GetActiveModListForSlotNum then
+    return item.activeBondedState == "all" or (item.activeBondedState == "idol"
+      and line.augmentType == "Idol" and not line.fromIdolUnlockSource)
+  end
+  return true
+end
+
 for name, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and item.base and (not slot.weaponSet or slot.weaponSet == env.weaponSet)
@@ -132,7 +146,7 @@ for name, slot in pairs(build.itemsTab.slots) do
       local partial = false
       for _, lines in ipairs({ item.enchantModLines, item.runeModLines, item.implicitModLines, item.explicitModLines }) do
         for _, line in ipairs(lines) do
-          if line.extra and item:CheckModLineVariant(line) then partial = true end
+          if missingCombatEffect(item, line) then partial = true end
         end
       end
       table.insert(result.gear, { slot = name, itemId = tostring(item.id), partial = partial, nodeId = slot.nodeId })
@@ -140,9 +154,14 @@ for name, slot in pairs(build.itemsTab.slots) do
   end
 end
 local metrics = {"Life","EnergyShield","Spirit","FireResist","ColdResist","LightningResist","ChaosResist","AverageHit","TotalDPS","TotalEHP","Str","Dex","Int"}
+if out.ReverieLifePerSecond then
+  table.insert(metrics, "ReverieLifePerSecond")
+  table.insert(metrics, "LifeRegenRecovery")
+end
 local function finite(number)
   return type(number) == "number" and number == number and number < math.huge and number > -math.huge
 end
+if finite(out.LifeRegenRecovery) then result.metrics.LifeRegenRecovery = out.LifeRegenRecovery end
 for _, key in ipairs(metrics) do
   if finite(out[key]) then result.metrics[key] = out[key] end
 end

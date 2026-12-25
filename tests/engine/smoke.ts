@@ -7,8 +7,8 @@ import { simulate, engineInfo, recommendPassives } from "../../src/server/worker
 
 const read = (name: string) => parsePob(readFileSync("tests/pob/" + name + ".xml", "utf-8"));
 const original = read("ice-shot");
-const desktop = engineInfo().version === "0.27.0";
-// The 0.27 runtime models campaign bonuses as explicit reward nodes.
+const desktop = engineInfo().version === "0.28.0";
+// The 0.28 runtime models campaign bonuses as explicit reward nodes.
 const expectedLife = desktop ? [617,652] : [669,706];
 const expectedFire = desktop ? [-43,-52] : [-33,-42];
 const expectedCold = desktop ? [-48,-31] : [-38,-21];
@@ -124,7 +124,7 @@ test("a socketed jewel with an unmodelled modifier only permits a labelled parti
   assert.ok(estimate.paths.length > 0);
 });
 
-test("PoB2 0.27 resolves Witch starts, selectable travel stats and campaign bonuses without spending free points", {skip: !desktop}, async () => {
+test("PoB2 0.28 resolves Witch starts, selectable travel stats and campaign bonuses without spending free points", {skip: !desktop}, async () => {
   const rewards = [7855,9654,14354,17386,22820,30762,34570,46213,48343,49123,49308,52660,55625,61559,61963,64768];
   const effects = [[7855,47471],[22820,59392],[30762,27836],[52660,51539],[61559,29191],[61963,53541],[64768,37114]];
   const overrides = effects.map(([id,effect]) => `<VariantOverride nodeId="${id}" effectId="${effect}"/>`).join("");
@@ -152,4 +152,65 @@ test("PoB2 0.27 resolves Witch starts, selectable travel stats and campaign bonu
   assert.equal(invalid.status,"unavailable");
   assert.match(invalid.reason,/variant changed .*#7855/);
   assert.equal(JSON.stringify(active),before);
+});
+
+test("inactive Bonded and crafting permissions do not mask unsupported combat effects", {skip: !desktop}, async () => {
+  const xml = readFileSync("tests/pob/ice-shot.xml","utf8").replaceAll("\r\n","\n")
+    .replaceAll("IceShot","Fireball").replaceAll("Ice Shot","Fireball")
+    .replace(/<Gem [^>]*SupportGemMartialTempo[^>]*\/>/g,"")
+    .replace(/Crude Bow[\s\S]*?Implicits: 0/, [
+      "Galvanic Wand","Item Level: 75","Sockets: S","Rune: Hedgewitch Assandra's Rune of Wisdom",
+      "Implicits: 2","{enchant}{rune}+1 to Level of all Spell Skills",
+      "{enchant}{rune}Bonded: Archon recovery period expires 30% faster",
+    ].join("\n"))
+    .replace("Quiet Hood\nShabby Hood","Quiet Hood\nShabby Hood\nSockets: S\nRune: Astrid's Creativity")
+    .replace("Implicits: 0\n+35 to maximum Life","Implicits: 1\n{enchant}{rune}Can have 1 additional Crafted Modifier\n+35 to maximum Life");
+  const clean = await simulate(parsePob(xml),[]);
+  assert.ok(clean.status==="calculated",JSON.stringify(clean));
+  const unknown = parsePob(xml.replace("+35 to maximum Life","+35 to maximum Life\nNon-Unique Life Flasks apply their Effects constantly"));
+  const partial = await simulate(unknown,[],undefined,{allowUnmodelledExisting:true});
+  assert.ok(partial.status==="calculated",JSON.stringify(partial));
+  assert.deepEqual(partial.unmodelledSlots,["Helmet"]);
+});
+
+test("Reverie applies the actual roll once, only to non-unique life flasks, without manual use", {skip: !desktop}, async () => {
+  const xml = readFileSync("tests/pob/ice-shot.xml","utf8").replaceAll("\r\n","\n")
+    .replace("</Items>", `<Item id="901">
+Rarity: UNIQUE
+Reverie
+Shaman Mantle
+Item Level: 80
+Quality: 0
+Implicits: 0
+Cannot use Life Flasks
+Non-Unique Life Flasks apply their Effects constantly
+Recovery from Life Flasks cannot be Instant
+Recovery from your Life Flasks cannot be applied to anything other than you
+{range:0}(60-70)% less Life Flask Recovery
+</Item><Item id="902">
+Rarity: NORMAL
+Ultimate Life Flask
+Item Level: 80
+Quality: 0
+Implicits: 0
+</Item></Items>`)
+    .replaceAll('itemId="0" itemPbURL="" name="Body Armour"', 'itemId="901" name="Body Armour"')
+    .replaceAll('itemId="0" itemPbURL="" name="Flask 1"', 'itemId="902" name="Flask 1" active="false"');
+  const measure = async (source: string) => {
+    const result = await simulate(parsePob(source), []);
+    assert.ok(result.status==="calculated",JSON.stringify(result));
+    return result.baseline.metrics;
+  };
+  const normal = await measure(xml);
+  const rate = normal.ReverieLifePerSecond;
+  assert.ok(Math.abs(rate - 920 / 3 * .4) < .001, JSON.stringify(normal));
+  const reduced = await measure(xml.replace("{range:0}", "{range:1}").replace('name="Flask 1" active="false"', 'name="Flask 1" active="true"'));
+  assert.ok(Math.abs(reduced.ReverieLifePerSecond - rate * .75)<.001);
+  assert.ok(Math.abs(normal.LifeRegenRecovery - reduced.LifeRegenRecovery - rate * .25)<.001);
+  const unique = await measure(xml.replace("Rarity: NORMAL\nUltimate Life Flask","Rarity: UNIQUE\nOlroth's Resolve\nUltimate Life Flask"));
+  assert.equal(unique.ReverieLifePerSecond,0);
+  const swapped = await simulate(parsePob(xml),[{slot:"Body Armour",raw:"Rarity: Rare\nTest Mantle\nShaman Mantle\nItem Level: 80\n+10 to maximum Life"}]);
+  assert.ok(swapped.status==="calculated",JSON.stringify(swapped));
+  assert.equal(swapped.candidate.metrics.ReverieLifePerSecond,0);
+  assert.ok(Math.abs(normal.LifeRegenRecovery-swapped.candidate.metrics.LifeRegenRecovery-rate)<.001);
 });

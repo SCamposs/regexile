@@ -152,7 +152,7 @@ try {
   assert.equal("buildInput" in refreshed,false);
 
   const analysis=request({action:"build.analysis",profileId:created.activeId});
-  assert.equal(analysis.version,"0.27.0");
+  assert.equal(analysis.version,"0.28.0");
   assert.equal(analysis.skill,"Ice Shot");
   assert.ok(Number.isFinite(analysis.metrics?.Life),analysis.metricsError);
   const context={profileId:created.activeId,importedAt:analysis.importedAt,skillKey:analysis.skillKey};

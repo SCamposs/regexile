@@ -127,6 +127,6 @@ test("a connected jewel must contribute to the active tree and resolve its origi
   const jewel = '<Item id="7">Rarity: NORMAL\nEmerald\nItem Level: 44\nImplicits: 0\n+12 to maximum Life</Item>';
   const result = await simulate(parsePob(socket.replace("</Items>", jewel + "</Items>")), []);
   assert.ok(result.status === "calculated", JSON.stringify(result));
-  assert.equal(result.baseline.metrics.Life, engineInfo().version === "0.27.0" ? 629 : 681);
+  assert.equal(result.baseline.metrics.Life, engineInfo().version === "0.28.0" ? 629 : 681);
   assert.ok(!("passives" in result.baseline) && !("gems" in result.baseline));
 });

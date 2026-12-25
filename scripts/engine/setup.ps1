@@ -3,8 +3,8 @@ param([switch]$Desktop)
 
 $ErrorActionPreference = 'Stop'
 $root = if ($Desktop) { '.local/engine-desktop' } else { '.local/engine' }
-$version = if ($Desktop) { '0.27.0' } else { '0.25.0' }
-$commit = if ($Desktop) { 'fe64d19f40608af7595d4a737441c7651aa33e2f' } else { '9a094f80853e72e5ca4a71530363dd5ea478dcb0' }
+$version = if ($Desktop) { '0.28.0' } else { '0.25.0' }
+$commit = if ($Desktop) { 'e149e23ace8f0af29a50b385d0703c28b3b74701' } else { '9a094f80853e72e5ca4a71530363dd5ea478dcb0' }
 if (-not (Test-Path -LiteralPath $root)) {
   git clone --depth 1 --branch "v$version" --filter=blob:none --no-checkout https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git $root
   if ($LASTEXITCODE -ne 0) { throw "Could not clone PoB2 v$version" }
@@ -31,5 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Build the host with MinGW-w64 GCC.' }
 if ($Desktop) {
   Copy-Item -LiteralPath 'scripts/engine/calculate.lua' -Destination "$root/calculate.lua"
   @{version=$version; revision=$commit} | ConvertTo-Json -Compress | Set-Content -LiteralPath "$root/runtime.json" -Encoding ascii
+  node --input-type=module -e "import { applyReverie } from './scripts/engine/reverie.mjs'; applyReverie(process.argv[1])" $root
+  if ($LASTEXITCODE -ne 0) { throw 'Review the desktop flask integration before packaging.' }
 }
 Write-Output "PoB2 v$version runtime ready in $root. Run npm run test:engine."

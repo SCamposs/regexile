@@ -1,8 +1,8 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "highlights": [
-    "Motor e árvore do PoB2 0.27.0 com recompensas de campanha e passivas específicas da classe.",
-    "Confira a rota antes de publicá-la pelo MCP. Planos exatos respeitam a ordem e os atributos de cada ponto.",
-    "Compare equipamentos na habilidade escolhida e acompanhe as etapas do plano na árvore."
+    "O Companion calcula a recuperação contínua de vida da Reverie e mostra o resultado na build e nas comparações.",
+    "Motor PoB2 0.28.0 com a árvore do patch 1.0.1. Efeitos Bonded inativos e permissões de crafting deixaram de gerar avisos de cálculo parcial.",
+    "Os avisos indicam os itens afetados. A seção Novidades ganhou mais espaço em Ajustes."
   ]
 }

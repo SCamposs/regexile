@@ -132,7 +132,7 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .confirm-popup h2 { overflow-wrap: anywhere; }
 .confirm-actions { justify-content: flex-end; margin-top: var(--space-2); }
 .confirm-error { color: var(--error); }
-.update-settings { margin-block-end: var(--space-4); }
+.update-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-block-end: var(--space-4); }
 .update-settings .mcp-setting { gap: var(--space-3); }
 .update-popup h2, .update-popup p { margin: 0; }
 .update-highlights { display: grid; gap: 7px; padding: var(--space-3); border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-secondary); }

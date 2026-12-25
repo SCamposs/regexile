@@ -1,3 +1,4 @@
+import { applyReverie } from "./engine/reverie.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
@@ -20,13 +21,14 @@ const engineFiles=["host.exe","LICENSE.md","runtime.json","src/HeadlessWrapper.l
 if(engineFiles.some(name=>!existsSync(join(engineSource,name))))
   throw new Error("Prepare the pinned PoB2 engine with powershell -File scripts/engine/setup.ps1 -Desktop before building the Companion.");
 const runtime=JSON.parse(readFileSync(join(engineSource,"runtime.json"),"utf8"));
-if(runtime.version!=="0.27.0" || runtime.revision!=="fe64d19f40608af7595d4a737441c7651aa33e2f")
+if(runtime.version!=="0.28.0" || runtime.revision!=="e149e23ace8f0af29a50b385d0703c28b3b74701")
   throw new Error("Rebuild the desktop engine with setup.ps1 -Desktop before packaging.");
 mkdirSync(join(ui,"fonts"),{recursive:true});
 mkdirSync(join(ui,"game-assets"),{recursive:true});
 mkdirSync(join(out,"pob"),{recursive:true});
 mkdirSync(engine,{recursive:true});
 for(const name of ["src","runtime","host.exe","LICENSE.md","runtime.json"]) cpSync(join(engineSource,name),join(engine,name),{recursive:true});
+applyReverie(engine);
 copyFileSync("scripts/engine/calculate.lua",join(engine,"calculate.lua"));
 for(const name of ["poe2-tree-1-0.json","poe2-passives-1-0.webp"])
   copyFileSync(join("public/game-assets",name),join(ui,"game-assets",name));

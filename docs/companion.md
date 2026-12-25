@@ -16,7 +16,7 @@ Registre os destaques em `highlights` no manifesto da versão e em uma lista sob
 2. Em **Build → Conectar PoB2**, selecione o executável oficial do PoB2 uma vez. O Companion guarda a instalação e prepara uma extensão local. Se o nome do perfil for um apelido, salve o nome do personagem em **Configuração do PoB2**.
 3. Clique em **Importar e avaliar**. Para as próximas consultas, use **Atualizar e reavaliar**.
 
-O Companion inicia o PoB2 em uma área de trabalho privada do Windows e encerra essa instância após a importação. Se a sessão precisar de autorização, o próprio PoB2 inicia o login da GGG no navegador. O login, o callback e a renovação da sessão ficam no PoB2. A extensão envia ao Companion a build importada, produzida separadamente da build do editor. [Importação no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.27.0/src/Classes/PoEAPI.lua) · [API de personagens](https://www.pathofexile.com/developer/docs/reference#characters-get).
+O Companion inicia o PoB2 em uma área de trabalho privada do Windows e encerra essa instância após a importação. Se a sessão precisar de autorização, o próprio PoB2 inicia o login da GGG no navegador. O login, o callback e a renovação da sessão ficam no PoB2. A extensão envia ao Companion a build importada, produzida separadamente da build do editor. [Importação no PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.28.0/src/Classes/PoEAPI.lua) · [API de personagens](https://www.pathofexile.com/developer/docs/reference#characters-get).
 
 Feche uma janela que já esteja usando a mesma instalação antes de atualizar pelo Companion. Isso evita sessões simultâneas do PoB2 na mesma pasta. A extensão guarda o Launch.lua original em `Launch.lua.regexile-original`. Se uma atualização do PoB2 retirar a extensão, selecione a instalação novamente em **Build**. A ponte guarda o novo Launch.lua em um backup com o sufixo do hash do conteúdo e preserva o backup anterior. Para desinstalar a ponte, restaure somente o backup que corresponde ao Launch.lua atual ou retire o bloco REGEXILE POB2 LINK do arquivo.
 
@@ -65,6 +65,14 @@ O Companion pode ser distribuído como ZIP portátil. Para gerar o instalador pr
 
 Para uma release versionada, passe a pasta do pacote, o caminho do instalador e a versão, por exemplo `node scripts/build-companion-installer.mjs build/companion-remote-preview build/Regexile-Companion-Setup.exe 1.1.0`.
 
-O pacote inclui dados e o sprite da árvore do PoE2. A licença do código do PoB2 e os avisos empacotados devem acompanhar a distribuição. A permissão para redistribuir os assets da GGG precisa ser verificada separadamente. [Proveniência dos assets](../public/game-assets/SOURCES.md) · [Licenças do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.27.0/LICENSE.md)
+O pacote inclui dados e o sprite da árvore do PoE2. A licença do código do PoB2 e os avisos empacotados devem acompanhar a distribuição. A permissão para redistribuir os assets da GGG precisa ser verificada separadamente. [Proveniência dos assets](../public/game-assets/SOURCES.md) · [Licenças do PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.28.0/LICENSE.md)
 
 A ponte delega a autenticação ao PoB2 instalado. Antes de publicar a integração, confirme com a GGG se o uso do cliente OAuth do PoB2 por uma extensão distribuída pelo Companion atende à regra de um produto por registro. [Orientações para clientes OAuth](https://www.pathofexile.com/developer/docs/index#developer-guidelines)
+
+## Recuperação da Reverie e atualização do motor
+
+A extensão local em [reverie.lua](../scripts/engine/reverie.lua) e [reverie.mjs](../scripts/engine/reverie.mjs) adapta apenas a cópia empacotada do PoB2. O cálculo usa o valor importado da armadura, a qualidade, a duração e os modificadores do frasco. A recuperação contínua funciona sem ativação manual e não dispara custos de uso. Apenas o personagem recebe a recuperação. Frascos únicos não participam. Dois frascos de vida não únicos ou efeitos desconhecidos permanecem como estimativa parcial.
+
+O MCP expõe `ReverieLifePerSecond` e `LifeRegenRecovery`. O saldo já inclui a contribuição da armadura. Não some as duas métricas. A estimativa não mede dano recebido em jogo.
+
+Antes de publicar, confira a versão estável indicada pelo instalador e as notas do patch de PoE2. A referência atual é [PoB2 0.28.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.28.0), com passivas de 1.0.1. Ao atualizar a revisão, verifique se o suporte já existe no upstream antes de reaplicar a extensão, para evitar contagem dupla. Execute `npm run test:engine` com `REGEXILE_ENGINE_ROOT` apontando para o diretório engine do pacote Windows. A revisão e os pontos de aplicação da extensão são verificados durante o build.
