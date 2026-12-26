@@ -72,19 +72,18 @@ try {
     ];
     const priorities=[{priority:1,slot:"Weapon 1 Swap",upgrade:"Procure dano físico",reason:"Fortalece o acerto do arco.",strategy:"independent"},
       {priority:2,slot:"Helmet",upgrade:"Troque o elmo",reason:"Recupere vida.",strategy:"focus"}];
-    let imagesEnabled=false,active=0;
+    let active=0;
     window.requests=[];
     window.peak=0;
     window.chrome ??= {}; window.chrome.webview={
       addEventListener(type,fn){window.reply=fn},
       async postMessage({action,id,payload}) {
         window.requests.push({action,payload});
-        if(action==="build.artPreference")imagesEnabled=payload.enabled;
         if(action==="build.art") {
           window.peak=Math.max(++active,window.peak);
           await new Promise(r=>setTimeout(r,80));active--;
         }
-        const data=action==="build.equipment"?{imagesEnabled,items,focusGear,priorities,emptySlots:["Ring 2"]}:
+        const data=action==="build.equipment"?{imagesEnabled:true,items,focusGear,priorities,emptySlots:["Ring 2"]}:
           action==="build.artLookup"?{art:descriptor("candidate",src)}:
           action==="build.art"?{src:payload.key==="blocked"?undefined:src}:
           {before:{TotalDPS:1340,Life:670,FireResist:72},after:{TotalDPS:1520,Life:700,FireResist:69},delta:{TotalDPS:180,Life:30,FireResist:-3}};
@@ -95,8 +94,8 @@ try {
   for(const f of preview.outputFiles) if(f.path.endsWith(".css"))await page.addStyleTag({content:f.text});else await page.addScriptTag({content:f.text});
   const inspector=page.locator(".equipment-inspector").first();
   await page.getByText("Vazio").waitFor();
-  assert.equal(await page.locator("img").count(),0);
-  assert.equal(await page.evaluate(()=>window.requests.some(r=>r.action==="build.art")),false);
+  assert.equal(await page.getByRole("switch",{name:"Imagens oficiais"}).count(),0);
+  await inspector.locator("img").waitFor();
   await page.getByText("Procure dano físico").waitFor();
   await page.screenshot({path:resolve(out,"gear.png"),fullPage:true});
   const helmet=page.getByRole("button",{name:/Elmo · Crown/});
@@ -105,8 +104,6 @@ try {
   await page.getByRole("tooltip").getByText("Crown of the Pale King").waitFor();
   await page.keyboard.press("Escape");
   await inspector.getByText("Bramble Song").waitFor();
-  const images=page.getByRole("switch",{name:"Imagens oficiais"});
-  await images.click();
   await inspector.locator("img").waitFor();
   await page.locator('[data-position="ring1"] img').waitFor();
   assert.equal(await page.evaluate(()=>window.peak),2);
@@ -142,9 +139,6 @@ try {
   await page.getByRole("button",{name:"Comparar com o equipado"}).click();
   await page.getByRole("row",{name:/Resistência a fogo/}).waitFor();
   await page.locator(".equipment-inspector").nth(1).locator("img").waitFor();
-  await images.click();
-  await page.locator(".item-art img").first().waitFor({state:"detached"});
-  await helmet.locator(".slot-art").waitFor();
   await page.screenshot({path:resolve(out,"comparison.png"),fullPage:true});
   for (const width of [760,560,360]) {
     await page.setViewportSize({width,height:720});

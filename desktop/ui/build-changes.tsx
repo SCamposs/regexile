@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Button } from "@base-ui/react/button";
 import { Disclosure } from "../../src/components/disclosure";
+import { BuildContextItem } from "./build-context";
 import type { localBuildChanges } from "../../src/companion/character-state";
 import { request } from "./protocol";
 import { slotLabel } from "./equipped-gear";
@@ -44,8 +45,7 @@ export function BuildChanges({profileId,revision,busy,act}:{
     if (await act(name,{profileId,revision,...params})) setReload(value=>value+1);
   }
   const last=history.find(entry=>entry.reference===view?.reference&&entry.status==="approved");
-  return <section className="build-card build-changes">
-    <Disclosure label={pending ? "Revisar proposta do MCP local" : review.length ? "Revisar correções após importação" : "Correções e histórico"}>
+  return <BuildContextItem name="changes" label={pending ? "Revisar proposta do MCP local" : review.length ? "Revisar correções após importação" : "Correções e histórico"}>
       <p>{active.length ? `${active.length} correção(ões) na build efetiva.` : "A build usa a referência importada."} As correções afetam somente o Companion.</p>
       {pending && <div className="build-changes-review">
         <h3>Proposta do MCP local</h3>
@@ -106,6 +106,5 @@ export function BuildChanges({profileId,revision,busy,act}:{
           </AlertDialog.Popup>
         </AlertDialog.Portal>
       </AlertDialog.Root>
-    </Disclosure>
-  </section>;
+  </BuildContextItem>;
 }

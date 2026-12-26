@@ -17,6 +17,7 @@ export type RemoteMcpState = {
   observedTools?: string[];
 };
 export type Character = Profile & {
+  imagesEnabled?: boolean;
   pobCharacter?: string;
   reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
   focus?: BuildFocus;

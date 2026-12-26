@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { pobDirectory, PobLinkError, refreshFromPob } from "./pob-link";
+import { cleanArt, pobDirectory, PobLinkError, refreshFromPob, type PobArt } from "./pob-link";
 
 const marker = "-- BEGIN REGEXILE POB2 LINK";
 const launcherLimit = 256 * 1024;
@@ -140,6 +140,37 @@ export async function backgroundExecutable() {
     if (typeof config.executable!=="string") return null;
     return config.executable as string;
   } catch { return null; }
+}
+
+// Pre-1.7 imports kept the equipment IDs but not their artwork. PoB2 may
+// still have that character's last API response beside its executable.
+// Do not start PoB, refresh the character or accept a path from the renderer.
+export async function previousPobArt(name:string,ids:Set<string>):Promise<PobArt> {
+  if(!ids.size) return [];
+  try {
+    const exe=await backgroundExecutable();
+    if(!exe) return [];
+    const {launch}=await detect(exe);
+    const raw=await source(join(dirname(launch),"poe_api_response.json"),2*1024*1024);
+    const character=JSON.parse(raw)?.character;
+    if(character?.name!==name || !Array.isArray(character.equipment) || !Array.isArray(character.jewels)) return [];
+    const entries:unknown[]=[];
+    for(const item of [...character.equipment,...character.jewels].slice(0,96)){
+      if(!ids.has(item?.id)) continue;
+      const {id,icon,w,h}=item;
+      entries.push({id,icon,w,h});
+      if(!Array.isArray(item.socketedItems)) continue;
+      for(const rune of item.socketedItems.slice(0,32)){
+        if(!rune) continue;
+        entries.push({id:rune.id,icon:rune.icon,w:rune.w,h:rune.h,
+          parentId:id,socket:rune.socket,socketBase:rune.baseType});
+      }
+    }
+    return cleanArt(entries)??[];
+  } catch {
+    // Missing, partially written or unrecognised files leave the vectors in place.
+    return [];
+  }
 }
 
 export async function verifyBackgroundPob(exe:string,asset:string,upgradeKnown=false) {

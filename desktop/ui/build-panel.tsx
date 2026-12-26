@@ -3,6 +3,7 @@ import { BuildHistory } from "./build-history";
 import { recall, remember, type BuildDestination, type SetupTab } from "./session";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@base-ui/react/button";
+import { Accordion } from "@base-ui/react/accordion";
 import { Tabs } from "@base-ui/react/tabs";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { Disclosure } from "../../src/components/disclosure";
@@ -119,12 +120,14 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         <div><h1>{active.label}</h1>{analysis?.level!=null&&<span>Nível {analysis.level}</span>}</div>
         {displayedTime && <p className="build-source">{analysis?.engineAvailable ? "PoB2 "+analysis.version : "PoB2"} · {timeLabel(displayedTime)}</p>}
       </div>
-      {analysis && analysis.skills.length>0 && <div className="build-context-choice">
-        <span>Habilidade simulada</span>
-        <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
-          items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
-      </div>}
-      {updating ? <Button className="action" onClick={()=>sendWindowAction("build.cancel")}>Cancelar atualização</Button> : refresh}
+      <div className="build-actions">
+        {analysis && analysis.skills.length>0 && <div className="build-context-choice">
+          <span>Habilidade simulada</span>
+          <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
+            items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
+        </div>}
+        {updating ? <Button className="action" onClick={()=>sendWindowAction("build.cancel")}>Cancelar atualização</Button> : refresh}
+      </div>
     </header>
     {updating && <p role="status" className="build-feedback">{referenceTime?"Exibindo a última importação. ":""}Buscando o personagem no PoB2. Se o navegador abrir, conclua o login na GGG.</p>}
     {evaluating && <p role="status" className="build-feedback">Reavaliando a build no PoB2…</p>}
@@ -139,10 +142,10 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
       <div><Button className="action" onClick={()=>onSetup("pob")}>Configurar nome e PoB2</Button></div>
     </div>}
     <div className="build-full">
-      <div className="context-line">
+      <Accordion.Root className="context-line">
         <BuildFocusControl active={active} act={act} busy={busy || evaluating} />
         {referenceTime && <BuildChanges profileId={active.id} revision={effectiveRevision} busy={busy || evaluating} act={act}/>}
-      </div>
+      </Accordion.Root>
       {analysis?.metricsError && <p className="build-feedback" role="status">{analysis.metricsError}</p>}
       {!!analysis?.unmodelledSlots?.length && <p className="build-feedback partial" role="status">
         Estimativa parcial · {analysis.unmodelledSlots.map(slotLabel).join(", ")} com modificadores fora do cálculo.
@@ -168,7 +171,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         </Tabs.Panel>
         <Tabs.Panel value="gear" className="build-panel" keepMounted>
           {analysis && <GearCompare key={key} analysis={analysis} disabled={busy} slotRequest={slotRequest?.key===key?slotRequest:undefined}
-            focus={active.focus} active={selectedTab==="gear"} gearPlanId={gearPlanId} act={act}/>}
+            focus={active.focus} active={selectedTab==="gear"} imagesEnabled={active.imagesEnabled} gearPlanId={gearPlanId} act={act}/>}
         </Tabs.Panel>
         <Tabs.Panel value="history" className="build-panel">
           <BuildHistory active={active} disabled={busy} analysis={analysis??null}/>

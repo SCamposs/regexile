@@ -114,7 +114,8 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-trigger > span:last-child { display: grid; place-items: center; }
 .select-trigger:hover:not(:disabled), .select-trigger[data-popup-open] { border-color: var(--gold); }
-.select-positioner { z-index: 1; }
+/* The portalled list must clear both the dialog (3) and its backdrop (2). */
+.select-positioner { z-index: 4; }
 .select-popup {
   min-width: var(--anchor-width); max-width: min(92vw, 320px); max-height: var(--available-height);
   overflow: auto; scrollbar-color: #747074 var(--surface-primary); background: var(--surface-elevated);
@@ -245,8 +246,7 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .build-gear { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
 .gear-comparison { display:grid; min-width: 0; gap: var(--space-4); }
 @media (max-width: 815px) { .build-gear { grid-template-columns: minmax(0, 1fr); } }
-.focus-control, .focus-control .build-form { min-width: 0; }
-.focus-control .build-form { width: min(100%, 56ch); }
+.context-item .build-form { min-width: 0; width: 100%; }
 .focus-summary { display: grid; gap: 4px; }
 .gear-paperdoll, .gear-accessories { display: grid; gap: var(--space-2); }
 .gear-paperdoll {
@@ -328,15 +328,26 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .build-identity { flex:1 1 200px; min-width:0; }
 .build-identity>div { display:flex; align-items:baseline; gap:4px 12px; flex-wrap:wrap; }
 .build-identity span { font-weight:600; color:var(--gold-bright); font-size:.88rem; }
-.build-context-choice { display:grid; gap:4px; font-size:.86rem; max-width:100%; }
+.build-actions { display:flex; align-items:flex-end; gap:var(--space-3); flex-wrap:wrap; max-width:100%; }
+.build-context-choice { display:grid; gap:4px; font-size:.86rem; min-width:0; max-width:100%; }
 .build-context-choice .select-trigger { width:clamp(158px,19vw,290px); }
-.context-line { display:flex; flex-wrap:wrap; align-items:start; gap:8px 14px; }
-.context-line>* { max-width:100%; }
-.context-line .build-changes { background:none; border:0; padding:0; }
-.context-line .disclosure-trigger { color:var(--text-secondary); font-size:.91rem; }
-.context-line :has(>.disclosure-trigger[data-panel-open]) { min-width:0; }
-.context-line >:has(.disclosure-trigger[data-panel-open]) { flex-basis:100%; }
-.context-line .disclosure-panel { padding:14px; border:1px solid var(--border-default); border-radius:5px; background:var(--surface-primary); margin:6px 0; }
+.context-line { display:grid; grid-template-columns:fit-content(52%) minmax(0,1fr); align-items:start; gap:8px 14px; max-width:760px; }
+.context-item { display:contents; }
+.context-header { grid-row:1; min-width:0; margin:0; font:inherit; }
+.context-header .disclosure-trigger { color:var(--text-secondary); font-size:.91rem; }
+.context-header .disclosure-trigger[data-panel-open] { background:var(--gold-tint); color:var(--gold-bright); }
+.context-item > .disclosure-panel:not([hidden]) {
+  grid-column:1/-1; grid-row:2; contain:inline-size; min-width:0; padding:var(--space-4);
+  border:1px solid var(--border-default); border-radius:5px; background:var(--surface-primary);
+}
+@media (max-width:560px) {
+  .build-actions { width:100%; }
+  .build-context-choice { flex:1 1 148px; }
+  .build-context-choice .select-trigger { width:100%; max-width:100%; }
+  .context-line { grid-template-columns:minmax(0,1fr); }
+  .context-item + .context-item .context-header { grid-row:2; }
+  .context-item > .disclosure-panel:not([hidden]) { grid-row:3; }
+}
 .build-panel,.build-full>* { min-width:0; }
 .build-tabs { gap:6px; margin-block-end:18px; }
 .build-tab { font-weight:550; }
@@ -358,8 +369,6 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   .build-identity { flex-basis:170px; }
   .build-tabs { gap:6px; }
   .build-tab { font-size:.9rem; padding-inline:6px; }
-  .build-context-choice { display:flex; flex-wrap:wrap; }
-  .build-context-choice>span { display:none; }
 }
 @media(max-width:440px) {
   .navigation-strip { gap:0 6px; }

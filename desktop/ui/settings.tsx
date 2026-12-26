@@ -93,6 +93,11 @@ export function Setup({state,act,busy,updates,initialTab="general"}:{
           <p>{state.pobConfigured?"Instalação configurada":"Instalação pendente"} · {state.active.pobCharacter??state.active.label}</p>
           <PobLink key={state.active.id} active={state.active} configured={state.pobConfigured===true}
             notice={state.pobNotice} act={act} busy={busy} />
+          {state.active.reference && <Permission id="item-images" title="Carregar imagens dos itens"
+            description="Busca as imagens deste personagem no servidor do Path of Exile e guarda uma cópia local."
+            checked={state.active.imagesEnabled!==false} disabled={disabled}
+            onChange={enabled=>void act("build.artPreference",{profileId:state.active?.id,
+              effectiveRevision:state.active?.effectiveRevision,enabled})}/>}
         </> : <p>Crie um perfil em Build para configurar a importação.</p>}
       </section>
     </Tabs.Panel>

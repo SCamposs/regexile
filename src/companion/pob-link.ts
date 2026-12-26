@@ -23,7 +23,7 @@ export const pobArtItem=z.strictObject({
 export const pobArt=z.array(pobArtItem).max(artLimit);
 export type PobArt=z.infer<typeof pobArt>;
 
-function cleanArt(raw:unknown):PobArt|undefined {
+export function cleanArt(raw:unknown):PobArt|undefined {
   if(!Array.isArray(raw)||raw.length>artLimit) return;
   const unique=new Map<string,PobArt[number]|null>();
   for(const item of raw) {

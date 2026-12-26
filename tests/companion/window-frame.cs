@@ -39,6 +39,9 @@ static class WindowFrameTest {
   [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr handle,uint exitCode);
   [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out Rect rect);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Rect rect);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,uint flags);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window,ref Point position);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
   [DllImport("user32.dll",CharSet=CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
@@ -66,6 +69,13 @@ static class WindowFrameTest {
     }
     Rect fit;
     var work=Box(-1860,100,0,1140);
+    var limits=new CompanionWindowFrame.MinMaxInfo {MinTrackWidth=440,MinTrackHeight=480,
+      MaxTrackWidth=4096,MaxTrackHeight=2160};
+    limits.SetWorkArea(Box(-1920,60,0,1140),work);
+    Assert(limits.MaxX==60 && limits.MaxY==40 && limits.MaxWidth==1860 && limits.MaxHeight==1040,
+      "Maximized position is relative to the monitor, including left and top taskbars");
+    Assert(limits.MinTrackWidth==440 && limits.MinTrackHeight==480 &&
+      limits.MaxTrackWidth==4096 && limits.MaxTrackHeight==2160,"Changing maximized bounds preserves tracking limits");
     Assert(CompanionWindowFrame.TryIntersect(Box(-1928,92,8,1188),work,out fit),
       "Work area can have a negative origin and an inset at any edge");
     Same(fit,work,"Secondary monitor with left and bottom insets");
@@ -105,6 +115,21 @@ static class WindowFrameTest {
     } finally { CloseDesktop(desktop); }
   }
 
+  static void AssertMaximizedBounds(IntPtr hwnd,MonitorInfo info) {
+    Rect outer;
+    Assert(GetWindowRect(hwnd,out outer),"Window rectangle is available");
+    Same(outer,info.Work,"The native frame must leave the taskbar outside the window");
+    int midX=(info.Work.Left+info.Work.Right)/2, midY=(info.Work.Top+info.Work.Bottom)/2;
+    var edges=new[] {
+      new Point {X=midX,Y=info.Work.Bottom}, new Point {X=midX,Y=info.Work.Top-1},
+      new Point {X=info.Work.Right,Y=midY}, new Point {X=info.Work.Left-1,Y=midY}
+    };
+    foreach(var p in edges) {
+      if(p.X<info.Monitor.Left || p.X>=info.Monitor.Right || p.Y<info.Monitor.Top || p.Y>=info.Monitor.Bottom) continue;
+      Assert(GetAncestor(WindowFromPoint(p),2)!=hwnd,"Mouse over reserved desktop space misses the Companion");
+    }
+  }
+
   static void TestWindow() {
     var content=new NativeChild();
     var window=new Window { Width=600,Height=520,WindowStyle=WindowStyle.None,
@@ -126,6 +151,10 @@ static class WindowFrameTest {
       Assert(GetMonitorInfo(MonitorFromWindow(hwnd,2),ref info),"Monitor has a work area");
       Same(ClientOnScreen(hwnd),info.Work,"The maximized client uses the monitor work area");
       Same(ScreenBounds(content),info.Work,"WPF content is also contained in the work area");
+      AssertMaximizedBounds(hwnd,info);
+      window.Topmost=true;
+      AssertMaximizedBounds(hwnd,info);
+      window.Topmost=false;
       window.WindowState=WindowState.Normal;
       window.Dispatcher.Invoke(new Action(window.UpdateLayout),DispatcherPriority.ApplicationIdle);
       Same(ClientOnScreen(hwnd),restored,"Restoring preserves the original client bounds");
@@ -143,7 +172,11 @@ static class WindowFrameTest {
       CompanionWindowFrame.Attach(reopened,new Border());
       new CompanionWindowFrame.Session(reopened,preference);
       reopened.Show();
-      try { Assert(IsZoomed(new WindowInteropHelper(reopened).Handle),"Reopen restores maximized state"); }
+      try {
+        var newHandle=new WindowInteropHelper(reopened).Handle;
+        Assert(IsZoomed(newHandle),"Reopen restores maximized state");
+        AssertMaximizedBounds(newHandle,info);
+      }
       finally { reopened.Close(); }
       window.WindowState=WindowState.Normal;
       TestCredentialDialog(window);

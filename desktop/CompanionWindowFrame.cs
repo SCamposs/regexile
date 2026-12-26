@@ -10,6 +10,7 @@ namespace Regexile {
   static class CompanionWindowFrame {
     internal const int MinimumWidth = 440;
     internal const int MinimumHeight = 480;
+    const int GetMinMaxInfo = 0x0024;
     const int NcCalcSize = 0x0083;
     const int CornerPreference = 33;
     const int BorderColor = 34;
@@ -44,7 +45,7 @@ namespace Regexile {
       // HwndSource invokes its most recently registered hook first.
       window.SourceInitialized += (_,e) => {
         var source = (HwndSource)PresentationSource.FromVisual(window);
-        source.AddHook(FitMaximizedClient);
+        source.AddHook(FitMaximizedWindow);
         uint corners = Round, border = NoBorder;
         DwmSetWindowAttribute(source.Handle,CornerPreference,ref corners,sizeof(uint));
         DwmSetWindowAttribute(source.Handle,BorderColor,ref border,sizeof(uint));
@@ -58,7 +59,18 @@ namespace Regexile {
       };
     }
 
-    static IntPtr FitMaximizedClient(IntPtr window,int message,IntPtr wParam,IntPtr lParam,ref bool handled) {
+    static IntPtr FitMaximizedWindow(IntPtr window,int message,IntPtr wParam,IntPtr lParam,ref bool handled) {
+      if (message==GetMinMaxInfo) {
+        // A borderless window can cover the taskbar even if its client is clipped.
+        // Constrain the outer HWND too, leaving WPF's resize tracking limits intact.
+        var screen=new MonitorInfo { Size=Marshal.SizeOf(typeof(MonitorInfo)) };
+        if (GetMonitorInfo(MonitorFromWindow(window,NearestMonitor),ref screen)) {
+          var limits=(MinMaxInfo)Marshal.PtrToStructure(lParam,typeof(MinMaxInfo));
+          limits.SetWorkArea(screen.Monitor,screen.Work);
+          Marshal.StructureToPtr(limits,lParam,false);
+        }
+        return IntPtr.Zero;
+      }
       if (message!=NcCalcSize || !IsZoomed(window)) return IntPtr.Zero;
       // Both forms of WM_NCCALCSIZE begin with the proposed client rectangle.
       var bounds = (Rect)Marshal.PtrToStructure(lParam,typeof(Rect));
@@ -70,6 +82,19 @@ namespace Regexile {
       Marshal.StructureToPtr(fit,lParam,false);
       handled=true;
       return IntPtr.Zero;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MinMaxInfo {
+      public int ReservedX, ReservedY, MaxWidth, MaxHeight, MaxX, MaxY;
+      public int MinTrackWidth, MinTrackHeight, MaxTrackWidth, MaxTrackHeight;
+
+      internal void SetWorkArea(Rect monitor,Rect work) {
+        MaxX=work.Left-monitor.Left;
+        MaxY=work.Top-monitor.Top;
+        MaxWidth=work.Right-work.Left;
+        MaxHeight=work.Bottom-work.Top;
+      }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -181,6 +206,7 @@ namespace Regexile {
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Rect rect);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref Rect bounds,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref uint value,int size);
   }

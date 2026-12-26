@@ -11,11 +11,12 @@ import { prepareSheet } from "./sheet";
 import { gameName, isGearSlot, itemSummary } from "./sheet-items";
 import { readSession } from "./session";
 import { pobName, pobArt, type PobArt } from "./pob-link";
+import { previousPobArt } from "./pob-install";
 import { recommendationRecord, recommendationSubmission } from "./recommendations";
 import { compareGear, gearPlanInput, gearPlanRecord, prioritySlots } from "./gear-plan";
 import { applyTransitions, changesInput, changesView, correctionsSchema, emptyCorrections, materializeCorrections,
   planChanges, reconcile, remember, restoreChanges, reverseChanges, targetKey } from "./build-corrections";
-import { inspectableItems, installedRunes, itemDetails } from "./item-details";
+import { inspectableItems, installedRunes, itemDetails, itemUniqueId } from "./item-details";
 
 import { buildFocus, parseBuildFocus } from "./build-focus";
 import { passivePlanRecord, retainPassivePlan, type PassivePlan } from "./passive-plan";
@@ -269,7 +270,7 @@ function ui(state:State, extra:{notice?:string}={}) {
     passivePlan:active?.passivePlan?.importedAt===active?.reference?.capturedAt ? active?.passivePlan??null : null,
     profiles:state.profiles.map(({id,label})=>({id,label})),
     active:active ? {...frontendShape.parse({ ...effectiveView(active), id:active.id, pobCharacter:active.pobCharacter }),
-      effectiveRevision:correctionState(active).revision} : null,
+      imagesEnabled:active.imagesEnabled!==false,effectiveRevision:correctionState(active).revision} : null,
     ...extra,
   };
 }
@@ -435,7 +436,16 @@ export async function readArtwork(profileId:string,revision:string) {
   if(!active?.reference || active.id!==profileId || correctionState(active).revision!==revision)
     throw new CharacterError("A revisão do equipamento mudou.");
   const enabled=active.imagesEnabled!==false;
-  return {enabled,records:enabled?active.artwork??[]:[]};
+  if(!enabled) return {enabled,records:[]};
+  if(active.artwork?.length || !active.pobCharacter || !active.buildInput)
+    return {enabled,records:active.artwork??[]};
+  const ids=new Set<string>();
+  for(const {item} of inspectableItems(effectiveBuild(active))) {
+    if(!item) continue;
+    const id=itemUniqueId(item.raw);
+    if(id) ids.add(id);
+  }
+  return {enabled,records:await previousPobArt(active.pobCharacter,ids)};
 }
 
 export async function readHistory(profileId:string,revision:string) {

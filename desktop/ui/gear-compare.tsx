@@ -73,7 +73,7 @@ function suggestSlot(raw:string) {
 
 type GearProps={
   analysis:BuildAnalysis;disabled:boolean;slotRequest?:{slot:string;visit:number};
-  act:Act;gearPlanId?:string;focus?:BuildFocus;active?:boolean;
+  act:Act;gearPlanId?:string;focus?:BuildFocus;active?:boolean;imagesEnabled?:boolean;
 };
 
 export function GearCompare(props:GearProps) {
@@ -94,20 +94,17 @@ function Candidate({slot,raw,analysis,comparison}:{slot:string;raw:string;analys
     metrics={comparison?.after} partial={comparison?.unmodelledSlots?.includes(slot)}/>;
 }
 
-function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,active=true}:GearProps) {
+function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,active=true,imagesEnabled=true}:GearProps) {
   const {profileId,importedAt,effectiveRevision}=analysis;
   const [selection,setSelection]=useState<string|undefined>(()=>
     slotRequest?.slot??recall(profileId,"slot",(value):value is string=>typeof value==="string"));
   const [preview,setPreview]=useState<string>();
   const [response,setResponse]=useState<{scope:string;data:EquipmentResponse}>();
-  const [reload,setReload]=useState(0);
-  const [preference,setPreference]=useState<boolean>();
-  const [saving,setSaving]=useState(false);
   const [compareFocus,setCompareFocus]=useState(false);
   const [confirmClear,setConfirmClear]=useState(false);
-  const scope=JSON.stringify([profileId,effectiveRevision,gearPlanId,focus?.equipment]);
+  const scope=JSON.stringify([profileId,effectiveRevision,gearPlanId,focus?.equipment,imagesEnabled]);
   const source=response?.scope===scope?response.data:undefined;
-  const images=preference??source?.imagesEnabled??true;
+  const images=imagesEnabled && source?.imagesEnabled!==false;
   const [unavailable,setUnavailable]=useState(false);
   const [raw,setRaw]=useState("");
   const [loading,setLoading]=useState(false);
@@ -149,21 +146,10 @@ function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,activ
     if(!active)return;
     let live=true;
     void request<EquipmentResponse>("build.equipment",{profileId,importedAt,effectiveRevision}).then(data=>{
-      if(live){setResponse({data,scope});setUnavailable(false);setPreference(undefined);}
+      if(live){setResponse({data,scope});setUnavailable(false);}
     },()=>{if(live)setUnavailable(true);});
     return ()=>{live=false;};
-  },[profileId,importedAt,effectiveRevision,scope,reload,active]);
-
-  async function changeImages(enabled:boolean) {
-    setSaving(true);setPreference(enabled);setError("");
-    try {
-      await request("build.artPreference",{profileId,effectiveRevision,enabled});
-      setReload(n=>n+1);
-    } catch {
-      setPreference(undefined);
-      setError("Não foi possível salvar a preferência de imagens.");
-    } finally {setSaving(false);}
-  }
+  },[profileId,importedAt,effectiveRevision,scope,active]);
 
   useEffect(()=>{
     if(selection)remember(profileId,"slot",selection);
@@ -218,13 +204,12 @@ function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,activ
   }
   return <ItemImages profileId={profileId} effectiveRevision={effectiveRevision} enabled={images&&active&&!!source}>
     <div className="equipment-workbench">
-    <div className="gear-toolbar">
-      <Preference label="Imagens oficiais" checked={images} disabled={!source||saving||disabled} change={enabled=>void changeImages(enabled)}/>
-      {targets.length>0&&<Preference label="Comparar com a referência" checked={withFocus} change={enabled=>{
+    {targets.length>0&&<div className="gear-toolbar">
+      <Preference label="Comparar com a referência" checked={withFocus} change={enabled=>{
         setCompareFocus(enabled);setPreview(undefined);
-      }}/>}
+      }}/>
       {withFocus&&<small>{focus?.label} · {targets.filter(t=>t.status==="match").length}/{targets.length} correspondem</small>}
-    </div>
+    </div>}
     {!!priorities.length&&<div className="gear-routes">
       <h3>Prioridades</h3>
       {priorities.map(p=><Button key={p.slot} className="action" aria-pressed={p.slot===slot}

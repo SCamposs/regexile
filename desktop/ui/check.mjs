@@ -245,6 +245,23 @@ try {
   await profiles.click();
   await assertClearance(page.getByRole("combobox", { name: "Personagem" }),
     page.getByRole("button", { name: "Novo personagem" }));
+  const characterSelect=page.getByRole("combobox",{name:"Personagem"});
+  const currentChoice=page.getByRole("option",{name:"Deadeye de teste"});
+  await characterSelect.click();
+  await currentChoice.waitFor();
+  assert.ok(await currentChoice.evaluate(option=>{
+    const r=option.getBoundingClientRect();
+    return option.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  }),"The profile dropdown must receive clicks above its dialog");
+  await page.screenshot({path:resolve(out,"profile-select.png")});
+  await currentChoice.click();
+  await currentChoice.waitFor({state:"hidden"});
+  await characterSelect.focus();
+  await page.keyboard.press("Enter");
+  await currentChoice.waitFor();
+  await page.keyboard.press("Escape");
+  await currentChoice.waitFor({state:"hidden"});
+  assert.ok(await page.getByRole("dialog",{name:"Personagens"}).isVisible());
   await page.getByRole("button",{name:"Fechar personagens"}).click();
   const connectPob = page.getByRole("button",{name:"Conectar PoB2"});
   await page.evaluate(() => { window.mockPobInstallError = "O backup do Launch.lua precisa ser conferido."; });
@@ -326,6 +343,30 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.find(entry=>entry.action==="buildApprove")?.payload),
     {profileId:"test-profile",revision:"fixture-initial",id:"fixture-proposal"});
   const focus=page.getByRole("button",{name:"Definir foco da build"});
+  const corrections=page.getByRole("button",{name:"Correções e histórico"});
+  const positioning=()=>page.locator(".context-header button").evaluateAll(buttons=>buttons.map(b=>{
+    const {x,y}=b.getBoundingClientRect();
+    return [x,y];
+  }));
+  const skill=page.getByRole("combobox",{name:"Habilidade simulada"});
+  const refreshAction=page.getByRole("button",{name:"Atualizar e reavaliar"});
+  if(await corrections.getAttribute("aria-expanded")==="true") await corrections.click();
+  for(const width of [440,760,1920]){
+    await page.setViewportSize({width,height:850});
+    await page.locator(".scroll-viewport").evaluate(el=>el.scrollTop=0);
+    const choice=await skill.boundingBox(), button=await refreshAction.boundingBox();
+    assert.ok(choice&&button&&Math.abs(choice.y+choice.height-button.y-button.height)<1,"Align refresh with the skill input");
+    const before=await positioning();
+    assert.equal(before.length,2);
+    await corrections.click();
+    assert.deepEqual(await positioning(),before,"Opening corrections must not shift the header");
+    await focus.click();
+    assert.deepEqual(await positioning(),before,"Switching to focus must not shift the header");
+    assert.equal(await corrections.getAttribute("aria-expanded"),"false");
+    await page.screenshot({path:resolve(out,"context-"+width+".png")});
+    await focus.click();
+  }
+  await page.setViewportSize({width:1080,height:830});
   await focus.hover();
   assert.equal(await focus.evaluate(element=>getComputedStyle(element).borderTopColor),"rgba(0, 0, 0, 0)");
   await focus.press("Tab");

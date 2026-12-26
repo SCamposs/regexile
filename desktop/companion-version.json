@@ -1,8 +1,8 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "highlights": [
-    "A nova abertura acompanha o carregamento e respeita a preferência de movimento reduzido do Windows.",
-    "O fundo escuro aparece desde o início para evitar o flash branco ao abrir o Companion.",
-    "Removemos o modo Compacto. Você ainda pode redimensionar, maximizar e fixar a janela."
+    "A janela maximizada deixa a barra de tarefas do Windows livre para cliques.",
+    "Importações antigas recuperam imagens quando o PoB2 ainda tem os dados dos mesmos itens. A preferência de imagens fica em Ajustes → PoB2.",
+    "O seletor de personagens abre sobre o diálogo. Os controles de foco e histórico permanecem no lugar e a habilidade simulada fica alinhada ao botão de atualização."
   ]
 }

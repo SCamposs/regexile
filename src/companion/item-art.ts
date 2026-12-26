@@ -5,6 +5,7 @@ import { z } from "zod";
 import { parsePob, type PobBuild } from "../domain/pob";
 import { itemFacts } from "../domain/items";
 import { readArtwork, readBuildSnapshot } from "./character-state";
+import { itemUniqueId } from "./item-details";
 import { pobArtItem, type PobArt } from "./pob-link";
 
 type Entry=PobArt[number];
@@ -102,11 +103,6 @@ async function download(record:Entry) {
   return dataUri(bytes);
 }
 
-function idOf(raw:string) {
-  const ids=[...raw.matchAll(/^Unique ID:\s*([a-f0-9]{64})\s*$/gim)];
-  return ids.length===1?ids[0][1]:undefined;
-}
-
 type Target={name?:string|null;base?:string|null;rarity?:string|null};
 export function imageIndex(build:PobBuild,records:PobArt) {
   const index=new Map(records.map(r=>[r.id,r]));
@@ -115,7 +111,7 @@ export function imageIndex(build:PobBuild,records:PobArt) {
     ? JSON.stringify([target.name,target.base]):undefined;
   const variant=/^(?:(?:Selected |Base )*Variant|Selected Version|Version)(?: \d+)?:/im;
   for(const item of build.items){
-    const id=idOf(item.raw);
+    const id=itemUniqueId(item.raw);
     const record=id && index.get(id);
     const key=identity(itemFacts(item.raw));
     if(!key || !record) continue;
@@ -131,11 +127,11 @@ export function imageIndex(build:PobBuild,records:PobArt) {
     return {key,w,h};
   }
   return {
-    equipped(raw:string){return describe(index.get(idOf(raw)??""));},
+    equipped(raw:string){return describe(index.get(itemUniqueId(raw)??""));},
     target(facts:Target){return describe(unique.get(identity(facts)??""));},
     candidate(raw:string){return variant.test(raw)?undefined:describe(unique.get(identity(itemFacts(raw))??""));},
     rune(raw:string,name:string,socket:string) {
-      const id=idOf(raw);
+      const id=itemUniqueId(raw);
       if(!id) return;
       const pool=records.filter(e=>e.parentId===id && e.socketBase===name);
       const number=Number(socket.split(" ").at(-1))-1;

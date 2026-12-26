@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@base-ui/react/button";
-import { Disclosure } from "../../src/components/disclosure";
+import { BuildContextItem } from "./build-context";
 import { Textarea } from "./controls";
 import type { Character } from "./protocol";
 import type { Act } from "./sections";
@@ -13,8 +13,7 @@ export function BuildFocusControl({ active, act, busy }: { active: Character; ac
     if (code.trim() && await act("characterSetFocus", { profileId, text: code.trim() })) setCode("");
   }
 
-  return <section className="focus-control" aria-label="Foco da build">
-    <Disclosure label={focus ? `Foco · ${focus.label}` : "Definir foco da build"}>
+  return <BuildContextItem name="focus" label={focus ? `Foco · ${focus.label}` : "Definir foco da build"}>
       {focus ? <div className="focus-summary">
         <p>{focus.source === "planner" ? "Plano de progressão" : "Referência do PoB2"}
           {focus.targetLevel && ` · Nível ${focus.targetLevel}`}
@@ -34,6 +33,5 @@ export function BuildFocusControl({ active, act, busy }: { active: Character; ac
             onClick={() => void act("characterClearFocus", { profileId })}>Remover foco</Button>}
         </div>
       </form>
-    </Disclosure>
-  </section>;
+  </BuildContextItem>;
 }

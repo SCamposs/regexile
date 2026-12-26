@@ -2,6 +2,11 @@ import { itemFacts, multipleItems } from "../domain/items";
 import { equippedItems } from "../domain/pob/equipment";
 import { allocations, effectiveAllocation, grantedSocket } from "../domain/pob/passive-data";
 import type { PobBuild, PobItem } from "../domain/pob/types";
+
+export function itemUniqueId(raw:string) {
+  const ids=[...raw.matchAll(/^Unique ID:\s*([a-f0-9]{64})\s*$/gim)];
+  return ids.length===1?ids[0][1]:undefined;
+}
 import { checkSecrets } from "../domain/pob/xml";
 import { gameName, isGearSlot } from "./sheet-items";
 
