@@ -11,6 +11,7 @@ import { Setup } from "./settings";
 import { QuickFind } from "./quick-find";
 import { forget, type SetupTab, type BuildDestination } from "./session";
 import { BuildPanel } from "./build-panel";
+import { Opening } from "./opening";
 import { UpdateConfirmation, useCompanionUpdates } from "./updates";
 import brand from "../../src/brand.json";
 import "./styles.css";
@@ -25,7 +26,7 @@ window.addEventListener("wheel", event => {
 }, { passive: false });
 const initialState: CharacterState = { profiles: [], activeId: null, active: null, accessEnabled: false };
 
-function Titlebar({ state, available, onUpdate }: {state: WindowState;available?:string|null;onUpdate():void}) {
+function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;available?:string|null;onUpdate():void;opening:React.ReactNode}) {
   return <header className="titlebar">
     <div className="title-drag" onMouseDown={event => {
       if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
@@ -35,6 +36,7 @@ function Titlebar({ state, available, onUpdate }: {state: WindowState;available?
         <img src={`./${lockup.file}`} width={116} height={Math.round(116 * lockup.height / lockup.width)}
           alt="Regexile" draggable={false} />
       </picture>
+      {opening}
       <small>Companion</small>
     </div>
     {available && <Button className="window-update" aria-label={`Nova versão ${available} disponível`}
@@ -75,34 +77,23 @@ function App() {
   const [error, setError] = useState("");
   const busyRef = useRef(false);
   const viewport = useRef<HTMLDivElement>(null);
-  const normalScroll=useRef(0);
 
   function openTab(next: string) {
     setTab(next);
     setError("");
   }
 
-  const compact=!!windowState.compact;
-  function toggleCompact() {
-    if(!compact) normalScroll.current=viewport.current?.scrollTop??0;
-    sendWindowAction("window.compact",{compact:!compact});
-  }
   function toBuild(dest?:BuildDestination) {
-    normalScroll.current=0;
-    if(compact) toggleCompact();
     openTab("build");
     setDestination(dest && state.activeId ? {profile:state.activeId,target:dest} : undefined);
     viewport.current?.scrollTo({top:0});
   }
   function toSetup(next:SetupTab) {
-    normalScroll.current=0;
-    if(compact) toggleCompact();
     setSetupTab(next);
     openTab("setup");
   }
 
   useEffect(() => { viewport.current?.scrollTo({ top: 0 }); }, [tab]);
-  useEffect(()=>{viewport.current?.scrollTo({top:compact?0:normalScroll.current});},[compact]);
 
   function update(next: CharacterState) {
     stateVersion.current++;
@@ -166,19 +157,20 @@ function App() {
   const interact = busy || !ready || updates.state?.phase==="downloading" || updates.state?.phase==="restarting";
 
   const picker=<ProfilePicker profiles={state.profiles} activeId={state.activeId} busy={interact} act={act} error={error}/>;
-  return <div className="frame" data-compact={compact}>
-    <Titlebar state={windowState} available={updates.state?.available} onUpdate={()=>updates.show()} />
+  return <div className="frame">
+    <Titlebar state={windowState} available={updates.state?.available} onUpdate={()=>updates.show()}
+      opening={<Opening ready={ready}/>}/>
     <UpdateConfirmation updates={updates} busy={busy} />
     <QuickFind open={finding} setOpen={setFinding} state={state} busy={interact} act={act} toBuild={toBuild} toSetup={toSetup}/>
-    <Tabs.Root className="workspace" render={<main />} value={compact?"build":tab} onValueChange={openTab}>
+    <Tabs.Root className="workspace" render={<main />} value={tab} onValueChange={openTab}>
       <div className="navigation-strip">
       <Tabs.List className="nav" aria-label="Seções do Companion">
         <Tabs.Tab className="nav-tab" value="build">Build</Tabs.Tab>
         <Tabs.Tab className="nav-tab" value="setup">Ajustes</Tabs.Tab>
       </Tabs.List>
       <div className="nav-utils">
-        {!compact && <Button onClick={()=>setFinding(true)} aria-keyshortcuts="Control+k">Buscar <kbd>Ctrl K</kbd></Button>}
-        {!compact && active && <Dialog.Root open={profilesOpen} onOpenChange={setProfilesOpen}>
+        <Button onClick={()=>setFinding(true)} aria-keyshortcuts="Control+k">Buscar <kbd>Ctrl K</kbd></Button>
+        {active && <Dialog.Root open={profilesOpen} onOpenChange={setProfilesOpen}>
           <Dialog.Trigger>Personagens</Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Backdrop className="confirm-backdrop"/>
@@ -190,7 +182,6 @@ function App() {
             </Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>}
-        {(active || compact) && <Button onClick={toggleCompact} aria-pressed={compact}>{compact?"Voltar à janela completa":"Compacto"}</Button>}
       </div>
       </div>
       {error && <div className="inline-error" role="alert"><CircleAlert size={16} aria-hidden /><span>{error}</span></div>}
@@ -203,7 +194,7 @@ function App() {
                 {!active && !profilesOpen && picker}
                 {state.notice && <p className="profile-status" role="status">{state.notice}</p>}
                 <BuildPanel active={active} busy={interact} act={act} notice={state.pobNotice}
-                  compact={compact} destination={destination && destination.profile===active?.id?destination.target:undefined} onNavigate={toBuild} onSetup={toSetup}
+                  destination={destination && destination.profile===active?.id?destination.target:undefined} onNavigate={toBuild} onSetup={toSetup}
                   pobConfigured={state.pobConfigured===true} analysisEnabled={state.analysisEnabled===true}
                   passivePlan={state.passivePlan} passivePlanEnabled={state.passivePlanEnabled===true}
                   gearPlanId={state.gearPlanId}

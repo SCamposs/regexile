@@ -1,8 +1,8 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "highlights": [
-    "Equipamentos, joias e runas com as imagens da importação do PoB2. Os vetores continuam disponíveis se a imagem faltar ou estiver desativada.",
-    "Compare o equipamento com a referência e inspecione encaixes, requisitos e mudanças nas métricas da build.",
-    "Autorize a IA a marcar prioridades de equipamento no Companion pelo MCP local ou remoto, sem trocar os itens do personagem."
+    "A nova abertura acompanha o carregamento e respeita a preferência de movimento reduzido do Windows.",
+    "O fundo escuro aparece desde o início para evitar o flash branco ao abrir o Companion.",
+    "Removemos o modo Compacto. Você ainda pode redimensionar, maximizar e fixar a janela."
   ]
 }

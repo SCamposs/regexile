@@ -44,7 +44,7 @@ function reason(error: unknown) {
 
 type PanelProps={
   active: Character|null; act: Act; busy: boolean; notice?: string; pobConfigured:boolean; analysisEnabled:boolean;
-  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; gearPlanId?:string; compact:boolean;
+  passivePlan?:PassivePlan|null; passivePlanEnabled:boolean; gearPlanId?:string;
   destination?:BuildDestination;onNavigate(destination:BuildDestination):void;onSetup(tab:SetupTab):void;
 };
 
@@ -56,7 +56,7 @@ export function BuildPanel(props:PanelProps) {
     </section>;
 }
 
-function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, gearPlanId, compact, destination, onNavigate, onSetup }: PanelProps & {active:Character}) {
+function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnabled, passivePlan, passivePlanEnabled, gearPlanId, destination, onNavigate, onSetup }: PanelProps & {active:Character}) {
   const [skillKey, setSkill] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [selectedTab,setSelectedTab]=useState<string>(()=>recall(active.id,"tab",(value):value is string=>
@@ -112,16 +112,14 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     {updating?"Atualizando…":referenceTime?"Atualizar e reavaliar":"Importar e avaliar"}
   </Button> : <Button className="action primary" disabled={busy} onClick={()=>void act("pob.install")}>Conectar PoB2</Button>;
   const step=next ? <Button className="next-step" onClick={()=>openNode(next.nodeId)}>
-    <span><strong>Próxima prioridade · #{next.nodeId}</strong>{next.reason}</span><ChevronRight size={16}/></Button> :
-    analysis && compact ? <Button className="next-step" onClick={()=>onNavigate({tab:"tree"})}>
-      {plan?"Revisar plano concluído":"Simular próximos pontos"}<ChevronRight size={16}/></Button> : null;
+    <span><strong>Próxima prioridade · #{next.nodeId}</strong>{next.reason}</span><ChevronRight size={16}/></Button> : null;
   return <div className="build-workspace">
     <header className="build-heading">
       <div className="build-identity">
         <div><h1>{active.label}</h1>{analysis?.level!=null&&<span>Nível {analysis.level}</span>}</div>
         {displayedTime && <p className="build-source">{analysis?.engineAvailable ? "PoB2 "+analysis.version : "PoB2"} · {timeLabel(displayedTime)}</p>}
       </div>
-      {!compact && analysis && analysis.skills.length>0 && <div className="build-context-choice">
+      {analysis && analysis.skills.length>0 && <div className="build-context-choice">
         <span>Habilidade simulada</span>
         <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
           items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
@@ -140,9 +138,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
       <p>{pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
       <div><Button className="action" onClick={()=>onSetup("pob")}>Configurar nome e PoB2</Button></div>
     </div>}
-    {compact && <>{active.focus&&<p>Foco · {active.focus.label}</p>}{step}
-      {analysis&&<Overview analysis={analysis} compact/>}</>}
-    <div className="build-full" hidden={compact}>
+    <div className="build-full">
       <div className="context-line">
         <BuildFocusControl active={active} act={act} busy={busy || evaluating} />
         {referenceTime && <BuildChanges profileId={active.id} revision={effectiveRevision} busy={busy || evaluating} act={act}/>}
@@ -237,7 +233,7 @@ function CodexRecommendations({analysis,enabled,onMcp,onNode,onSlot}: {
   </section>;
 }
 
-function Overview({ analysis,compact }: { analysis: BuildAnalysis;compact?:boolean }) {
+function Overview({ analysis }: { analysis: BuildAnalysis }) {
   const stats = analysis.metrics ?? {};
   const highlights = ["TotalDPS", "TotalEHP", "Life", "EnergyShield", "Spirit"];
   const values = Object.entries(stats);
@@ -248,10 +244,9 @@ function Overview({ analysis,compact }: { analysis: BuildAnalysis;compact?:boole
     {values.length ? <>
       <dl className="build-metrics">{highlights.filter(metric => stats[metric] !== undefined).map(metric =>
         <div key={metric}><dt>{metrics[metric]}</dt><dd>{readMetric(metric, stats[metric])}</dd></div>)}</dl>
-      {!compact && <dl className="build-secondary-metrics">{values.filter(([metric]) => !highlights.includes(metric)).map(([metric, value]) =>
+      <dl className="build-secondary-metrics">{values.filter(([metric]) => !highlights.includes(metric)).map(([metric, value]) =>
         <div key={metric}><dt>{metrics[metric] ?? metric}</dt><dd>{readMetric(metric, value)}</dd></div>)}</dl>
-      }
-      {!compact && analysis.limitations && <Disclosure label="Escopo do cálculo"><p>{analysis.limitations}</p></Disclosure>}
+      {analysis.limitations && <Disclosure label="Escopo do cálculo"><p>{analysis.limitations}</p></Disclosure>}
     </> : <p>Nenhuma métrica foi calculada para esta referência.</p>}
   </section>;
 }

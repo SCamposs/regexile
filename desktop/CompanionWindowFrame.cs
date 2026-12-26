@@ -94,11 +94,11 @@ namespace Regexile {
 
     // Keep screen coordinates in physical pixels but restore the client size
     // in logical units if the desktop scale has changed since the last run.
-    internal static Rect Fit(Rect saved,Rect work,double scale,double oldScale,bool compact) {
+    internal static Rect Fit(Rect saved,Rect work,double scale,double oldScale) {
       int width=Math.Min(work.Right-work.Left,(int)Math.Round(
-        Math.Max(compact?340:MinimumWidth,(saved.Right-saved.Left)/oldScale)*scale));
+        Math.Max(MinimumWidth,(saved.Right-saved.Left)/oldScale)*scale));
       int height=Math.Min(work.Bottom-work.Top,(int)Math.Round(
-        Math.Max(compact?320:MinimumHeight,(saved.Bottom-saved.Top)/oldScale)*scale));
+        Math.Max(MinimumHeight,(saved.Bottom-saved.Top)/oldScale)*scale));
       int x=Math.Max(work.Left,Math.Min(saved.Left,work.Right-width));
       int y=Math.Max(work.Top,Math.Min(saved.Top,work.Bottom-height));
       return new Rect {Left=x,Top=y,Right=x+width,Bottom=y+height};
@@ -108,10 +108,9 @@ namespace Regexile {
       readonly Window window;
       readonly string file;
       IntPtr handle;
-      Rect normal,small;
-      int normalDpi,smallDpi;
+      Rect normal;
+      int normalDpi;
       bool maximized,changing;
-      public bool Compact {get;private set;}
 
       internal Session(Window window,string file) {
         this.window=window;
@@ -139,43 +138,18 @@ namespace Regexile {
       void Track() {
         if(changing || handle==IntPtr.Zero || window.WindowState==WindowState.Minimized || IsIconic(handle)) return;
         bool zoom=window.WindowState==WindowState.Maximized || IsZoomed(handle);
-        if(!Compact) maximized=zoom;
+        maximized=zoom;
         Rect rect;
         if(zoom || !GetWindowRect(handle,out rect) || rect.Right<=rect.Left || rect.Bottom<=rect.Top) return;
-        if(Compact) {small=rect;smallDpi=Dpi();}
-        else {normal=rect;normalDpi=Dpi();}
+        normal=rect;
+        normalDpi=Dpi();
       }
       void Apply(Rect rect,int dpi) {
         var work=new MonitorInfo {Size=Marshal.SizeOf(typeof(MonitorInfo))};
         if(!GetMonitorInfo(MonitorFromRect(ref rect,NearestMonitor),ref work)) return;
-        var target=Fit(rect,work.Work,Dpi()/96.0,dpi/96.0,Compact);
+        var target=Fit(rect,work.Work,Dpi()/96.0,dpi/96.0);
         SetWindowPos(handle,IntPtr.Zero,target.Left,target.Top,target.Right-target.Left,target.Bottom-target.Top,
           0x0004|0x0010); // No Z-order or activation changes.
-      }
-      internal void SetCompact(bool compact) {
-        if(Compact==compact || handle==IntPtr.Zero) return;
-        Track();
-        changing=true;
-        try {
-          window.WindowState=WindowState.Normal;
-          // A window opened maximized may not have had a normal layout pass yet.
-          if(normalDpi==0 && GetWindowRect(handle,out normal)) normalDpi=Dpi();
-          Compact=compact;
-          window.MinWidth=compact?340:MinimumWidth;
-          window.MinHeight=compact?320:MinimumHeight;
-          if(compact) {
-            if(smallDpi==0) {
-              smallDpi=Dpi();
-              small=new Rect {Left=normal.Left,Top=normal.Top,
-                Right=normal.Left+410*smallDpi/96,Bottom=normal.Top+490*smallDpi/96};
-            }
-            Apply(small,smallDpi);
-          } else {
-            Apply(normal,normalDpi);
-            if(maximized) window.WindowState=WindowState.Maximized;
-          }
-        } finally { changing=false; }
-        Track();
       }
       // A corrupt preference must never block startup or prevent closing.
       void Load() {

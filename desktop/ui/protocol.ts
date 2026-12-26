@@ -41,7 +41,7 @@ export type CharacterState = {
   pobConfigured?: boolean;
 };
 
-export type WindowState = { maximized: boolean; pinned: boolean; compact?:boolean };
+export type WindowState = { maximized: boolean; pinned: boolean; };
 export type UpdateState = {
   version: string;
   available: string | null;

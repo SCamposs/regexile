@@ -32,7 +32,9 @@ namespace Regexile {
     readonly CancellationTokenSource shutdown = new CancellationTokenSource();
     readonly Window window;
     readonly CompanionWindowFrame.Session placement;
-    readonly WebView2 view = new WebView2();
+    readonly WebView2 view = new WebView2 {
+      DefaultBackgroundColor = System.Drawing.Color.FromArgb(16,17,22)
+    };
     readonly RemoteTunnel remote;
     readonly CompanionUpdates updates;
     readonly DispatcherTimer stateWatcher = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -125,7 +127,7 @@ namespace Regexile {
       if (IsSafePage()) view.CoreWebView2.PostWebMessageAsJson(json.Serialize(message));
     }
     void WindowState() {
-      Post(new { @event="window", data=new { maximized=window.WindowState == System.Windows.WindowState.Maximized, pinned=window.Topmost, compact=placement.Compact } });
+      Post(new { @event="window", data=new { maximized=window.WindowState == System.Windows.WindowState.Maximized, pinned=window.Topmost } });
     }
     static string Property(IDictionary<string,object> obj, string name) {
       object value;
@@ -172,7 +174,6 @@ namespace Regexile {
         case "window.close": window.Close(); return null;
         case "build.cancel": CancelImport(); return null;
         case "window.pin": window.Topmost=Flag(payload,"pinned"); WindowState(); return null;
-        case "window.compact": placement.SetCompact(Flag(payload,"compact")); WindowState(); return null;
         case "updates.status": return updates.View();
         case "updates.check": return await updates.Check(true);
         case "updates.periodic": return updates.SetPeriodic(Flag(payload,"enabled"));
@@ -379,6 +380,8 @@ namespace Regexile {
         try { if (!update.WaitOne(0)) return 0; } catch (AbandonedMutexException) {}
         update.ReleaseMutex();
       }
+      // Set the background before WebView2 creates its first surface.
+      Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR","FF101116");
       var app = new Application();
       return app.Run(new Host().window);
     }

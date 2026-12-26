@@ -30,6 +30,19 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; color: var(--text-primary); background: var(--canvas); }
+body:has(#root:empty) { background: var(--surface-primary); }
+.opening-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: rgb(16 17 22 / var(--shade, 1));
+}
+.opening { position: absolute; translate: -50% -50%; }
+.title-drag:has(.opening) picture { visibility: hidden; }
+.frame:has(.opening) .window-actions { position: relative; z-index: 3; }
+.frame:has([role="alert"], [role="dialog"]) .opening-layer { display: none; }
+.frame:has([role="alert"], [role="dialog"]) .title-drag picture { visibility: visible; }
 button, .control-input, .control-textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled, .control-input:disabled, .control-textarea:disabled { cursor: not-allowed; opacity: .55; }
@@ -287,8 +300,6 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   .title-drag small { display: none; }
 }
 @media (max-width: 360px) {
-  .compact-body .receipt { display: grid; }
-  .compact-body .receipt .action { justify-self: start; }
 }
 
 /* Shell and build identity */
@@ -340,14 +351,6 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .build-tree-card > .section-heading .toolbar { gap:8px; }
 .build-tree-card > .section-heading .select-trigger { max-width:100%; }
 .build-tree-card > .build-footnote { font-size:.8rem; }
-.frame[data-compact=true] .nav { display:none; }
-.frame[data-compact=true] .nav-utils { width:100%; }
-.frame[data-compact=true] .nav-utils button { color:var(--gold-bright); padding-inline:6px; }
-.frame[data-compact=true] .build-heading { gap:12px; }
-.frame[data-compact=true] .build-identity { flex-basis:100%; }
-.frame[data-compact=true] .build-overview { padding:0; }
-.frame[data-compact=true] .build-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.frame[data-compact=true] .content { padding:12px 18px; }
 @media(max-width:650px) {
   .nav-utils kbd { display:none; }
   .nav-utils button { font-size:.84rem; padding-inline:6px; }

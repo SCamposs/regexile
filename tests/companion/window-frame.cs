@@ -71,12 +71,12 @@ static class WindowFrameTest {
     Same(fit,work,"Secondary monitor with left and bottom insets");
     Assert(!CompanionWindowFrame.TryIntersect(Box(10,10,20,20),work,out fit),"Unrelated rectangles are rejected");
     foreach(double scale in new[]{1.0,1.25,1.5}) {
-      var fitted=CompanionWindowFrame.Fit(Box(-1080,150,-480,670),work,scale,1,false);
+      var fitted=CompanionWindowFrame.Fit(Box(-1080,150,-480,670),work,scale,1);
       Assert(fitted.Right-fitted.Left==600*scale && fitted.Bottom-fitted.Top==520*scale,"Logical size survives DPI changes");
       var primary=Box(0,0,1366,728);
-      var recovered=CompanionWindowFrame.Fit(fitted,primary,scale,scale,false);
+      var recovered=CompanionWindowFrame.Fit(fitted,primary,scale,scale);
       Assert(recovered.Left==0 && recovered.Top>=0 && recovered.Bottom<=728,"Recover missing second screen");
-      Same(CompanionWindowFrame.Fit(Box(0,0,9000,9000),work,scale,scale,false),work,"Oversized restore fills available area");
+      Same(CompanionWindowFrame.Fit(Box(0,0,9000,9000),work,scale,scale),work,"Oversized restore fills available area");
     }
 
     // Create a separate desktop for native WPF. Never switch the user's input desktop.
@@ -117,10 +117,6 @@ static class WindowFrameTest {
       var hwnd=new WindowInteropHelper(window).Handle;
       var restored=ClientOnScreen(hwnd);
       AssertMouseResize(hwnd,ScreenBounds(content),restored);
-      session.SetCompact(true);
-      Assert(session.Compact && window.MinWidth==340 && window.Width<600,"Compact window uses smaller limits");
-      session.SetCompact(false);
-      Same(ClientOnScreen(hwnd),restored,"Leaving compact restores normal bounds");
       Assert(window.MinWidth==CompanionWindowFrame.MinimumWidth &&
         window.MinHeight==CompanionWindowFrame.MinimumHeight,"Window keeps its interactive size limits");
       window.WindowState=WindowState.Maximized;
@@ -130,10 +126,6 @@ static class WindowFrameTest {
       Assert(GetMonitorInfo(MonitorFromWindow(hwnd,2),ref info),"Monitor has a work area");
       Same(ClientOnScreen(hwnd),info.Work,"The maximized client uses the monitor work area");
       Same(ScreenBounds(content),info.Work,"WPF content is also contained in the work area");
-      session.SetCompact(true);
-      Assert(!IsZoomed(hwnd),"Compact mode restores a maximized window");
-      session.SetCompact(false);
-      Assert(IsZoomed(hwnd),"Exit compact returns to maximized mode");
       window.WindowState=WindowState.Normal;
       window.Dispatcher.Invoke(new Action(window.UpdateLayout),DispatcherPriority.ApplicationIdle);
       Same(ClientOnScreen(hwnd),restored,"Restoring preserves the original client bounds");

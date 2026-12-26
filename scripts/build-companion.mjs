@@ -97,7 +97,7 @@ for (const name of ["dignitary-grandeur-regular.ttf","dignitary-grandeur-LICENSE
   copyFileSync(join("public/fonts",name),join(ui,"fonts",name));
 
 const webview=prepareWebView2(out);
-const systemRefs=["System","System.Core","System.Security","System.Web.Extensions","System.Net.Http","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
+const systemRefs=["System","System.Core","System.Drawing","System.Security","System.Web.Extensions","System.Net.Http","System.Xaml","WPF/PresentationCore","WPF/PresentationFramework","WPF/WindowsBase"];
 const exe=join(out,"Regexile Companion.exe");
 const compiler=join(framework,"csc.exe");
 const compilerFlags=["/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001","/warnaserror+"];

@@ -116,9 +116,7 @@ try {
         window.mockRequestLog.push({ action, payload });
         queueMicrotask(() => {
           let data = state;
-          if(action==="window.compact") {
-            window.emit({event:"window",data:{compact:payload.compact,pinned:false,maximized:false}});
-          } else if(action==="mcp.catalog") {
+          if(action==="mcp.catalog") {
             const tools=["search_passive_nodes","publish_passive_plan"];
             data={ok:true,version,local:tools,remote:tools};
           } else if (action.startsWith("updates.")) {
@@ -375,12 +373,7 @@ try {
   await page.getByText("Priorize vida antes de trocar a arma.").waitFor();
   await page.setViewportSize({width:1080,height:970});
   await page.screenshot({ path: resolve(out, "build-overview.png") });
-  await page.getByRole("button",{name:"Compacto",exact:true}).click();
-  await page.setViewportSize({width:340,height:320});
-  await page.getByRole("button",{name:"Simular próximos pontos"}).waitFor();
-  assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
-  await page.screenshot({path:resolve(out,"compact.png")});
-  await page.getByRole("button",{name:"Voltar à janela completa"}).click();
+  assert.equal(await page.getByRole("button",{name:"Compacto",exact:true}).count(),0);
   await page.setViewportSize({width:330,height:660});
   assert.equal(await page.locator(".scroll-viewport").evaluate(view=>view.scrollWidth<=view.clientWidth),true);
   const overviewAxe=await new AxeBuilder({page}).analyze();
@@ -605,7 +598,7 @@ try {
   await installed.getByRole("button",{name:"Tudo certo"}).click();
   await installed.waitFor({state:"hidden"});
   assert.deepEqual(issues, []);
-  console.log("Companion · MCP, importação, equipamento, histórico, modo compacto, busca, árvore e Axe");
+  console.log("Companion · MCP, importação, equipamento, histórico, busca, árvore e Axe");
 } finally {
   await browser.close();
 }
