@@ -2,9 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Button } from "@base-ui/react/button";
 import { Switch } from "@base-ui/react/switch";
-import { CopyButton } from "../../src/components/copy-button";
 import { Disclosure } from "../../src/components/disclosure";
-import { Input } from "./controls";
+import { CopyButton, Input } from "./controls";
 import { request, subscribe, type Profile, type RemoteMcpState } from "./protocol";
 
 const labels: Record<RemoteMcpState["phase"], string> = {

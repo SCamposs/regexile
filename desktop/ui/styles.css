@@ -89,7 +89,7 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .nav { display: flex; align-items: stretch; gap: 6px; padding: 0 18px; background: var(--surface-secondary); border-bottom: 1px solid var(--border-default); flex: none; }
 .nav-tab { display: flex; align-items: center; padding: 11px 9px 9px; border: 0; border-bottom: 2px solid transparent; font-size: .91rem; color: var(--text-secondary); }
 .nav-tab:hover { background: var(--surface-elevated); color: var(--text-primary); }
-.nav-tab[data-active] { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
+.nav-tab[data-active] { color: var(--gold-bright); }
 .nav-tab:focus-visible { outline-offset: -3px; }
 .scroll-region { position: relative; flex: 1; min-height: 0; }
 .scroll-viewport { width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; }
@@ -112,7 +112,8 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   background: var(--surface-primary); color: var(--text-primary);
 }
 .select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.select-trigger > span:last-child { display: grid; place-items: center; }
+.select-chevron { display: grid; place-items: center; flex: none; }
+.select-chevron[data-popup-open] { transform: scaleY(-1); color: var(--gold-bright); }
 .select-trigger:hover:not(:disabled), .select-trigger[data-popup-open] { border-color: var(--gold); }
 /* The portalled list must clear both the dialog (3) and its backdrop (2). */
 .select-positioner { z-index: 4; }
@@ -131,6 +132,8 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   max-width: 100%; padding: 6px 10px; overflow-wrap: anywhere; background: var(--surface-elevated); color: var(--text-primary);
 }
 .action svg, .copy-button svg { flex: none; }
+.copy-button[data-state="copied"] svg { color: var(--success); }
+.copy-button[data-state="error"] svg { color: var(--error); }
 .action:hover:not(:disabled), .copy-button:hover { border-color: var(--gold); background: var(--gold-tint); color: var(--gold-bright); }
 .action.primary { border-color: var(--gold-bright); background: var(--gold-bright); color: #13100b; font-weight: 650; }
 .action.primary:hover:not(:disabled) { background: #dec27e; color: #13100b; }
@@ -237,7 +240,18 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
 .build-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--space-6); border-bottom: 1px solid var(--border-default); }
 .build-tab { display: flex; align-items: center; border: 0; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; min-height: 36px; padding-inline: 12px; color: var(--text-secondary); }
 .build-tab:hover { color: var(--text-primary); background: var(--surface-secondary); }
-.build-tab[data-active] { border-bottom-color: var(--gold-bright); color: var(--gold-bright); }
+.build-tab[data-active] { color: var(--gold-bright); }
+.nav, .build-tabs { position: relative; }
+.tab-indicator {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: calc(var(--active-tab-top) + var(--active-tab-height) - 2px);
+  transform: translateX(var(--active-tab-left));
+  width: var(--active-tab-width);
+  height: 2px;
+  background: var(--gold-bright);
+}
 .build-card { padding: var(--space-4); border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-primary); gap: var(--space-3); }
 .build-feedback { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--text-secondary); }
 .build-error, .build-error > p { color: var(--error); }
@@ -379,4 +393,43 @@ code, pre, kbd { font-family: "Cascadia Mono", Consolas, monospace; }
   .build-tabs { gap:5px; }
   .build-context-choice { width:100%; }
   .build-context-choice .select-trigger { width:100%; max-width:none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: 160ms cubic-bezier(.2, .8, .2, 1);
+    --tint: 100ms ease-out;
+  }
+  .select-trigger, .disclosure-trigger, .nav-tab, .build-tab, .nav-utils button,
+  .action, .copy-button {
+    transition: color var(--tint), border-color var(--tint), background-color var(--tint);
+  }
+  .select-chevron { transition: transform var(--settle), color var(--tint); }
+  .disclosure-trigger svg { transition: rotate var(--settle); }
+  /* Swap thumb and track colors together to preserve contrast mid-slide. */
+  .mcp-switch-thumb { transition: transform var(--settle); }
+  .tab-indicator { transition: transform var(--settle), width var(--settle); }
+
+  /* Animate entry only so dismissal immediately releases focus and the pointer. */
+  .select-popup[data-open] {
+    transform-origin: var(--transform-origin);
+    animation: select-in 130ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .confirm-backdrop[data-open], .confirm-popup[data-open] {
+    animation: dialog-in 120ms ease-out;
+  }
+  .copy-button[data-state="copied"] svg path {
+    animation: confirm-copy var(--settle);
+  }
+  @keyframes select-in {
+    /* A translucent list would show the dialog's buttons through its options. */
+    from { transform: scale(.98); }
+  }
+  @keyframes dialog-in {
+    from { opacity: 0; }
+  }
+  @keyframes confirm-copy {
+    from { stroke-dasharray: 24; stroke-dashoffset: 24; }
+    to { stroke-dasharray: 24; stroke-dashoffset: 0; }
+  }
 }

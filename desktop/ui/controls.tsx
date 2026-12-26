@@ -2,6 +2,12 @@ import type { ComponentProps } from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
+import { CopyButton as SharedCopyButton } from "../../src/components/copy-button";
+
+// Keep the action in place while the status icon and live region change.
+export function CopyButton(props: ComponentProps<typeof SharedCopyButton>) {
+  return <SharedCopyButton {...props} keepLabel />;
+}
 
 export function Input({ className, ...props }: ComponentProps<typeof InputPrimitive>) {
   return <InputPrimitive {...props} data-slot="input" className={className ?? "control-input"} />;
@@ -26,7 +32,7 @@ export function ChoiceSelect({ label, value, items, disabled, onChange, placehol
   }}>
     <Select.Trigger className="select-trigger" aria-label={label}>
       <Select.Value placeholder={placeholder} />
-      <Select.Icon><ChevronDown size={15} aria-hidden /></Select.Icon>
+      <Select.Icon className="select-chevron"><ChevronDown size={15} aria-hidden /></Select.Icon>
     </Select.Trigger>
     <Select.Portal>
       <Select.Positioner sideOffset={5} alignItemWithTrigger={false} className="select-positioner">

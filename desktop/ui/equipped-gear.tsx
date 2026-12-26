@@ -2,7 +2,7 @@ import { useId } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { EquipmentResponse } from "../../src/companion/inspection";
 import { itemFacts } from "../../src/domain/items";
-import { CopyButton } from "../../src/components/copy-button";
+import { CopyButton } from "./controls";
 import { Disclosure } from "../../src/components/disclosure";
 import { ItemArt, type Art } from "./item-art";
 import type { FocusGear, GearPriority } from "../../src/companion/gear-focus";

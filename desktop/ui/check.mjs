@@ -247,8 +247,15 @@ try {
     page.getByRole("button", { name: "Novo personagem" }));
   const characterSelect=page.getByRole("combobox",{name:"Personagem"});
   const currentChoice=page.getByRole("option",{name:"Deadeye de teste"});
+  const chevron=characterSelect.locator(".select-chevron");
+  const waitForChevron=up=>page.waitForFunction(expected=>{
+    const arrow=document.querySelector(".manage-profiles .select-chevron");
+    return arrow && new DOMMatrix(getComputedStyle(arrow).transform).m22===expected;
+  },up?-1:1);
   await characterSelect.click();
   await currentChoice.waitFor();
+  await waitForChevron(true);
+  assert.equal(await chevron.evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
   assert.ok(await currentChoice.evaluate(option=>{
     const r=option.getBoundingClientRect();
     return option.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -256,11 +263,18 @@ try {
   await page.screenshot({path:resolve(out,"profile-select.png")});
   await currentChoice.click();
   await currentChoice.waitFor({state:"hidden"});
+  await waitForChevron(false);
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await characterSelect.focus();
   await page.keyboard.press("Enter");
   await currentChoice.waitFor();
+  assert.notEqual(await chevron.evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
+  await waitForChevron(true);
   await page.keyboard.press("Escape");
   await currentChoice.waitFor({state:"hidden"});
+  await page.waitForFunction(()=>document.activeElement?.matches(".select-trigger"));
+  await waitForChevron(false);
+  await page.emulateMedia({reducedMotion:"reduce"});
   assert.ok(await page.getByRole("dialog",{name:"Personagens"}).isVisible());
   await page.getByRole("button",{name:"Fechar personagens"}).click();
   const connectPob = page.getByRole("button",{name:"Conectar PoB2"});
@@ -354,6 +368,12 @@ try {
   for(const width of [440,760,1920]){
     await page.setViewportSize({width,height:850});
     await page.locator(".scroll-viewport").evaluate(el=>el.scrollTop=0);
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('[role="tablist"]'))
+      .filter(list=>list.offsetWidth).every(list=>{
+        const tab=list.querySelector('[aria-selected="true"]').getBoundingClientRect();
+        const mark=list.querySelector(".tab-indicator").getBoundingClientRect();
+        return Math.abs(tab.left-mark.left)<1 && Math.abs(tab.width-mark.width)<1 && Math.abs(tab.bottom-mark.bottom)<1;
+      }));
     const choice=await skill.boundingBox(), button=await refreshAction.boundingBox();
     assert.ok(choice&&button&&Math.abs(choice.y+choice.height-button.y-button.height)<1,"Align refresh with the skill input");
     const before=await positioning();
@@ -421,7 +441,11 @@ try {
   assert.deepEqual(overviewAxe.violations.map(issue=>issue.id),[]);
   await page.screenshot({path:resolve(out,"build-overview-narrow.png")});
   await page.setViewportSize({width:1080,height:830});
-  await page.getByRole("button",{name:"Copiar pedido de análise"}).click();
+  const copyAnalysis=page.getByRole("button",{name:"Copiar pedido de análise"});
+  const beforeCopy=await copyAnalysis.boundingBox();
+  await copyAnalysis.click();
+  await page.locator('.copy-button[data-state="copied"]').waitFor();
+  assert.equal((await copyAnalysis.boundingBox()).width,beforeCopy.width,"Copy feedback should keep the action width");
   assert.match(await page.evaluate(()=>window.copiedText),/publish_build_recommendations/);
   await page.getByRole("region",{name:"Sugestões do Codex"}).getByRole("button",{name:"Elmo"}).click();
   assert.equal(await page.getByRole("tab",{name:"Equipamento",exact:true}).getAttribute("aria-selected"),"true");

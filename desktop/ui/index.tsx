@@ -167,6 +167,7 @@ function App() {
       <Tabs.List className="nav" aria-label="Seções do Companion">
         <Tabs.Tab className="nav-tab" value="build">Build</Tabs.Tab>
         <Tabs.Tab className="nav-tab" value="setup">Ajustes</Tabs.Tab>
+        <Tabs.Indicator className="tab-indicator" />
       </Tabs.List>
       <div className="nav-utils">
         <Button onClick={()=>setFinding(true)} aria-keyshortcuts="Control+k">Buscar <kbd>Ctrl K</kbd></Button>

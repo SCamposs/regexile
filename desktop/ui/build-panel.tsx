@@ -7,14 +7,13 @@ import { Accordion } from "@base-ui/react/accordion";
 import { Tabs } from "@base-ui/react/tabs";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { Disclosure } from "../../src/components/disclosure";
-import { CopyButton } from "../../src/components/copy-button";
 import type { RecommendationReport } from "../../src/companion/recommendations";
 import type { PassivePlan } from "../../src/companion/passive-plan";
 import { BuildFocusControl } from "./build-focus";
 import { BuildChanges } from "./build-changes";
 import { slotLabel } from "./equipped-gear";
 import { BuildTree, travelLabels } from "./build-tree";
-import { ChoiceSelect } from "./controls";
+import { ChoiceSelect, CopyButton } from "./controls";
 import { timeLabel } from "./fields";
 import { request, sendWindowAction, type BuildAnalysis, type BuildTreeAnalysis, type Character } from "./protocol";
 import { type Act } from "./sections";
@@ -159,6 +158,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
           <Tabs.Tab value="gear" className="build-tab">Equipamento</Tabs.Tab>
           <Tabs.Tab value="tree" className="build-tab">Árvore</Tabs.Tab>
           <Tabs.Tab value="history" className="build-tab">Histórico</Tabs.Tab>
+          <Tabs.Indicator className="tab-indicator" />
         </Tabs.List>
         <Tabs.Panel value="overview" className="build-panel build-brief">
           {analysis && <>

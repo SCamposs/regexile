@@ -1,8 +1,8 @@
 {
-  "version": "1.7.2",
+  "version": "1.7.3",
   "highlights": [
-    "A janela maximizada deixa a barra de tarefas do Windows livre para cliques.",
-    "Importações antigas recuperam imagens quando o PoB2 ainda tem os dados dos mesmos itens. A preferência de imagens fica em Ajustes → PoB2.",
-    "O seletor de personagens abre sobre o diálogo. Os controles de foco e histórico permanecem no lugar e a habilidade simulada fica alinhada ao botão de atualização."
+    "As abas, setas e interruptores agora acompanham a seleção com transições curtas. Os diálogos também abrem suavemente.",
+    "A lista de personagens abre com fundo opaco e a seta indica quando o seletor está aberto.",
+    "Ao copiar, uma marca de confirmação aparece sem mudar o texto nem a largura do botão. As animações respeitam a preferência de movimento reduzido do Windows."
   ]
 }

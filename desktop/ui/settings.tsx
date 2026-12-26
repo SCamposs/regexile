@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
-import { CopyButton } from "../../src/components/copy-button";
+import { CopyButton } from "./controls";
 import { Disclosure } from "../../src/components/disclosure";
 import { request, type CharacterState, type RemoteMcpState } from "./protocol";
 import { PobLink, type Act } from "./sections";
@@ -79,6 +79,7 @@ export function Setup({state,act,busy,updates,initialTab="general"}:{
       <Tabs.Tab className="build-tab" value="general">Geral</Tabs.Tab>
       <Tabs.Tab className="build-tab" value="pob">PoB2</Tabs.Tab>
       <Tabs.Tab className="build-tab" value="mcp">MCP</Tabs.Tab>
+      <Tabs.Indicator className="tab-indicator" />
     </Tabs.List>
     <Tabs.Panel className="detail-stack" value="general">
       <UpdateSettings updates={updates} />
