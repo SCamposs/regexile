@@ -146,6 +146,13 @@ async function simulatedRefresh(profileId,code) {
   }
 }
 try {
+  if (process.platform === "win32") {
+    // Node-only fixtures use different pipe buffering than the packaged .NET Framework host.
+    const probe = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File",
+      resolve("tests/companion/host-import.ps1"), "-Package", folder], { ...hidden, timeout: 45000 });
+    assert.equal(probe.status, 0, probe.error?.message ?? (probe.stderr || probe.stdout));
+    console.log(probe.stdout.trim());
+  }
   for (const artifact of ["Regexile Companion.exe","WebView2Loader.dll","ui/index.html","ui/app.js","ui/app.css",
     "THIRD-PARTY-NOTICES.txt","GAME-ASSET-SOURCES.md","engine/LICENSE.md","WebView2-LICENSE.txt",
     "ui/fonts/dignitary-grandeur-LICENSE.txt"])

@@ -311,6 +311,24 @@ namespace Regexile {
       catch (IOException) {}
       catch (InvalidOperationException) {}
     }
+    static async Task SendRequest(Stream pipe,byte[] bytes) {
+      await pipe.WriteAsync(bytes,0,bytes.Length).ConfigureAwait(false);
+      // Managed refresh keeps stdin open for cancellation. Deliver the line before waiting for a reply.
+      await pipe.FlushAsync().ConfigureAwait(false);
+    }
+    IDictionary<string,object> ReadReply(string result) {
+      if (String.IsNullOrWhiteSpace(result))
+        throw new UserError("A ponte local encerrou sem responder. Reinicie o Companion e tente novamente.");
+      try {
+        var values=json.DeserializeObject(result) as IDictionary<string,object>;
+        if (!Flag(values,"ok"))
+          throw new UserError(Property(values,"message") ?? "Os dados não puderam ser validados.");
+        return values;
+      } catch (ArgumentException) {
+      } catch (InvalidOperationException) {
+      } catch (InvalidDataException) {}
+      throw new UserError("A resposta da ponte local é inválida. Confira se o Companion está atualizado.");
+    }
     async Task<IDictionary<string,object>> Call(object command,int timeoutSeconds=35,bool track=true,bool cancellable=false) {
       var start = new ProcessStartInfo(NodeExecutable(),"\""+Path.Combine(folder,"bridge.cjs")+"\""+(cancellable?" --cancellable":"")) {
         CreateNoWindow=true, UseShellExecute=false, WorkingDirectory=folder,
@@ -324,26 +342,33 @@ namespace Regexile {
       }
       start.EnvironmentVariables["REGEXILE_ENGINE_ROOT"]=Path.Combine(folder,"engine");
       using (var process = new Process { StartInfo = start }) {
-        process.Start();
+        try { process.Start(); }
+        catch (Win32Exception) { throw new UserError("Não foi possível iniciar a ponte local. Confira a instalação do Node.js e as permissões do Companion."); }
         if (track) bridge = process;
         if (cancellable) importProcess = process;
         try {
           var output = process.StandardOutput.ReadToEndAsync();
           var stderr = process.StandardError.ReadToEndAsync();
           var bytes=Encoding.UTF8.GetBytes(json.Serialize(command)+(cancellable?"\n":""));
-          var write=process.StandardInput.BaseStream.WriteAsync(bytes,0,bytes.Length);
+          var write=SendRequest(process.StandardInput.BaseStream,bytes);
           var timeout=Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), shutdown.Token);
-          if (await Task.WhenAny(write,timeout) != write) throw new TimeoutException();
+          if (await Task.WhenAny(write,timeout) != write)
+            throw new UserError("Tempo esgotado ao enviar o pedido à ponte local. Reinicie o Companion e tente novamente.");
           await write;
           if (cancellable) importReady=true;
           if (!cancellable || cancelPending) process.StandardInput.Close();
-          if (await Task.WhenAny(output,timeout) != output) throw new TimeoutException();
+          var response=Task.WhenAll(output,stderr);
+          if (await Task.WhenAny(response,timeout) != response)
+            throw new UserError(cancellable ? "O PoB2 não respondeu a tempo. Confira a conexão e se há uma autorização pendente no navegador." :
+              "A ponte local demorou para responder. Tente novamente.");
+          await response;
           var result=await output;
-          await stderr;
-          var values=json.DeserializeObject(result) as IDictionary<string,object>;
-          if (values == null || !Flag(values,"ok"))
-            throw new UserError(Property(values,"message") ?? "Os dados não puderam ser validados.");
-          return values;
+          if (cancellable && cancelPending && String.IsNullOrWhiteSpace(result))
+            throw new UserError("Atualização do PoB2 cancelada.");
+          return ReadReply(result);
+        } catch (IOException) {
+          throw new UserError(cancelPending && cancellable ? "Atualização do PoB2 cancelada." :
+            "A comunicação com a ponte local foi interrompida. Tente novamente.");
         } finally {
           if (cancellable) { importProcess=null; importReady=false; cancelPending=false; }
           if (track) bridge=null;
