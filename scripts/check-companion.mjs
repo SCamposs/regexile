@@ -31,7 +31,8 @@ const client=new Client({name:"regexile-check",version:"2.0.0"});
 const refreshClients=[];
 const contextTools=["get_build_context","inspect_skill_groups","inspect_loadout","compare_build_focus","inspect_passive_nodes",
   "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan",
-  "list_collected_items","inspect_collected_item","compare_collected_items"];
+  "list_collected_items","inspect_collected_item","compare_collected_items",
+  "get_currency_rates","get_price_history","evaluate_upgrade_cost","optimize_upgrade_budget","analyze_build_transition","get_inventory_balance","compare_farm_profitability"];
 
 // Check the actual tools/list payload after SDK conversion, including nested
 // output schemas. Runtime-only refinements must not leak JS-specific patterns.
@@ -169,8 +170,8 @@ try {
   }
   const created=request({action:"characterCreate",label:"Deadeye Sintética"});
   const catalog=request({action:"mcp.catalog"});
-  assert.equal(catalog.local.length,27);
-  assert.equal(catalog.remote.length,22);
+  assert.equal(catalog.local.length,34);
+  assert.equal(catalog.remote.length,29);
   assert.ok(catalog.remote.includes("simulate_passive_plan"));
   assert.ok(!catalog.remote.includes("get_build_history"));
   assert.equal(created.accessEnabled,false);
@@ -288,6 +289,17 @@ try {
   assert.ok((await call("inspect_collected_item",{revision,id:ids[0]})).details);
   const result=await call("compare_collected_items",{revision,ids,metric:"Life"});
   assert.deepEqual(result.ranked.map(i=>i.id),ids);
+  const funds={revision,league:"Standard",currency:"div"};
+  const denied=await client.callTool({name:"get_inventory_balance",arguments:funds});
+  assert.equal(denied.isError,true);
+  const priceList=await call("evaluate_upgrade_cost",{...funds,ids});
+  assert.deepEqual(priceList.prices.map(p=>p.cost),[3,3]);
+  const low=await call("optimize_upgrade_budget",{...funds,ids,budget:2,objective:"maps"});
+  assert.equal(low.recommended,null);
+  assert.equal(low.excluded.length,3);
+  const transition=await call("analyze_build_transition",{revision,ids});
+  assert.equal(transition.metric,"AverageHit");
+  assert.equal(transition.ranked.length+transition.excluded.length,3);
   for(const id of ids) request({action:"collection.remove",...scope,id});
   assert.equal((await client.callTool({name:"compare_collected_items",arguments:{revision,ids,metric:"Life"}})).isError,true);
   const preview=await call("preview_passive_plan",planInput);

@@ -1,3 +1,4 @@
+import {ledgerEntry,recordInput} from "./ledger";
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rename, rmdir, unlink } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
@@ -18,7 +19,7 @@ import { applyTransitions, changesInput, changesView, correctionsSchema, emptyCo
   planChanges, reconcile, remember, restoreChanges, reverseChanges, targetKey } from "./build-corrections";
 import { inspectableItems, installedRunes, itemDetails, itemUniqueId } from "./item-details";
 
-import { buildFocus, parseBuildFocus } from "./build-focus";
+import { buildFocus, focusChoice, parseBuildFocus } from "./build-focus";
 import { passivePlanRecord, retainPassivePlan, type PassivePlan } from "./passive-plan";
 import { allocations } from "../domain/pob/passive-data";
 
@@ -58,6 +59,8 @@ const profile = z.strictObject({
   imagesEnabled:z.boolean().optional(),
   retention:z.int().min(0).max(10).optional(),
   history:z.array(revisionEntry).max(10).optional(),
+  ledger:z.array(ledgerEntry).max(500).optional(),
+  shareLedger:z.boolean().optional(),
   collection:z.array(collected).max(24).optional(),
   upgrades:z.array(upgrade).max(12).optional(),
   id:uuid, label:profileNameSchema,
@@ -99,7 +102,11 @@ const historyScope={profileId:uuid,effectiveRevision:uuid};
 const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("build.artPreference"),...historyScope,enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterState")}),
+  z.strictObject({action:z.literal("ledger.add"),...historyScope,entry:recordInput}),
+  z.strictObject({action:z.literal("ledger.share"),...historyScope,enabled:z.boolean()}),
+  z.strictObject({action:z.literal("ledger.remove"),...historyScope,id:uuid}),
   z.strictObject({action:z.literal("collection.add"),...historyScope,slot:z.string().min(1).max(80),raw:z.string().max(8192),...details}),
+  z.strictObject({action:z.literal("collection.price"),...historyScope,id:uuid,price:details.price.unwrap()}),
   z.strictObject({action:z.literal("collection.favorite"),...historyScope,id:uuid,favorite:z.boolean()}),
   z.strictObject({action:z.literal("collection.remove"),...historyScope,id:uuid}),
   z.strictObject({action:z.literal("history.clear"),...historyScope}),
@@ -123,7 +130,7 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("buildRestore"),profileId:uuid,revision:uuid}),
   z.strictObject({action:z.literal("buildReconcile"),profileId:uuid,revision:uuid,target:z.string().min(1).max(100),keep:z.boolean()}),
   z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES)}),
-  z.strictObject({action:z.literal("characterSetFocus"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
+  z.strictObject({action:z.literal("characterSetFocus"),choice:focusChoice.optional(),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
   z.strictObject({action:z.literal("characterClearFocus"),profileId:uuid}),
   z.strictObject({action:z.literal("characterPobLink"),profileId:uuid,name:pobName}),
   z.strictObject({action:z.literal("characterPobImport"),profileId:uuid,expected:uuid.optional(),name:pobName,text:z.string().min(1).max(POB_INPUT_BYTES),art:pobArt.optional()}),
@@ -420,7 +427,7 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string, art
     if (previous) reconcile(build,previous,next,now,randomUUID());
     if(previous?.character && previous.character!==next.character) {
       // Do not silently mix another character into the current timeline.
-      if(active.history?.length || active.upgrades?.length || active.collection?.length)
+      if(active.ledger?.length || active.history?.length || active.upgrades?.length || active.collection?.length)
         throw new CharacterError("Para outro personagem, crie um perfil separado ou limpe o histórico e os itens salvos.");
     } else if(active.reference && active.buildInput && (active.retention??5)>0) {
       const old=effectiveBuild(active);
@@ -457,6 +464,14 @@ export async function readArtwork(profileId:string,revision:string) {
     if(id) ids.add(id);
   }
   return {enabled,records:await previousPobArt(active.pobCharacter,ids)};
+}
+
+export async function readLedger(profileId:string,revision:string,viaMcp=false){
+  const active=activeProfile(await currentState());
+  if(!active?.reference||active.id!==profileId||correctionState(active).revision!==revision)
+    throw new CharacterError("A revisão mudou. Reabra a economia.");
+  if(viaMcp&&!active.shareLedger)throw new CharacterError("Autorize a leitura dos saldos em Economia.");
+  return {entries:active.ledger??[],shared:!!active.shareLedger};
 }
 
 export async function readCollection(profileId:string,revision:string) {
@@ -743,6 +758,17 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             if(active.gearPlan?.id!==input.id) throw new CharacterError("As sugestões mudaram. Confira o equipamento novamente.");
             active.gearPlan=undefined;
             break;
+          case "ledger.share":active.shareLedger=input.enabled;break;
+          case "ledger.remove":active.ledger=active.ledger?.filter(e=>e.id!==input.id);break;
+          case "ledger.add":{
+            const entry=input.entry;
+            try {checkSecrets(entry.league);checkSecrets(entry.farm??"");}
+            catch {throw new CharacterError("Use apenas nomes de liga e farm.");}
+            if(entry.kind==="farm"&&(!entry.minutes||!entry.farm))throw new CharacterError("Informe o farm e a duração.");
+            if((active.ledger?.length??0)>=500)throw new CharacterError("Limite de 500 registros. Remova um lançamento antigo.");
+            active.ledger=[...active.ledger??[],{...entry,id:randomUUID(),at:now}];
+            break;
+          }
           case "collection.add": {
             const raw=input.raw.trim().replace(/\r\n/g,"\n");
             const {id,label}=buildCandidate(raw,now);
@@ -754,6 +780,13 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             if(list.some(i=>i.raw===raw&&i.slot===slot)) throw new CharacterError("Esse item já está na coleção para este espaço.");
             if(list.length>=24) throw new CharacterError("Coleção cheia. Remova um dos 24 itens.");
             active.collection=[{id,label,raw,slot,price,trade,at:now,favorite:false},...list];
+            break;
+          }
+          case "collection.price": {
+            const item=active.collection?.find(i=>i.id===input.id);
+            if(!item) throw new CharacterError("Item removido da coleção.");
+            item.price=input.price;
+            item.at=now;
             break;
           }
           case "collection.favorite": {
@@ -785,7 +818,7 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Não foi possível concluir a correção."); }
             break;
           case "characterSetFocus":
-            try { active.focus=parseBuildFocus(input.text,input.label); }
+            try { active.focus=parseBuildFocus(input.text,input.label,input.choice); }
             catch { throw new CharacterError("Use um arquivo .build compatível ou um código ou XML do PoB2 válido, sem credenciais."); }
             active.recommendations=undefined;
             active.gearPlan=undefined;

@@ -106,7 +106,7 @@ try {
     };
     const at = new Date().toISOString();
     let refreshes = 0;
-    let upgrades=[],collection=[];
+    let upgrades=[],collection=[],ledger=[];
     window.chrome ??= {};
     window.chrome.webview = {
       addEventListener(event, listener) {
@@ -168,8 +168,10 @@ try {
           } else if (action === "characterPobLink") {
             state = { ...state, active:{...state.active,pobCharacter:payload.name} };
             data = state;
-          } else if (["focus.open","characterSetFocus","characterClearFocus"].includes(action)) {
-            const focus=action==="characterClearFocus" ? undefined : {source:action==="focus.open"?"planner":"pob",label:"Ice Shot alvo",ascendancy:"Deadeye",targetLevel:null,skills:[{name:"Ice Shot",supports:[]}],passives:[],nodes:[],equipment:[]};
+          } else if(action==="focus.open"){data={text:"planner"};
+          } else if(action==="focus.preview"){data={source:payload.text==="planner"?"planner":"pob",label:"Ice Shot",skills:["Ice Shot"],variants:[],nodes:3,equipment:2};
+          } else if (["characterSetFocus","characterClearFocus"].includes(action)) {
+            const focus=action==="characterClearFocus" ? undefined : {source:payload.text==="planner"?"planner":"pob",label:"Ice Shot alvo",ascendancy:"Deadeye",targetLevel:null,skills:[{name:"Ice Shot",supports:[]}],passives:[],nodes:[],equipment:[]};
             state={...state,active:{...state.active,focus}};
             data=state;
           } else if (action === "pob.install") {
@@ -210,6 +212,11 @@ try {
           } else if(action==="build.equipment") {
             data={ok:true,emptySlots:[],items:[{slot:"Helmet",name:"Test Hat",runeSlots:[],raw:"Rarity: Rare\nTest Hat\nShabby Hood",
               details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[],ranges:[]}}]};
+          } else if(action==="ledger.list"){data={entries:ledger,shared:false};
+          } else if(action==="ledger.add"){ledger.push({...payload.entry,id:String(ledger.length),at});
+          } else if(action==="market.quote"){data={history:[{from:"ex",rate:0.05,volumeFrom:200,volumeTo:10,asOf:at}]};
+          } else if(action==="budget.plan"){
+            data={metric:"Life",reason:"Plano calculado",recommended:["0"],ranked:[{ids:["0"],cost:1,gain:37,costPerGain:1/37,changes:{Life:37},sequence:["0"],partialSlots:[]}],excluded:[]};
           } else if(action==="collection.list"){data={items:collection};
           } else if(action==="collection.add"){
             collection=[{...payload,id:String(collection.length),label:payload.raw.split("\n")[2]},...collection];
@@ -401,9 +408,11 @@ try {
   assert.equal(await focus.evaluate(element=>element.matches(":focus-visible")),true);
   await focus.click();
   await page.getByRole("button",{name:"Abrir arquivo"}).click();
+  await page.getByRole("button",{name:"Confirmar foco"}).click();
   await page.getByText(/Plano de progressão/).waitFor();
   await page.getByRole("textbox",{name:"Código do PoB2"}).fill("example");
-  await page.getByRole("button",{name:"Importar código"}).click();
+  await page.getByRole("button",{name:"Prévia do código"}).click();
+  await page.getByRole("button",{name:"Confirmar foco"}).click();
   await page.getByText(/Referência do PoB2/).waitFor();
   await page.getByRole("button",{name:"Remover foco"}).click();
   await focus.waitFor();
@@ -481,10 +490,30 @@ try {
   await page.getByRole("combobox",{name:"Ordenar por ganho"}).click();
   await page.getByRole("option",{name:"Fogo",exact:true}).click();
   assert.match(await page.locator(".collection-score").first().innerText(),/9 p\.p\./);
+  await page.getByRole("button",{name:"Planejar compras"}).click();
+  await page.getByLabel("Orçamento",{exact:true}).fill("5");
+  await page.getByRole("button",{name:"Calcular plano"}).click();
+  await page.getByText("Plano calculado").waitFor();
   await page.locator(".gear-collection").screenshot({path:resolve(out,"collection.png")});
   await page.setViewportSize({width:340,height:580});
   assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.getByRole("tab",{name:"Economia",exact:true}).click();
+  await page.getByLabel("Valor em div").fill("25");
+  await page.getByRole("button",{name:"Registrar",exact:true}).click();
+  await page.getByText("25 div",{exact:true}).waitFor();
+  await page.getByRole("combobox",{name:"Lançamento"}).click();
+  await page.getByRole("option",{name:"Sessão de farm"}).click();
+  for(const [label,value] of [["Farm","Ritual"],["Quantidade de loot","3"],["Minutos ativos","30"],["Preço unitário em div","4"],["Despesas em div","2"]])
+    await page.getByLabel(label,{exact:true}).fill(value);
+  await page.getByRole("button",{name:"Registrar",exact:true}).click();
+  await page.getByText("20 div/h").waitFor();
+  await page.getByRole("button",{name:"Consultar em div"}).click();
+  await page.getByText(/Volume 200 ex/).waitFor();
+  assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.locator(".scroll-viewport").evaluate(el=>el.scrollTop=0);
+  await page.screenshot({path:resolve(out,"economy-mobile.png")});
   await page.setViewportSize({width:1280,height:800});
+  await page.locator(".money").screenshot({path:resolve(out,"economy.png")});
   await page.getByRole("tab",{name:"Histórico",exact:true}).click();
   await page.getByRole("button",{name:"Comparar com atual"}).click();
   await page.getByText("+139",{exact:true}).waitFor();

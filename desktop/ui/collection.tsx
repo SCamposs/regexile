@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import {Budget} from "./economy";
 import { Button } from "@base-ui/react/button";
 import { Check, Plus, Star, Trash2 } from "lucide-react";
 import type { CollectedItem } from "../../src/companion/character-state";
@@ -26,6 +27,8 @@ export function Collection({analysis,slot,raw,disabled,active,collect,clear,show
   const [estimates,setEstimates]=useState<Record<string,Estimate>>({});
   const [error,setError]=useState("");
   const [pending,setPending]=useState("");
+  const [editing,setEditing]=useState("");
+  const [newPrice,setNewPrice]=useState("");
   const [confirm,setConfirm]=useState("");
   const [note,setNote]=useState({raw:"",price:"",trade:""});
   const {price,trade}=note.raw===raw?note:{price:"",trade:""};
@@ -49,6 +52,7 @@ export function Collection({analysis,slot,raw,disabled,active,collect,clear,show
       refresh.current++;
       const list=await request<{items:CollectedItem[]}>("collection.list",scope);
       setItems(list.items);
+      if(action==="price")setEditing("");
       if(action==="add"){
         setNote({raw:"",price:"",trade:""});clear(raw);
         setIds(old=>old.length<4?[...old,list.items[0].id]:old);
@@ -112,6 +116,7 @@ export function Collection({analysis,slot,raw,disabled,active,collect,clear,show
         </Button>
       </div>
       <small role="status">{ranked?(available?"Maior ganho primeiro":"Sem resultado para esta métrica. Tente outra."):"Selecione de 2 a 4 itens"} · Cada troca parte da build atual · {analysis.skill}</small>
+      <Budget analysis={analysis} ids={ids} items={items} metric={metric} disabled={busy||!analysis.engineAvailable}/>
       <div className="collection-list" role="group" aria-label="Itens guardados">
       {sorted.map(item=>{
         const {id,label,favorite}=item;
@@ -130,6 +135,13 @@ export function Collection({analysis,slot,raw,disabled,active,collect,clear,show
             {value===undefined?"Sem estimativa":signed.format(value)+(metric.endsWith("Resist")?" p.p.":"")}
             {!!estimate.data?.unmodelledSlots?.length&&<small>Parcial</small>}
           </span>}
+          {editing===id?<div className="collection-fields">
+            <Input value={newPrice} maxLength={20} placeholder="2 div" aria-label="Novo preço" onChange={e=>setNewPrice(e.target.value)}/>
+            <Button className="action" disabled={busy||!/^\d{1,7}(?:[.,]\d{1,3})? (?:div|ex|chaos|mirror)$/.test(newPrice.trim())}
+              onClick={()=>void change("price",{id,price:newPrice.trim()})}>Confirmar preço</Button>
+            <Button className="action" onClick={()=>setEditing("")}>Cancelar</Button>
+          </div>:<Button className="action" disabled={busy} aria-label={"Editar preço de "+label}
+            onClick={()=>{setEditing(id);setNewPrice(item.price??"");}}>Preço</Button>}
           {item.trade&&<CopyButton privateText value={item.trade} label="Link"/>}
           <Button className="action" disabled={busy} aria-label={"Favoritar "+label} aria-pressed={favorite}
             onClick={()=>change("favorite",{id,favorite:!favorite})}><Star size={15} fill={favorite?"currentColor":"none"}/></Button>

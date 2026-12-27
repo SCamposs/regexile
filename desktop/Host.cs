@@ -184,7 +184,7 @@ namespace Regexile {
         case "recommendations.read": return await Call(new {action},10,false);
         case "corrections.status": return await Call(new {action},10,false);
         case "mcp.catalog": return await Call(new {action},25,false);
-        case "collection.list": case "build.history": return await Call(Merge(payload,"action",action),110,false);
+        case "ledger.list": case "market.quote": case "focus.preview": case "collection.list": case "build.history": return await Call(Merge(payload,"action",action),110,false);
         case "build.equipment": return await Call(Merge(payload,"action",action),35,false);
         case "build.art": case "build.artLookup": return await Call(Merge(payload,"action",action),16,false);
         case "remote.status": return remote.View();
@@ -217,6 +217,7 @@ namespace Regexile {
             state["remote"]=remote.View();
             WindowState();
             return state;
+          case "budget.plan": return await Call(Merge(payload,"action",action),165);
           case "build.analysis": case "build.compare": return await Call(Merge(payload,"action",action),105);
           case "build.tree": return await Call(Merge(payload,"action",action),112);
           case "build.update":
@@ -224,9 +225,10 @@ namespace Regexile {
           case "pob.install": return await InstallPobLink();
           case "item.add":
             return await Call(new {action="characterItem",profileId=Property(payload,"profileId"),raw=Property(payload,"text")});
-          case "focus.open": return await OpenFocus(Property(payload,"profileId"));
+          case "focus.open": return OpenFocus();
           case "characterSetFocus": case "characterClearFocus":
-          case "collection.add": case "collection.favorite": case "collection.remove":
+          case "ledger.add": case "ledger.share": case "ledger.remove":
+          case "collection.price": case "collection.add": case "collection.favorite": case "collection.remove":
           case "history.clear": case "history.retention": case "history.save": case "history.remove":
           case "build.artPreference": case "characterGearPlanAccess": case "characterClearGearPlan":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
@@ -267,13 +269,13 @@ namespace Regexile {
       values[name] = value;
       return values;
     }
-    async Task<object> OpenFocus(string profileId) {
+    object OpenFocus() {
       var picker = new OpenFileDialog { Filter="Plano de build|*.build;*.xml;*.txt|Todos os arquivos|*.*",CheckFileExists=true };
-      if (picker.ShowDialog(window)!=true) return await Call(new {action="characterState"});
+      if (picker.ShowDialog(window)!=true) return new {text=""};
       using (var stream = File.OpenRead(picker.FileName)) {
         if (stream.Length>1024*1024) throw new UserError("Escolha um arquivo de até 1 MiB.");
         using (var reader = new StreamReader(stream))
-          return await Call(new {action="characterSetFocus",profileId,text=reader.ReadToEnd(),label=Path.GetFileNameWithoutExtension(picker.FileName)});
+          return new {text=reader.ReadToEnd()};
       }
     }
 

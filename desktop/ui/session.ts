@@ -18,4 +18,4 @@ export function forget(profile:string) {
 }
 
 export type SetupTab="general"|"pob"|"mcp";
-export type BuildDestination={tab:"overview"|"tree"|"gear"|"history";slot?:string;node?:number};
+export type BuildDestination={tab:"overview"|"tree"|"gear"|"history"|"economy";slot?:string;node?:number};

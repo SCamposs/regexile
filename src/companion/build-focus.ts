@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { equippedItems, parsePob } from "../domain/pob";
+import { equippedItems, parsePob, selectContext } from "../domain/pob";
 import ids from "../domain/pob/planner-ids.json";
 import { checkSecrets } from "../domain/pob/xml";
 import { gameName, isGearSlot, itemSummary } from "./sheet-items";
@@ -53,6 +53,7 @@ const summary = z.object({
     rarity:z.enum(["Normal","Magic","Rare","Unique","Relic"]).optional(),
     hasVariant:z.boolean().optional(),
     signature:z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    requirements:z.object({Strength:z.number().nullable(),Dexterity:z.number().nullable(),Intelligence:z.number().nullable()}).optional(),
     requiredLevel:z.int().min(0).max(100).optional(),
     stats:z.array(z.object({stat:z.enum(stats),value:z.number()})).max(stats.length).optional(),
   })).max(50),
@@ -77,15 +78,32 @@ function plannerGem(id: string) {
     .replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
-export function parseBuildFocus(input: string, label?: string): BuildFocus {
+export const focusChoice=z.strictObject({variant:z.string().min(1).max(128).optional(),stage:level.optional()});
+export type FocusChoice=z.infer<typeof focusChoice>;
+export function previewFocus(text:string,choice:FocusChoice={}){
+  const focus=parseBuildFocus(text,undefined,choice);
+  const variants=focus.source==="pob"?parsePob(text.trim()).loadouts.map(l=>({value:l.id,label:l.title||l.id})):[];
+  return {label:focus.label,variants,source:focus.source,skills:focus.skills.map(g=>g.name),equipment:focus.equipment.length,
+    nodes:focus.source==="planner"?focus.passives.length:focus.nodes.length};
+}
+export function parseBuildFocus(input: string, label?: string, choice:FocusChoice={}): BuildFocus {
   const content = input.trim();
   if (content.startsWith("{")) {
     checkSecrets(content);
+    if(choice.variant)throw new Error("Variante inválida.");
     const data = planner.parse(JSON.parse(content));
+    const stage=choice.stage;
+    if(stage){
+      const applies=(range?:number|number[])=>range===undefined||(typeof range==="number"?stage>=range:stage>=range[0]&&stage<=range[1]);
+      data.passives=data.passives.filter(p=>!("level_interval" in p)||applies(p.level_interval)).map(p=>({...p,level_interval:undefined}));
+      data.inventory_slots=data.inventory_slots.filter(p=>applies(p.level_interval)).map(p=>({...p,level_interval:undefined}));
+      data.skills=data.skills.filter(p=>applies(p.level_interval)).map(p=>({...p,level_interval:undefined,
+        support_skills:p.support_skills.filter(g=>applies(g.level_interval)).map(g=>({...g,level_interval:undefined}))}));
+    }
     if (!data.passives.length && !data.skills.length && !data.inventory_slots.some(slot => slot.additional_text || slot.unique_name))
       throw new Error("Plano vazio.");
     return buildFocus.parse({
-      source: "planner", label: data.name, ascendancy: data.ascendancy ?? null, targetLevel: null,
+      source: "planner", label: stage?(data.name.slice(0,145)+" · Nível "+stage):data.name, ascendancy: data.ascendancy ?? null, targetLevel: stage??null,
       equipment: data.inventory_slots.flatMap(slot => {
         const details = [slot.unique_name, slot.additional_text].filter(Boolean).join("\n").slice(0, 1000);
         return details ? [{
@@ -105,13 +123,16 @@ export function parseBuildFocus(input: string, label?: string): BuildFocus {
     });
   }
 
-  const pob = parsePob(content);
+  if(choice.stage)throw new Error("Use a variante do PoB2.");
+  const imported=parsePob(content);
+  const pob=choice.variant?selectContext(imported,{loadoutId:choice.variant}):imported;
   const tree = pob.trees.find(spec => spec.id === pob.active.treeId);
   const skillSet = pob.skillSets.find(set => set.id === pob.active.skillSetId);
   const slots = pob.itemSets.find(set => set.id === pob.active.itemSetId)?.slots;
   const visibleSlots = new Set(slots?.filter(slot => !slot.weaponSet || slot.weaponSet === pob.active.weaponSet).map(slot => slot.name));
   const equipment = equippedItems(pob).filter(item => isGearSlot(item.slot) && visibleSlots.has(item.slot));
-  const name = label?.trim();
+  if(!tree||tree.version!=="1_0"||!skillSet||!slots)throw new Error("Referência incompleta ou incompatível.");
+  const name = choice.variant?pob.loadouts.find(l=>l.id===choice.variant)?.title||choice.variant:label?.trim();
   if (name) checkSecrets(name);
   return buildFocus.parse({
     source: "pob",
@@ -123,7 +144,7 @@ export function parseBuildFocus(input: string, label?: string): BuildFocus {
       const requiredLevel=facts.requiredLevel;
       return {
         slot:item.slot,details:itemSummary(item.raw).slice(0,1000),
-        signature:gearSignature(item.raw),
+        signature:gearSignature(item.raw),requirements:facts.attributes,
         name:gameName(facts.name)??undefined,base:gameName(facts.base)??undefined,
         rarity:["Normal","Magic","Rare","Unique","Relic"].find(r=>r.toLowerCase()===rarity),
         hasVariant:/^(?:(?:Selected |Base )*Variant|Selected Version|Version)(?: \d+)?:/im.test(item.raw)||undefined,

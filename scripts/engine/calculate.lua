@@ -213,6 +213,11 @@ end
 local function finite(number)
   return type(number) == "number" and number == number and number < math.huge and number > -math.huge
 end
+if replacements then
+  for _, key in ipairs({"ReqStr","ReqInt","ReqDex","SpiritUnreserved"}) do
+    if finite(out[key]) then result.metrics[key] = out[key] end
+  end
+end
 if finite(out.LifeRegenRecovery) then result.metrics.LifeRegenRecovery = out.LifeRegenRecovery end
 for _, key in ipairs(metrics) do
   if finite(out[key]) then result.metrics[key] = out[key] end

@@ -1,3 +1,6 @@
+import {focusChoice,previewFocus} from "./build-focus";
+import {plan,planSchema,quotes,marketFields} from "./budget";
+import {readLedger} from "./character-state";
 import { equipment, catalog } from "./inspection";
 import { artworkRequest } from "./item-art";
 import { buildHistory } from "./history";
@@ -45,6 +48,23 @@ async function main() {
   if(cancellable && input.action!=="pobManagedRefresh") throw new Error("Invalid import action");
   if(input?.action==="build.equipment") return equipment(input);
   if(input?.action==="build.art" || input?.action==="build.artLookup") return artworkRequest(input);
+  if(input?.action==="focus.preview"){
+    const s=z.object({text:z.string().max(1024*1024),choice:focusChoice}).parse(input);
+    try{return {ok:true,...previewFocus(s.text,s.choice)};}
+    catch{throw new CharacterError("Confira o código ou arquivo, a etapa e a versão da árvore (1.0).");}
+  }
+  if(input?.action==="ledger.list"){
+    const s=z.object({profileId:z.uuid(),effectiveRevision:z.uuid()}).parse(input);
+    return {ok:true,...await readLedger(s.profileId,s.effectiveRevision)};
+  }
+  if(input?.action==="market.quote"){
+    const s=z.object({...marketFields,count:z.int().min(1).max(3)}).parse(input);
+    return {ok:true,history:await quotes(s.league,s.from,s.to,s.count)};
+  }
+  if(input?.action==="budget.plan"){
+    const s=z.object({profileId:z.uuid(),effectiveRevision:z.uuid(),skillKey:z.string().max(128).optional(),plan:planSchema}).parse(input);
+    return {ok:true,...await plan(s,s.plan,s.skillKey,AbortSignal.timeout(148000))};
+  }
   if(input?.action==="collection.list") return readCollectionCommand(input);
   if(input?.action==="build.history") return buildHistory(input);
   if(input?.action==="mcp.catalog") return catalog();

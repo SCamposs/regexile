@@ -10,7 +10,8 @@ import { characterCommand, characterOutputSchema } from "../../src/companion/cha
 
 const contextTools=["get_build_context","inspect_skill_groups","inspect_loadout","compare_build_focus","inspect_passive_nodes",
   "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan",
-  "list_collected_items","inspect_collected_item","compare_collected_items"];
+  "list_collected_items","inspect_collected_item","compare_collected_items",
+  "get_currency_rates","get_price_history","evaluate_upgrade_cost","optimize_upgrade_budget","analyze_build_transition","get_inventory_balance","compare_farm_profitability"];
 
 for (const mode of ["legacy", "auto"] as const) {
   test("companion STDIO scopes access to the approved active character, " + mode, async t => {

@@ -1,3 +1,6 @@
+import {costFields,costs,marketFields,plan,planFields,quotes,selectedItems} from "./budget";
+import {coin,leagueName,summarize} from "./ledger";
+import {readLedger} from "./character-state";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type PassiveIndex } from "../domain/pob/passive-data";
@@ -108,13 +111,21 @@ export function registerAnalysis(server:McpServer,remote:boolean,access:()=>Prom
     const {graph,current}=await passives();
     const level=input.level??build.level,target=focusTreeAllocations(snapshot.focus,level);
     const diff=compareFocusTree(current,target,new Set(graph.byId.keys()));
-    return {level,targetNodes:target.size,unmapped:[...target.keys()].filter(id=>!graph.byId.has(id)),
+    const equippedGems=new Set(build.skillSets.find(s=>s.id===build.active.skillSetId)?.groups.filter(g=>g.enabled)
+      .flatMap(g=>g.gems.filter(gem=>gem.enabled).map(gem=>gem.name.toLowerCase())));
+    const targetSkills=snapshot.focus.skills.filter(s=>applies(s.levels,level)).map(s=>({...s,
+      supports:s.supports.filter(name=>{
+        const levels=s.supportProgression?.filter(g=>g.name===name);
+        return !levels?.length||levels.some(g=>applies(g.levels,level));
+      })}));
+    const missingGems=[...new Set(targetSkills.flatMap(s=>[s.name,...s.supports])
+      .filter(name=>!equippedGems.has(name.toLowerCase())))];
+    return {missingGems,level,targetNodes:target.size,unmapped:[...target.keys()].filter(id=>!graph.byId.has(id)),
       tree:target.size?{missing:[...diff.missing],outside:[...diff.outside],reassigned:[...diff.reassigned]}:null,
       gear:inspectableItems(build).map(e=>({key:e.key,description:e.item?itemSummary(e.item.raw):null})),
       targetGear:snapshot.focus.equipment.filter(e=>applies(e.levels,level)),
       slotComparison:compareGear(build,snapshot.focus,level),
-      targetSkills:snapshot.focus.skills.filter(e=>applies(e.levels,level)).map(s=>({...s,
-        supports:s.supportProgression?.filter(g=>applies(g.levels,level)).map(g=>g.name)??s.supports}))};
+      targetSkills};
   }));
   server.registerTool("inspect_passive_nodes",{
     description:"Inspect exact PoB node IDs including class, ascendancy and special sockets, effects, connections, allocation, planning eligibility and focus membership.",
@@ -194,6 +205,53 @@ export function registerAnalysis(server:McpServer,remote:boolean,access:()=>Prom
     if(input.ids.some(id=>!current.some(i=>i.id===id))) throw new CharacterError("A coleção mudou. Selecione novamente.");
     return result;
   },true));
+  const league=z.string().min(1).max(60);
+  const publicData={...read,openWorldHint:true};
+  for(const name of ["get_currency_rates","get_price_history"]){
+    server.registerTool(name,{
+      description:name==="get_currency_rates"?"Read one completed hour of public PoE2 Currency Exchange volume and conversion. No item prices.":
+        "Read three consecutive hourly public exchange observations ending at hour (UTC Unix seconds, default last complete hour). Never use stale quotes as current.",
+      inputSchema:z.strictObject({revision,...marketFields,league,hour:z.int().positive().optional()}),annotations:publicData,
+    },async input=>run(input.revision,undefined,async()=>({
+      history:await quotes(leagueName.parse(input.league),input.from,input.to,name==="get_price_history"?3:1,input.hour),
+    })));
+  }
+  server.registerTool("evaluate_upgrade_cost",{
+    description:"Convert the player's stated prices using hourly public rates for the selected league. Missing prices are unknown. Confirm older listings before buying.",
+    inputSchema:z.strictObject({revision,...costFields,league}),annotations:publicData,
+  },async input=>run(input.revision,undefined,async({snapshot})=>({
+    prices:await costs(await selectedItems(snapshot,input.ids),leagueName.parse(input.league),input.currency),
+  })));
+  server.registerTool("optimize_upgrade_budget",{
+    description:"Simulate subsets of up to four collected IDs together in PoB2. Maps prioritizes AverageHit, boss TotalDPS under current settings. Default floors preserve resistances up to 75 and nonnegative free Spirit. No purchases.",
+    inputSchema:z.strictObject({...selection,...planFields,league}),annotations:publicData,
+  },async(input,ctx)=>run(input.revision,input.skillKey,({snapshot})=>plan(snapshot,{...input,league:leagueName.parse(input.league)},input.skillKey,ctx.mcpReq.signal),true));
+  server.registerTool("analyze_build_transition",{
+    description:"Test feasible cumulative equipment steps for collected IDs chosen toward the focus. No budget or pricing. See compare_build_focus for missing passives and gems. No build edits.",
+    inputSchema:z.strictObject({...selection,ids:costFields.ids,minimum:planFields.minimum}),annotations:read,
+  },async(input,ctx)=>run(input.revision,input.skillKey,async({snapshot,build})=>{
+    if(!snapshot.focus)throw new CharacterError("Defina um foco.");
+    const gear=compareGear(build,snapshot.focus);
+    const result=await plan(snapshot,{league:"Standard",currency:"div",budget:1,objective:"maps",ids:input.ids,minimum:input.minimum},input.skillKey,ctx.mcpReq.signal,true);
+    const steps=result.recommended?.map((id,i,order)=>{
+      const row=result.ranked.find(r=>r.ids.length===i+1&&order.slice(0,i+1).every(k=>r.ids.includes(k)));
+      return {id,attributes:row&&{Strength:row.after.Str,Dexterity:row.after.Dex,Intelligence:row.after.Int},
+        freeSpirit:row?.after.SpiritUnreserved,changes:row?.changes};
+    });
+    return {target:gear.map(({slot,name,base,status,requiredLevel,gaps})=>({slot,name,base,status,requiredLevel,gaps})),
+      steps,...result};
+
+  },true));
+  for(const name of ["get_inventory_balance","compare_farm_profitability"]){
+    server.registerTool(name,{
+      description:"Read manually entered economy summaries only with separate permission. Per profile, league and currency. Hourly rates exclude interrupted and unpriced runs.",
+      inputSchema:z.strictObject({revision,league,currency:coin}),annotations:read,
+    },async input=>run(input.revision,undefined,async({snapshot})=>{
+      const data=await readLedger(snapshot.profileId,snapshot.effectiveRevision,true);
+      const {farms,...totals}=summarize(data.entries,leagueName.parse(input.league),input.currency);
+      return name==="get_inventory_balance"?totals:{...totals,farms};
+    }));
+  }
   if(!remote) server.registerTool("get_build_history",{
     description:"List local revision differences and saved upgrade names for the active profile. Provide a history ID and skillKey to recalculate comparable revisions.",
     inputSchema:z.strictObject({...selection,id:z.uuid().optional()}),annotations:read,
