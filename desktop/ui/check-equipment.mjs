@@ -83,7 +83,7 @@ try {
           window.peak=Math.max(++active,window.peak);
           await new Promise(r=>setTimeout(r,80));active--;
         }
-        const data=action==="build.equipment"?{imagesEnabled:true,items,focusGear,priorities,emptySlots:["Ring 2"]}:
+        const data=action==="collection.list"?{items:[]}:action==="build.equipment"?{imagesEnabled:true,items,focusGear,priorities,emptySlots:["Ring 2"]}:
           action==="build.artLookup"?{art:descriptor("candidate",src)}:
           action==="build.art"?{src:payload.key==="blocked"?undefined:src}:
           {before:{TotalDPS:1340,Life:670,FireResist:72},after:{TotalDPS:1520,Life:700,FireResist:69},delta:{TotalDPS:180,Life:30,FireResist:-3}};

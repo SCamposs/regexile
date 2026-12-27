@@ -1,7 +1,7 @@
 import { equipment, catalog } from "./inspection";
 import { artworkRequest } from "./item-art";
 import { buildHistory } from "./history";
-import { CharacterError, characterCommand, currentRecommendation, localBuildChanges } from "./character-state";
+import { CharacterError, readCollectionCommand, characterCommand, currentRecommendation, localBuildChanges } from "./character-state";
 import { join } from "node:path";
 import { z } from "zod";
 import { pobName, PobLinkError, refreshFromPob } from "./pob-link";
@@ -45,6 +45,7 @@ async function main() {
   if(cancellable && input.action!=="pobManagedRefresh") throw new Error("Invalid import action");
   if(input?.action==="build.equipment") return equipment(input);
   if(input?.action==="build.art" || input?.action==="build.artLookup") return artworkRequest(input);
+  if(input?.action==="collection.list") return readCollectionCommand(input);
   if(input?.action==="build.history") return buildHistory(input);
   if(input?.action==="mcp.catalog") return catalog();
   if(input?.action==="recommendations.read") return {ok:true,...await currentRecommendation()};

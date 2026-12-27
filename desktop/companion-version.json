@@ -1,7 +1,8 @@
 {
-  "version": "1.7.5",
+  "version": "1.8.0",
   "highlights": [
-    "Agora é possível comparar equipamentos que concedem habilidades mesmo quando o PoB2 renumera os grupos. A correção vale para o Companion e o MCP.",
-    "Se a troca remover a habilidade escolhida ou mudar seus suportes ativos, a comparação explica o motivo em vez de mostrar resultados de outra habilidade."
+    "Guarde até 24 itens por personagem com favoritos, preço e link de troca. Cole um item para começar.",
+    "Compare até quatro trocas independentes no PoB2 e ordene por dano, defesa ou resistências.",
+    "O MCP local e o ChatGPT podem consultar a coleção e simular trocas sem alterar a build. Os links ficam no dispositivo."
   ]
 }

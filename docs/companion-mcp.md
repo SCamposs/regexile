@@ -1,5 +1,11 @@
 # Integração MCP do Companion
 
+## Coleção de equipamento · 1.8
+
+Cole um item identificado em inglês, confirme o espaço e use **Adicionar à coleção** ou **Ctrl + Enter** no campo. Preço e link de busca são opcionais. A coleção guarda até 24 itens por perfil. Os quatro primeiros adicionados ficam selecionados para comparação. Clique no nome para inspecionar a peça. Mudar a métrica reaproveita as simulações do mesmo cenário.
+
+Com acesso de análise ao perfil, use a revisão de `get_build_context` em `list_collected_items`, `inspect_collected_item` e `compare_collected_items`. Essa última recebe de dois a quatro IDs distintos, uma métrica e uma habilidade opcional. Cada troca é independente. Não some as diferenças. Use `simulate_equipment_set` para medir um conjunto e `compare_build_focus` para conferir alvos. Preços são informados pelo jogador. O link permanece local. A IA não pode alterar a coleção.
+
 ## Prioridades de equipamento da versão 1.7
 
 No MCP local e no túnel, consulte `get_build_context` para conhecer a revisão, os slots, o foco e a permissão `canPublishGear`. Com autorização para o perfil, `publish_gear_priorities` substitui as sugestões de equipamento na ordem enviada. Use `strategy: "focus"` para alvos inequívocos da referência nesta etapa ou `"independent"` para outras escolhas. Cada entrada deve indicar um slot distinto, a melhoria e a justificativa. Verifique as estimativas com o motor antes de atribuir ganhos. A ação não equipa itens nem edita a árvore. A reimportação invalida sugestões antigas.
@@ -19,7 +25,7 @@ Comece por `get_build_context`. Use a revisão retornada para as consultas segui
 
 As simulações usam cópias temporárias e mantêm nível, itens reais e pontos intactos. Informe estimativas parciais, lacunas do motor e candidatos sem classificação. Para gravar uma sugestão na árvore use a ação separada de publicação, com permissão do perfil.
 
-Em Ajustes → MCP, confira os catálogos da instalação (24 locais e 19 remotas) e o estado do túnel. A descoberta pelo cliente pode exigir reconexão e atualização das ferramentas. A sondagem local não confirma a disponibilidade numa conversa do ChatGPT.
+Em Ajustes → MCP, confira os catálogos da instalação (27 locais e 22 remotas) e o estado do túnel. A descoberta pelo cliente pode exigir reconexão e atualização das ferramentas. A sondagem local não confirma a disponibilidade numa conversa do ChatGPT.
 
 O histórico do perfil guarda por padrão cinco revisões anteriores, até dez, limitado a 1 MiB de códigos compactados. Escolha zero para desativar. Remova candidatos salvos separadamente (até 12). A limpeza preserva a importação atual.
 

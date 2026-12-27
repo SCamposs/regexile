@@ -3,7 +3,7 @@ import { lstat, mkdir, open, rename, rmdir, unlink } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { itemFacts, multipleItems } from "../domain/items";
+import { compatibleItem, itemFacts, multipleItems } from "../domain/items";
 import { equippedItems, parsePob, POB_INPUT_BYTES } from "../domain/pob";
 import { buildSnapshotCode } from "../domain/pob/export-pob";
 import { checkSecrets } from "../domain/pob/xml";
@@ -46,11 +46,19 @@ const signal = z.strictObject({
 const revisionEntry=z.strictObject({id:uuid,at,level:z.int().nullable(),input:z.string().max(POB_INPUT_BYTES)});
 const upgrade=z.strictObject({id:uuid,at,importedAt:at,revision:uuid,skillKey:z.string().max(128),
   skill:z.string().max(160),slot:z.string().max(80),raw:z.string().max(8192),label:z.string().max(160)});
+const details={
+  price:z.string().regex(/^\d{1,7}(?:[.,]\d{1,3})? (?:div|ex|chaos|mirror)$/).optional(),
+  trade:z.string().max(256).regex(/^https:\/\/(?:www\.)?pathofexile\.com\/trade2\/search\/poe2\/[a-zA-Z0-9_%+-]+\/[a-zA-Z0-9_-]+$/).optional(),
+};
+const collected=z.strictObject({id:uuid,at,slot:z.string().min(1).max(80),raw:z.string().max(8192),
+  label:z.string().max(160),favorite:z.boolean(),...details});
+export type CollectedItem=z.infer<typeof collected>;
 const profile = z.strictObject({
   artwork:pobArt.optional(),
   imagesEnabled:z.boolean().optional(),
   retention:z.int().min(0).max(10).optional(),
   history:z.array(revisionEntry).max(10).optional(),
+  collection:z.array(collected).max(24).optional(),
   upgrades:z.array(upgrade).max(12).optional(),
   id:uuid, label:profileNameSchema,
   reference:reference.nullable(), candidates:z.array(item).max(maxCandidates), session:z.array(signal).max(2),
@@ -91,6 +99,9 @@ const historyScope={profileId:uuid,effectiveRevision:uuid};
 const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("build.artPreference"),...historyScope,enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterState")}),
+  z.strictObject({action:z.literal("collection.add"),...historyScope,slot:z.string().min(1).max(80),raw:z.string().max(8192),...details}),
+  z.strictObject({action:z.literal("collection.favorite"),...historyScope,id:uuid,favorite:z.boolean()}),
+  z.strictObject({action:z.literal("collection.remove"),...historyScope,id:uuid}),
   z.strictObject({action:z.literal("history.clear"),...historyScope}),
   z.strictObject({action:z.literal("history.retention"),...historyScope,count:z.int().min(0).max(10)}),
   z.strictObject({action:z.literal("history.remove"),...historyScope,id:uuid}),
@@ -409,7 +420,7 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string, art
     if (previous) reconcile(build,previous,next,now,randomUUID());
     if(previous?.character && previous.character!==next.character) {
       // Do not silently mix another character into the current timeline.
-      if(active.history?.length || active.upgrades?.length)
+      if(active.history?.length || active.upgrades?.length || active.collection?.length)
         throw new CharacterError("Para outro personagem, crie um perfil separado ou limpe o histórico e os itens salvos.");
     } else if(active.reference && active.buildInput && (active.retention??5)>0) {
       const old=effectiveBuild(active);
@@ -446,6 +457,18 @@ export async function readArtwork(profileId:string,revision:string) {
     if(id) ids.add(id);
   }
   return {enabled,records:await previousPobArt(active.pobCharacter,ids)};
+}
+
+export async function readCollection(profileId:string,revision:string) {
+  const active=activeProfile(await currentState());
+  if(!active?.reference || active.id!==profileId || correctionState(active).revision!==revision)
+    throw new CharacterError("A revisão mudou. Abra a coleção novamente.");
+  return active.collection??[];
+}
+
+export async function readCollectionCommand(value:unknown){
+  const scope=z.strictObject({action:z.literal("collection.list"),...historyScope}).parse(value);
+  return {ok:true,items:await readCollection(scope.profileId,scope.effectiveRevision)};
 }
 
 export async function readHistory(profileId:string,revision:string) {
@@ -720,6 +743,26 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             if(active.gearPlan?.id!==input.id) throw new CharacterError("As sugestões mudaram. Confira o equipamento novamente.");
             active.gearPlan=undefined;
             break;
+          case "collection.add": {
+            const raw=input.raw.trim().replace(/\r\n/g,"\n");
+            const {id,label}=buildCandidate(raw,now);
+            const {slot,price,trade}=input;
+            let valid=false;
+            try { valid=isGearSlot(slot)&&compatibleItem(itemFacts(raw),slot); } catch { /* incompatible */ }
+            if(!valid) throw new CharacterError("Confira a base do item e escolha um espaço compatível.");
+            const list=active.collection??[];
+            if(list.some(i=>i.raw===raw&&i.slot===slot)) throw new CharacterError("Esse item já está na coleção para este espaço.");
+            if(list.length>=24) throw new CharacterError("Coleção cheia. Remova um dos 24 itens.");
+            active.collection=[{id,label,raw,slot,price,trade,at:now,favorite:false},...list];
+            break;
+          }
+          case "collection.favorite": {
+            const item=active.collection?.find(i=>i.id===input.id);
+            if(!item) throw new CharacterError("Item removido da coleção.");
+            item.favorite=input.favorite;
+            break;
+          }
+          case "collection.remove": active.collection=active.collection?.filter(i=>i.id!==input.id); break;
           case "history.clear": active.history=[]; break;
           case "history.retention":
             active.retention=input.count;

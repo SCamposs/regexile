@@ -38,7 +38,8 @@ export function QuickFind({state,open,setOpen,act,busy,toSetup,toBuild}:{
   useEffect(()=>{
     function shortcut(event:KeyboardEvent) {
       if(!event.ctrlKey || event.key.toLowerCase()!=="k" || event.altKey || event.isComposing) return;
-      if(document.querySelector('[role="alertdialog"],[role="dialog"],[role="listbox"]')) return;
+      const overlays=document.querySelectorAll('[role="alertdialog"],[role="dialog"],[role="listbox"]');
+      if(Array.from(overlays).some(el=>el.getClientRects().length&&!el.closest("[hidden],[aria-hidden=true]"))) return;
       event.preventDefault();
       setOpen(true);
     }

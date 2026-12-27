@@ -9,7 +9,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { characterCommand, characterOutputSchema } from "../../src/companion/character-state";
 
 const contextTools=["get_build_context","inspect_skill_groups","inspect_loadout","compare_build_focus","inspect_passive_nodes",
-  "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan"];
+  "simulate_equipment_set","rank_gear_candidates","simulate_gem_changes","simulate_passive_plan",
+  "list_collected_items","inspect_collected_item","compare_collected_items"];
 
 for (const mode of ["legacy", "auto"] as const) {
   test("companion STDIO scopes access to the approved active character, " + mode, async t => {

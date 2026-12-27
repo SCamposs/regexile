@@ -106,7 +106,7 @@ try {
     };
     const at = new Date().toISOString();
     let refreshes = 0;
-    let upgrades=[];
+    let upgrades=[],collection=[];
     window.chrome ??= {};
     window.chrome.webview = {
       addEventListener(event, listener) {
@@ -121,7 +121,7 @@ try {
             data={ok:true,version,local:tools,remote:tools};
           } else if (action.startsWith("updates.")) {
             if(action === "updates.periodic") updateState={...updateState,periodic:payload.enabled};
-            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.8.0",highlights:["Uma novidade da próxima versão."]};
+            if(action === "updates.check") updateState={...updateState,phase:"available",available:"1.8.1",highlights:["Uma novidade da próxima versão."]};
             if(action === "updates.install") {
               updateState={...updateState,phase:"downloading",progress:40};
               window.emit({event:"updates",data:updateState});
@@ -210,6 +210,13 @@ try {
           } else if(action==="build.equipment") {
             data={ok:true,emptySlots:[],items:[{slot:"Helmet",name:"Test Hat",runeSlots:[],raw:"Rarity: Rare\nTest Hat\nShabby Hood",
               details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[],ranges:[]}}]};
+          } else if(action==="collection.list"){data={items:collection};
+          } else if(action==="collection.add"){
+            collection=[{...payload,id:String(collection.length),label:payload.raw.split("\n")[2]},...collection];
+          } else if(action==="collection.favorite"){
+            collection.find(i=>i.id===payload.id).favorite=payload.favorite;
+          } else if(action==="collection.remove"){
+            collection=collection.filter(i=>i.id!==payload.id);
           } else if(action==="history.save"){
             upgrades=[{...payload,id:"upgrade",importedAt:at,label:"Novo elmo"}];
           } else if(action==="history.remove"){
@@ -220,7 +227,7 @@ try {
               milestones:[{stage:48,missing:6,total:43}],upgrades,
             };
           } else if (action === "build.compare") {
-            data = {before:{Life:669,FireResist:-33},after:{Life:706,FireResist:-42},delta:{Life:37,FireResist:-9}};
+            data = {before:{Life:669,FireResist:-33},after:{Life:706,FireResist:-42},delta:{TotalDPS:payload.raw.includes("Second Hood")?120:80,Life:37,FireResist:-9}};
           } else if (action === "build.tree") {
             data = {status:"calculated",examined:20,eligible:20,limitations:"Cenário de teste.",
               paths:[{nodeId:35987,path:[1140,15507,48401,35987],points:3,attributes:[],changes:{TotalDPS:100,Life:21},
@@ -463,6 +470,21 @@ try {
   await page.screenshot({ path: resolve(out, "build-gear.png") });
   await page.getByRole("button",{name:"Salvar para depois"}).click();
   await page.getByRole("button",{name:"Salvo no histórico"}).waitFor();
+  const add=page.getByRole("button",{name:"Adicionar à coleção"});
+  await add.click();
+  await page.getByRole("button",{name:"Favoritar Novo elmo"}).click();
+  await page.getByRole("textbox",{name:"Item proposto"}).fill("Item Class: Helmets\nRarity: Rare\nSecond Hood\nShabby Hood\nItem Level: 43");
+  await page.getByRole("textbox",{name:"Item proposto"}).press("Control+Enter");
+  await page.getByRole("button",{name:"Comparar selecionados (2/4)"}).click();
+  await page.getByText(/Maior ganho primeiro/).waitFor();
+  assert.deepEqual(await page.locator(".collection-score").allTextContents(),["+120","+80"]);
+  await page.getByRole("combobox",{name:"Ordenar por ganho"}).click();
+  await page.getByRole("option",{name:"Fogo",exact:true}).click();
+  assert.match(await page.locator(".collection-score").first().innerText(),/9 p\.p\./);
+  await page.locator(".gear-collection").screenshot({path:resolve(out,"collection.png")});
+  await page.setViewportSize({width:340,height:580});
+  assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.setViewportSize({width:1280,height:800});
   await page.getByRole("tab",{name:"Histórico",exact:true}).click();
   await page.getByRole("button",{name:"Comparar com atual"}).click();
   await page.getByText("+139",{exact:true}).waitFor();
@@ -470,6 +492,10 @@ try {
   await page.locator(".build-timeline").getByText("+37",{exact:true}).waitFor();
   await page.screenshot({path:resolve(out,"build-history.png")});
   await page.setViewportSize({width:340,height:485});
+  await page.waitForFunction(()=>{
+    const view=document.querySelector(".scroll-viewport");
+    return view.scrollWidth<=view.clientWidth;
+  });
   assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   await page.locator(".build-timeline").getByRole("button",{name:"Remover",exact:true}).click();
   await page.getByRole("button",{name:"Confirmar exclusão"}).click();
@@ -641,9 +667,9 @@ try {
     assert.ok(gap>=12,`Novidades and periodic checks are only ${gap}px apart at ${width}px`);
   }
   await updater.screenshot({path:resolve(out,"update-settings.png")});
-  const upgrade=page.getByRole("button",{name:"Nova versão 1.8.0 disponível"});
+  const upgrade=page.getByRole("button",{name:"Nova versão 1.8.1 disponível"});
   await upgrade.click();
-  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.8.0?"});
+  const confirm=page.getByRole("alertdialog",{name:"Atualizar para 1.8.1?"});
   await confirm.getByText(/reiniciar assim que/).waitFor();
   await confirm.getByText("Uma novidade da próxima versão.").waitFor();
   await confirm.screenshot({path:resolve(out,"update-confirmation.png")});
@@ -653,7 +679,7 @@ try {
   await confirm.getByRole("button",{name:"Atualizar e reiniciar"}).click();
   await confirm.getByRole("progressbar",{name:"Progresso do download"}).waitFor();
   await confirm.getByText("Reiniciando o Companion…").waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.8.0"}]);
+  assert.deepEqual(await page.evaluate(()=>window.mockRequestLog.filter(event=>event.action==="updates.install").map(event=>event.payload)),[{version:"1.8.1"}]);
   // Simulate a fresh renderer seeing the successful update receipt at startup.
   await page.reload();
   await page.getByRole("button",{name:"Novo personagem"}).waitFor();

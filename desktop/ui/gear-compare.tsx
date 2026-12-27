@@ -11,6 +11,7 @@ import { EquippedGear, slotLabel, ItemInspector, FocusInspector, type Gear } fro
 import { ItemImages, useCandidateArt } from "./item-art";
 import type { Act } from "./sections";
 import type { BuildFocus } from "../../src/companion/build-focus";
+import { Collection } from "./collection";
 import { SaveUpgrade } from "./build-history";
 import { recall, remember } from "./session";
 
@@ -111,6 +112,7 @@ function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,activ
   const [error,setError]=useState("");
   const [comparison,setComparison]=useState<BuildComparison>();
   const serial=useRef(0);
+  const collect=useRef<HTMLButtonElement>(null);
   const pane=useRef<HTMLDivElement>(null);
   const returnTo=useRef<HTMLElement|null>(null);
   const slots=analysis.gear.map(item=>({value:item.slot,label:slotLabel(item.slot)}));
@@ -243,7 +245,11 @@ function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,activ
             </div>
             {comparable&&<>
               <label><span className="sr-only">Item proposto</span>
-                <Textarea rows={2} value={raw} onChange={event=>updateRaw(event.target.value)}
+                <Textarea rows={2} value={raw} onKeyDown={event=>{
+                    if(event.ctrlKey&&event.key==="Enter"&&!event.repeat){
+                      event.preventDefault();collect.current?.click();
+                    }
+                  }} onChange={event=>updateRaw(event.target.value)}
                   placeholder="Cole aqui o texto de um item identificado em inglês" maxLength={8192} required/>
               </label>
               <div className="equipment-buttons">
@@ -260,6 +266,11 @@ function EquipmentView({analysis,disabled,slotRequest,gearPlanId,act,focus,activ
           {error&&<p className="build-error" role="alert">{error}</p>}
           {unavailable&&<p role="status">Detalhes indisponíveis. Exibindo o resumo importado.</p>}
         </section>
+        <Collection collect={collect} analysis={analysis} active={active} disabled={disabled||loading} raw={raw} slot={comparable?slot:undefined}
+          clear={saved=>{if(pane.current?.querySelector("textarea")?.value===saved)updateRaw("");}} show={(item,data)=>{
+            resetResult();setSelection(item.slot);setRaw(item.raw);setComparison(data);
+            requestAnimationFrame(()=>pane.current?.querySelector(".equipment-pair")?.scrollIntoView({block:"nearest"}));
+          }}/>
         {comparison&&shown===selected&&<Result comparison={comparison} skill={analysis.skill}/>}
         {shown&&<div className="equipment-pair">
           {shown.absent?<p>{slotLabel(shown.slot)} · {source?.emptySlots.includes(shown.slot)?"Vazio":"Sem dados"}</p>:

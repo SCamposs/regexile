@@ -184,7 +184,7 @@ namespace Regexile {
         case "recommendations.read": return await Call(new {action},10,false);
         case "corrections.status": return await Call(new {action},10,false);
         case "mcp.catalog": return await Call(new {action},25,false);
-        case "build.history": return await Call(Merge(payload,"action",action),110,false);
+        case "collection.list": case "build.history": return await Call(Merge(payload,"action",action),110,false);
         case "build.equipment": return await Call(Merge(payload,"action",action),35,false);
         case "build.art": case "build.artLookup": return await Call(Merge(payload,"action",action),16,false);
         case "remote.status": return remote.View();
@@ -226,6 +226,7 @@ namespace Regexile {
             return await Call(new {action="characterItem",profileId=Property(payload,"profileId"),raw=Property(payload,"text")});
           case "focus.open": return await OpenFocus(Property(payload,"profileId"));
           case "characterSetFocus": case "characterClearFocus":
+          case "collection.add": case "collection.favorite": case "collection.remove":
           case "history.clear": case "history.retention": case "history.save": case "history.remove":
           case "build.artPreference": case "characterGearPlanAccess": case "characterClearGearPlan":
           case "characterState": case "characterCreate": case "characterSelect": case "characterDelete":
