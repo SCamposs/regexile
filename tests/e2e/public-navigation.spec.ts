@@ -82,3 +82,42 @@ test("farm shortcuts open the planner, calculator, Waystones and Opulent example
   await nav.getByRole("link",{name:"Opulent example"}).click();
   await expect(page.locator("#opulent-order h3")).toBeInViewport();
 });
+
+test("catalogue layouts are exclusive at the tablet breakpoint", async ({page}) => {
+  for (const path of ["/maps", "/tablets/general"]) {
+    await page.goto(path);
+    const row = page.locator(".catalogue-list article").first();
+    for (const width of [874,875,876]) {
+      await page.setViewportSize({width,height:900});
+      await expect(row.locator(".entry-topline")).toHaveCSS("display",width > 875 ? "contents" : "flex");
+      await expect(row.locator(".pattern-bar")).toHaveCSS("display",width > 875 ? "contents" : "flex");
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  }
+});
+
+test("compound searches preserve selectable text and room for individual filters",async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/maps?q=ritual");
+  await page.getByRole("button",{name:"Multi-Pattern"}).click();
+  const row = page.locator("#maps-ritual-pack-size-monster-rarity-25");
+  await row.getByRole("button",{name:/Individual filters/}).click();
+  const code = row.locator(".pattern-bar > code");
+  const selected = await code.evaluate(el=>{
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const text = selection.toString();
+    selection.removeAllRanges();
+    return text;
+  });
+  expect(selected).toBe(await code.getAttribute("title"));
+  const badge = await row.locator(".entry-badge").boundingBox();
+  const actions = await row.locator(".row-actions").boundingBox();
+  expect(Math.abs(badge!.y+badge!.height/2-actions!.y-actions!.height/2)).toBeLessThan(1);
+  const individual = row.locator(".requirement-pattern").first();
+  await expect(individual).toBeVisible();
+  expect(await individual.locator("code").evaluate(el=>el.clientWidth)).toBeGreaterThan(300);
+});

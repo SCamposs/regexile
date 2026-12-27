@@ -111,8 +111,9 @@ body:has(.inspector[open]) { overflow:hidden; }
 .catalogue-list .entry-title-group { flex:1 1 auto; }
 .catalogue-list .row-actions { gap:.2rem; }
 .catalogue-list .regex-entry > .pattern-bar { padding:0; background:none; border:0; overflow:visible; }
+.catalogue-list .pattern-bar > code > span { display:inline-block; max-width:100%; vertical-align:top; }
 .catalogue-list .pattern-bar > code { font-size:.75rem; line-height:1.1rem; }
-@media (min-width:54.6876rem) {
+@media (width > 54.6875rem) {
   .catalogue-list .regex-entry {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto auto;
@@ -128,12 +129,24 @@ body:has(.inspector[open]) { overflow:hidden; }
   .catalogue-list .regex-entry > .pattern-bar > code { grid-area:3/1; padding:0; color:var(--gold-bright); }
   .catalogue-list .regex-entry > :is(.pattern-parts,.entry-notes,details,[role=alert],.pending-pattern) { grid-column:1/-1; }
 }
-@media (min-width:54.6876rem) and (pointer:fine) {
+@media (width > 54.6875rem) and (pointer:fine) {
   .catalogue-list { --control-height:1.8rem; }
 }
 @media (max-width:54.6875rem) {
   .catalogue-header h1 { font-size:1.3rem; }
   .catalogue-toolbar { padding-bottom:.45rem; }
+  .catalogue-list .entry-topline:has(.entry-badge, .entry-category) {
+    justify-content:flex-start;
+    column-gap:.4rem;
+  }
+  .catalogue-list .entry-title-group:has(.entry-badge, .entry-category) { display:contents; }
+  .catalogue-list .entry-title-group:has(.entry-badge, .entry-category) .entry-title { flex-basis:100%; }
+  .catalogue-list .entry-topline:has(.entry-badge, .entry-category) .row-actions { margin-left:auto; }
+  .catalogue-list .pattern-parts { margin-top:.5rem; }
+  .catalogue-list .requirements-grid { grid-template-columns:minmax(0,1fr); gap:1rem; padding:.5rem 0; }
+  .catalogue-list .requirement-pattern { display:flex; flex-wrap:wrap; padding:.45rem; overflow:visible; }
+  .catalogue-list .requirement-pattern code { max-width:100%; padding:0; }
+  .catalogue-list .requirement-pattern .copy-button { margin-left:auto; min-height:44px; }
   .catalogue-toolbar .entry-filters { gap:0 .5rem; }
   .catalogue-toolbar .entry-filters button { flex-grow:1; min-width:44px; }
   .catalogue-list .entry-description { margin-top:.2rem; }

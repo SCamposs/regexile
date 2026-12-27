@@ -2,7 +2,7 @@
 
 import { Button } from "@base-ui/react/button";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Inspector } from "./inspector";
 import { toggleFavorite, useFavorites } from "./favorites";
 import { CircleAlert, FlaskConical, Info, Star, ScanSearch } from "lucide-react";
@@ -29,7 +29,9 @@ function VerificationLabel({ entry }: { entry: RegexEntryType }) {
 function PatternBar({ value, label }: { value: string; label?: string }) {
   return (
     <div className="pattern-bar">
-      <code title={value}>{value}</code>
+      <code title={value}>{value.includes('" "') ? value.split(/(?<=") (?=")/).map((part, index) => (
+        <Fragment key={index}>{index > 0 && " "}<span>{part}</span></Fragment>
+      )) : value}</code>
       <CopyButton value={value} label={label} keepLabel />
     </div>
   );
