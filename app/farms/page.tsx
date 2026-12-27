@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowRight, ListChecks } from "lucide-react";
 import { FarmBrowseWorkspace } from "@/src/components/farm-workspace";
 import { farmGuides } from "@/src/content/farms";
-import { farmNavigationAssets } from "@/src/content/game-assets";
 import styles from "@/src/components/guide-search-results.module.css";
 
 export const metadata: Metadata = { title: "Current farms" };
@@ -25,7 +24,6 @@ export default function FarmsPage() {
               {guide.heroArtwork && <Image className={styles.farmArt} src={guide.heroArtwork.src} alt="" width={180} height={180} />}
               <div>
                 <Link href={guide.path} className={styles.guideLink}>
-                  <Image src={(farmNavigationAssets[guide.slug] ?? guide.artwork).src} width={32} height={32} alt="" />
                   <strong>{guide.title}<small>PoE2 {guide.gameVersion}{guide.strategyVersion && ` · Strategy v${guide.strategyVersion}`}</small></strong>
                   <ArrowRight size={16} aria-hidden />
                 </Link>

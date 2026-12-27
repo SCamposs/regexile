@@ -19,7 +19,10 @@ export function ItemDetail({raw,label,slot}:{raw:string;label?:string;slot?:Slot
   const name=label ?? (details.rarity ? details.name : null) ?? "Unidentified item";
   const rarity=details.rarity?.toLowerCase() ?? "unknown";
   const preview=details.modifiers.filter(mod=>!mod.categories.some(tag=>/^(variant|version|disabled|base)\b/i.test(tag))).slice(0,3);
-  return <Inspector title={name} trigger={name} renderTrigger={open=>
+  return <Inspector title={<span className="gear-title" data-rarity={rarity}>
+    {slot && <SlotArt slot={slot.name} base={details.base}/>}
+    {name}
+  </span>} trigger={name} renderTrigger={open=>
     <Tooltip.Root>
       <Tooltip.Trigger type="button" className={slot?"action gear-card":"action inspect"}
         data-rarity={rarity} aria-haspopup="dialog" onClick={open}>
@@ -124,7 +127,7 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
   const config=b.configSets.find(set=>set.id===a.configSetId);
 
   return <>
-    <p className="build-identity">{b.className||"Unknown class"} · {b.ascendancy||"No ascendancy"} · Level {b.level??"?"} · {s.shared?"pobb.in · ":""}{b.source.toUpperCase()}</p>
+    <p className="build-identity"><strong>{b.className||"Unknown class"} · {b.ascendancy||"No ascendancy"}</strong> · <strong>Level {b.level??"?"}</strong> · {s.shared?"pobb.in · ":""}{b.source.toUpperCase()}</p>
     {s.notes && <p>{s.notes}</p>}
     <div className="context-strip">{[["Loadout",a.loadoutId],["Item set",a.itemSetId],["Skill set",a.skillSetId],["Tree ID",a.treeId],["Weapon set",a.weaponSet],["Config ID",a.configSetId]].map(([k,v])=>
       <div key={k}><span>{k}</span><strong>{v??"—"}</strong></div>)}</div>

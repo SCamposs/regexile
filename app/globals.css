@@ -311,8 +311,7 @@ kbd {
 .sidebar-link[data-active] {
   color: var(--text-primary);
   background: var(--gold-tint);
-  border-color: color-mix(in srgb, var(--gold) 36%, var(--border-default));
-  box-shadow: inset 2px 0 var(--gold-bright);
+  border-color: transparent;
 }
 
 .sidebar-footer {

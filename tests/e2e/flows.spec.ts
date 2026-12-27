@@ -145,6 +145,14 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await checkAxe(page);
   await page.setViewportSize({width:390,height:844});
   await expect(page.locator(".gear-card").first()).toBeInViewport();
+  const rareCard = page.locator('.gear-card[data-rarity="rare"]').first();
+  await rareCard.press("Enter");
+  const gearTitle = page.getByRole("dialog").locator('.gear-title[data-rarity="rare"]');
+  await expect(gearTitle.locator(".slot-art")).toBeVisible();
+  await expect(gearTitle).toHaveCSS("color", await rareCard.locator("strong").evaluate(el => getComputedStyle(el).color));
+  await capture(page,"equipment-mobile");
+  await page.keyboard.press("Escape");
+  await expect(rareCard).toBeFocused();
   await page.setViewportSize({width:1366,height:768});
   const buildDownload=page.waitForEvent("download",{timeout:10000});
   await action(page,"Export .build").click();

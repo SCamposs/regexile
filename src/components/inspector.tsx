@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 export function Inspector({title,trigger,children,image,renderTrigger}:{
-  title:string; trigger:ReactNode; renderTrigger?:(open:()=>void)=>ReactNode; children:ReactNode; image?:{src:string;alt:string};
+  title:ReactNode; trigger:ReactNode; renderTrigger?:(open:()=>void)=>ReactNode; children:ReactNode; image?:{src:string;alt:string};
 }) {
   const dialogId = useId();
   const label = useId();

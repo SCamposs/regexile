@@ -9,8 +9,10 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   const current = list.getByRole("link", { name: /Head of the King Omen Farm/ });
   const archiveAction = page.getByRole("link", { name: "Browse archive" });
   await expect(current).toBeVisible();
-  await expect(current.locator("img")).toHaveAttribute("src", "/game-assets/mechanic-icons/head-of-the-king-mark.svg");
-  await current.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+  const art = list.getByRole("listitem").filter({has:page.getByRole("link", { name: /Head of the King Omen Farm/ })}).locator("img");
+  await expect(art).toHaveCount(1);
+  await expect(art).toHaveAttribute("src", "/reference/farms/ritual-altar.svg");
+  await art.evaluate((image: HTMLImageElement) => image.decode());
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: preview + "farm-catalog.png", caret: "initial" });
   const background = await current.evaluate(el => getComputedStyle(el).backgroundColor);

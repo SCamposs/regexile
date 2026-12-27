@@ -51,9 +51,11 @@ for (const path of ["/maps", "/farms/ritual"]) {
       document.execCommand = () => false;
       return values;
     });
+    const width = await button.evaluate(el=>el.clientWidth);
     for (const message of ["Regex copied.", "Copy failed. Select and copy the regex manually."]) {
       await button.press("Enter");
       await expect(status).toHaveText(message);
+      expect(await button.evaluate(el=>el.clientWidth)).toBe(width);
       await expect(page.getByRole("status").filter({ hasText: message })).toHaveCount(1);
       await expect(button).toBeFocused();
       await expect(status).toBeEmpty();

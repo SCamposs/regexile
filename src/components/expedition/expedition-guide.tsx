@@ -14,6 +14,7 @@ export function ExpeditionGuide() {
     <article className={styles.guide}>
       <header className={styles.intro}>
         <p className="breadcrumb">Reference <span>/</span> <strong>PoE2 1.0.0</strong></p>
+        <Image className={styles.opulent} src={runes.opulent.art} alt="" width={96} height={96} />
         <h1>Expedition &amp; Remnants</h1>
         <p>Plan a chain of explosives across a Kalguuran dig site. What you unearth first can change the monsters and rewards that come after it.</p>
         <nav className={styles.toc} aria-label="On this page">

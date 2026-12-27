@@ -132,7 +132,7 @@ export function RitualSetup({ variant }: { variant: RitualVariant }) {
   return (
     <>
       {variant === "tribute" && <div className={styles.tributeTargets}>
-        <strong>50%+ combined deferral reduction</strong>
+        <strong><b>50%+</b> combined deferral reduction</strong>
         <span>Aim for 55–60% across the two Rare Tablets. Start from a 0% Partial Translations roll when budgeting.</span>
       </div>}
       <ol id="ritual-tablet-loadout" className={styles.loadout} aria-label="Tablet loadout">

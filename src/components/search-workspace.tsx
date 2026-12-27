@@ -15,7 +15,7 @@ import { WorkspaceShell } from "@/src/components/workspace-shell";
 import { farmGuides } from "@/src/content/farms";
 import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { regexSectionAssets } from "@/src/content/game-assets";
-import styles from "./guide-search-results.module.css";
+
 import type { RegexEntry as RegexEntryType, RegexSection } from "@/src/content/regex";
 import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
@@ -125,9 +125,9 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
       inputRef={inputRef}
     >
             <section className="section-header catalogue-header" aria-labelledby="page-title">
-              <div>
-                <h1 id="page-title" className={styles.title}>
-                  {artwork && <Image src={artwork.src} alt="" width={48} height={48} />}
+              <div className="catalogue-heading">
+                {artwork && <Image src={artwork.src} alt="" width={52} height={52} />}
+                <h1 id="page-title">
                   {title}
                 </h1>
                 <p aria-live="polite" aria-atomic="true">{description}</p>

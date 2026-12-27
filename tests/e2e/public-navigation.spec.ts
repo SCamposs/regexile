@@ -5,9 +5,26 @@ test("catalogue density, mixed categories and keyboard focus after removing favo
   await page.goto("/maps");
   await page.evaluate(() => document.fonts.ready);
   const rows = page.locator(".catalogue-list .regex-entry");
-  await expect(rows.nth(3).locator(".pattern-bar")).toBeInViewport({ratio:1});
+  await expect(rows.nth(3)).toBeInViewport({ratio:1});
+  const actions = rows.first().locator(".row-actions, .pattern-bar > .copy-button");
+  const centers = await actions.evaluateAll(nodes=>nodes.map(node=>{
+    const rect = node.getBoundingClientRect();
+    return rect.y + rect.height/2;
+  }));
+  expect(centers).toHaveLength(2);
+  expect(Math.abs(centers[0]-centers[1])).toBeLessThan(1);
   await expect(rows.locator(".entry-category")).toHaveCount(0);
   const stars = rows.getByRole("button", {name:/^Favorite /});
+  await page.setViewportSize({width:390,height:844});
+  const short = rows.first().locator(".pattern-bar");
+  const button = await short.locator("button").boundingBox();
+  const code = await short.locator("code").boundingBox();
+  expect(button!.height).toBeGreaterThanOrEqual(44);
+  expect(button!.x).toBeGreaterThan(code!.x+code!.width);
+  expect(button!.y).toBeLessThan(code!.y+code!.height);
+  await page.setViewportSize({width:320,height:844});
+  expect(await rows.evaluateAll(entries=>entries.every(row=>row.scrollWidth<=row.clientWidth))).toBe(true);
+  await page.setViewportSize({width:1366,height:768});
   await stars.first().click();
   await stars.nth(1).click();
   const saved = page.getByRole("button", {name:"Favorites",exact:true});

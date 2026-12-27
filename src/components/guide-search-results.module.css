@@ -13,14 +13,15 @@
   border-bottom: 1px solid var(--border-default);
 }
 .farmFeature > div { min-width: 0; max-width: 36rem; }
-.farmFeature .guideLink { font-size: 1.15rem; background: transparent; border-color: transparent; padding: .4rem; margin-inline: -.4rem; }
-.farmArt { width: clamp(6rem, 14vw, 10rem); height: auto; object-fit: contain; }
-.farmFeature p { color: var(--text-secondary); font-size: .8rem; margin-block: .35rem .75rem; }
+.farmFeature .guideLink { grid-template-columns: minmax(0,1fr) auto; width:fit-content; font-size: 1.45rem; background: transparent; border-color: transparent; padding: .4rem; margin-inline: -.4rem; }
+.farmArt { width: clamp(120px, 12vw, 144px); height: auto; object-fit: contain; }
+.farmFeature p { max-width:60ch; color: var(--text-secondary); font-size: .8rem; margin-block: .35rem .75rem; }
 .archiveLink { display: inline-flex; gap: .4rem; align-items: center; color: var(--text-secondary); min-height: 44px; font-size: .75rem; }
 .archiveLink:is(:hover,:focus-visible) { color:var(--gold-bright); text-decoration:underline; text-underline-offset:.22em; }
 @media(max-width: 37.5rem) {
   .farmFeature { gap: .4rem; }
-  .farmArt { display:none; }
+  .farmArt { width: 3rem; }
+  .farmFeature { align-items:start; }
   .farmFeature .guideLink { font-size: 1rem; }
 }
 .guideLink {
@@ -43,5 +44,3 @@
 .guideLink small { display: block; font: 400 .7rem/1.5 var(--font-inter), sans-serif; color: var(--text-secondary); }
 .guideLink:is(:hover, :focus-visible) { border-color: var(--gold); background: var(--gold-tint); color: var(--gold-bright); }
 .guideLink:is(:hover, :focus-visible) svg { color: var(--gold-bright); }
-.title { display: flex; align-items: center; gap: .5rem; }
-.title img { width: 2.4rem; height: 2.4rem; flex: none; object-fit: contain; }
