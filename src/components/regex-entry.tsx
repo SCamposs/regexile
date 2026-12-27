@@ -30,7 +30,7 @@ function PatternBar({ value, label }: { value: string; label?: string }) {
   return (
     <div className="pattern-bar">
       <code title={value}>{value}</code>
-      <CopyButton value={value} label={label} />
+      <CopyButton value={value} label={label} keepLabel />
     </div>
   );
 }
@@ -46,7 +46,7 @@ function MultiPattern({ entry, value }: { entry: RegexEntryType; value: string }
               <span className="requirement-label">{pattern.label ?? `Requirement ${index + 1}`}</span>
               <div className="requirement-pattern">
                 <code>{pattern.value}</code>
-                <CopyButton value={pattern.value} />
+                <CopyButton value={pattern.value} keepLabel />
               </div>
             </div>
           ))}
@@ -56,13 +56,18 @@ function MultiPattern({ entry, value }: { entry: RegexEntryType; value: string }
   );
 }
 
-export function RegexEntry({ entry, heading: Heading = "h2", farmRevision }: {
+export function RegexEntry({ entry, heading: Heading = "h2", farmRevision, showCategory = true, origin, onUnfavorite }: {
   entry: RegexEntryType;
+  showCategory?: boolean;
+  origin?: string;
+  onUnfavorite?: () => void;
   heading?: "h2" | "h3" | "h4";
   farmRevision?: "0.5.5" | "1.0.0";
 }) {
   const favorites=useFavorites();
   const [storageError,setStorageError]=useState(false);
+  const [justStarred,setJustStarred]=useState(false);
+  const starred = favorites.includes(entry.id);
   const retired=entry.verification==="historical";
   return (
     <article className="regex-entry" data-variant={retired?"default":entry.variant ?? "default"}>
@@ -74,14 +79,24 @@ export function RegexEntry({ entry, heading: Heading = "h2", farmRevision }: {
           ) : entry.variant === "warning" ? (
             <span className="entry-badge entry-badge-danger"><span aria-hidden="true">!</span> Warning</span>
           ) : null}
-          <span className="entry-category">{entry.category}</span>
+          {showCategory && <span className="entry-category">
+            {origin && entry.category !== origin && entry.category !== origin + " Tablet" ? origin + " · " : ""}
+            {entry.category}
+          </span>}
         </div>
         {retired ? <VerificationLabel entry={entry} /> : farmRevision !== "0.5.5" && <div className="tool-row row-actions">
           <Inspector title={entry.title} trigger={<><ScanSearch size={15} aria-hidden="true"/> Test &amp; edit</>}>
             <RegexWorkbench entryId={entry.id} archived={farmRevision === "1.0.0"}/>
           </Inspector>
-          <Button className="action" aria-pressed={favorites.includes(entry.id)} aria-label={"Favorite " + entry.title} onClick={()=>setStorageError(!toggleFavorite(entry.id))}>
-            <Star size={16} fill={favorites.includes(entry.id)?"currentColor":"none"} aria-hidden="true"/>
+          <Button className="action favorite-action" aria-pressed={starred} aria-label={"Favorite " + entry.title}
+            data-just-starred={justStarred || undefined} onAnimationEnd={() => setJustStarred(false)}
+            onClick={() => {
+              const saved = toggleFavorite(entry.id);
+              setStorageError(!saved);
+              setJustStarred(saved && !starred);
+              if (saved && starred) onUnfavorite?.();
+            }}>
+            <Star size={16} fill={starred?"currentColor":"none"} aria-hidden="true"/>
           </Button>
         </div>}
       </div>

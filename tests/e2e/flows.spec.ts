@@ -33,8 +33,8 @@ async function login(page:Page) {
 test("catalogue keyboard search, test English text, copy verbatim, return focus and favorites",async({page,context})=>{
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   await page.goto("/maps");
-  await page.waitForLoadState("networkidle");
   const search=page.getByRole("searchbox");
+  await expect(search).toHaveAttribute("aria-keyshortcuts", /\//, {timeout: 15_000});
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
   await search.fill("Ritual 25");
@@ -140,8 +140,12 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await capture(page,"preview");
   await action(page,"Save snapshot").click();
   await expect(page.getByRole("heading",{name:"Campaign Ice Shot"})).toBeVisible();
+  await expect(page.getByLabel("Compare with",{exact:true})).toHaveCount(0);
   await capture(page,"build");
   await checkAxe(page);
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator(".gear-card").first()).toBeInViewport();
+  await page.setViewportSize({width:1366,height:768});
   const buildDownload=page.waitForEvent("download",{timeout:10000});
   await action(page,"Export .build").click();
   const file=await buildDownload;
@@ -170,6 +174,16 @@ test("PoB2 file, loadout, snapshot, combined plan, exports and same HTTP MCP wor
   await chooseOption(page.getByLabel("Compare with"), {index:1});
   await expect(page.getByRole("region",{name:"Snapshot comparison"})).toBeVisible();
   await widthCheck(page,320);
+  const comparison = page.getByRole("region",{name:"Snapshot comparison"});
+  await expect.poll(()=>comparison.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  const search = page.getByRole("searchbox",{name:"Search regexes and farm guides"});
+  const beforeSearch = page.url();
+  await search.fill("ritual");
+  await expect(page.locator("#regex-results > article")).toHaveCount(20);
+  await expect(page.getByRole("button",{name:/Historical filters/})).toBeVisible();
+  expect(page.url()).toBe(beforeSearch);
+  await search.press("Escape");
+  await expect(comparison).toBeVisible();
   await widthCheck(page,1440);
   await action(page,"Passive tree").click();
   const treeSearch=page.getByRole("searchbox",{name:"Search passive nodes"});

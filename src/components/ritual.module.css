@@ -53,11 +53,14 @@
 .reforge svg { flex: none; color: var(--gold-bright); }
 .reforge ol { margin: .35rem 0 0; padding-inline-start: 1.15rem; list-style: decimal; }
 .treeNotes { margin-top: .875rem; }
-.calculatorHeading { margin-block-end: .75rem; }
+.calculatorHeading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.2rem .5rem; margin-block-end:.75rem; }
+.calculatorHeading p { flex-basis:100%; }
+.calculatorHeading a { color:var(--gold-bright); font-size:.72rem; text-decoration:underline; text-underline-offset:.2em; }
 .calculatorHeading h3, .routeHeader h3, .routeNotes h3 { font-size: 1rem; font-weight: 650; }
 .calculatorHeading p { color: var(--text-secondary); font-size: .8rem; margin-top: .16rem; }
 .calculatorGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; }
 .inputs, .observations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem .75rem; align-items: end; }
+.inputs { grid-template-columns:repeat(auto-fit,minmax(min(100%, 9.6rem),1fr)); }
 .choices { grid-column: 1 / -1; display: grid; gap: .375rem; padding-block-start: .5rem; }
 .estimate { padding: .7rem; border-inline-start: 1px solid var(--border-default); font-size: .78rem; }
 .estimate dl { margin: 0 0 .65rem; }
@@ -91,7 +94,12 @@
 .cities small { width: 100%; }
 .cities svg { color: var(--gold-bright); }
 .affixes { display: grid; gap: .3rem; max-width: 75ch; color: var(--text-secondary); font-size: .77rem; padding-inline-start: 1.1rem; list-style: disc; }
-.sectionNav { display: flex; flex-wrap: wrap; gap: .25rem .375rem; margin-block: .75rem 0; padding-block: .375rem; border-block: 1px solid var(--border-default); }
+.sectionNav { display:flex; flex-wrap:wrap; align-items:start; gap:.2rem .375rem; margin-top:.4rem; padding-block:.2rem; border-block:1px solid var(--border-default); }
+.sectionNav > a:nth-child(-n+2) { color:var(--gold-bright); }
+.sectionMenu { display:contents; }
+.sectionMenu button { margin-inline-start:auto; }
+.sectionMenu > div:not([hidden]) { display:flex; flex:0 0 100%; flex-wrap:wrap; gap:.25rem; }
+.strategyPanel > :global(.farm-section):first-of-type { padding-top:0; border:0; margin-top:.75rem; }
 .sectionNav a { display: inline-flex; align-items: center; padding-inline: .5rem; border-radius: var(--radius); text-decoration: underline; text-underline-offset: .22em; color: var(--text-secondary); font-size: .76rem; min-height: var(--control-height); }
 .sectionNav a:is(:hover, :focus-visible) { background: var(--gold-tint); color: var(--gold-bright); }
 .atlasNotes { margin: .15rem 0 .7rem; padding: 0; }
@@ -107,7 +115,7 @@
 }
 
 
-.strategies { margin-block: 1rem; }
+.strategies { margin-block: .6rem 1rem; }
 .strategyTabs {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;
@@ -122,7 +130,7 @@
   display: grid;
   align-content: start;
   gap: .18rem;
-  padding: .625rem .75rem;
+  padding: .4rem .55rem;
   text-align: start;
   color: var(--text-secondary);
   border: 1px solid transparent;
@@ -135,7 +143,7 @@
 .strategyLabel { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .5rem; font-size: .875rem; font-weight: 650; }
 .strategyLabel small { color: var(--gold-bright); font-size: .72rem; font-weight: 500; }
 .strategyFocus { font-size: .73rem; }
-.strategyDescription { margin: .7rem 0 .85rem; color: var(--text-secondary); font-size: .875rem; max-width: 74ch; }
+.strategyDescription { margin: .5rem 0; color: var(--text-secondary); font-size: .77rem; max-width: 96ch; }
 .tributeTargets {
   display: grid;
   gap: .25rem;
@@ -150,8 +158,13 @@
 .tributeTargets strong { color: var(--gold-bright); font-size: .875rem; }
 
 @media (max-width: 37.5rem) {
-  .strategyTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .strategyTab { min-height: 44px; padding: .45rem; align-content: center; }
+  .strategyTabs { grid-template-columns:minmax(0,1fr); gap:.1rem; padding:.15rem; }
+  .strategyTab { min-height:44px; padding:.3rem .45rem; align-content:center; gap:0; }
   .strategyLabel { font-size: .78rem; row-gap: .15rem; }
   .strategyLabel small, .strategyFocus { font-size: .69rem; }
+  .sectionMenu button { min-height:44px; margin:0; }
+  .sectionNav { gap:0; }
+  .sectionNav a { padding-inline:.35rem; font-size:.71rem; }
+  .calculator { padding:.65rem; }
+  .calculatorHeading a { display:flex; align-items:center; min-height:44px; }
 }

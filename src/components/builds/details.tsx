@@ -34,7 +34,7 @@ export function ItemDetail({raw,label,slot}:{raw:string;label?:string;slot?:Slot
         <Tooltip.Positioner className="gear-positioner" sideOffset={6} collisionPadding={12}>
           <Tooltip.Popup className="gear-preview" role="tooltip">
             <strong>{rarity} · {details.base ?? "Unknown base"}{details.itemLevel!=null && " · ilvl "+details.itemLevel}</strong>
-            {preview.map((mod,i)=><span key={i}>{mod.text}</span>)}
+            {preview.map((mod,i)=><span key={i}>{mod.categories.some(tag=>/^rune(?:$|:)/i.test(tag)) && "Rune · "}{mod.text}</span>)}
             <small>Open for details and source</small>
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -124,10 +124,9 @@ export function BuildDetails({build:b,snapshot:s}:{build:BuildView;snapshot:Snap
   const config=b.configSets.find(set=>set.id===a.configSetId);
 
   return <>
-    <h2>{s.name}</h2>
-    <p>{b.className||"Unknown class"} · {b.ascendancy||"No ascendancy"} · Level {b.level??"?"} · {s.kind} · {s.shared?"pobb.in · ":""}{b.source.toUpperCase()} · {s.updatedAt.slice(0,10)}</p>
+    <p className="build-identity">{b.className||"Unknown class"} · {b.ascendancy||"No ascendancy"} · Level {b.level??"?"} · {s.shared?"pobb.in · ":""}{b.source.toUpperCase()}</p>
     {s.notes && <p>{s.notes}</p>}
-    <div className="context-strip">{[["Loadout",a.loadoutId],["Items",a.itemSetId],["Skills",a.skillSetId],["Tree",a.treeId],["Weapon",a.weaponSet],["Config",a.configSetId]].map(([k,v])=>
+    <div className="context-strip">{[["Loadout",a.loadoutId],["Item set",a.itemSetId],["Skill set",a.skillSetId],["Tree ID",a.treeId],["Weapon set",a.weaponSet],["Config ID",a.configSetId]].map(([k,v])=>
       <div key={k}><span>{k}</span><strong>{v??"—"}</strong></div>)}</div>
     {b.warnings.map((w,i)=><p key={i}>{w}</p>)}
     <Equipment key={s.id} build={b}/>

@@ -16,7 +16,7 @@ export function RemnantSequence() {
   const recipients = trace[opulentFirst ? 0 : 1].passesTo.length;
 
   return (
-    <div className={styles.sequence}>
+    <div className={styles.sequence} id="opulent-order" tabIndex={-1}>
       <div className={styles.sequenceHeader}>
         <div>
           <h3>See what changes when Opulent goes first</h3>

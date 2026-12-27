@@ -79,8 +79,9 @@ export function RitualDeferral({ variant, pasted }: {
   const difference = estimatedCost !== null && isTributeFee(observed) ? observed - estimatedCost : null;
 
   return (
-    <div className={styles.calculator}>
+    <div className={styles.calculator} id={pasted ? undefined : "deferral-calculator"}>
       <div className={styles.calculatorHeading}><h3>Deferral calculator</h3>
+        {!pasted && <a href="#ritual-navigation">Back to shortcuts</a>}
         <p>{pasted ? "Uses recognized rolls from your pasted Tablets. Review the Atlas options below." : "Try a Tablet setup before crafting or buying."}</p></div>
       <div className={styles.calculatorGrid}>
         <div className={styles.inputs}>

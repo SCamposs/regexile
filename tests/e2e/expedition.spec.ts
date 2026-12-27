@@ -31,7 +31,7 @@ test("trace runes, explore a term, and keep search anchors and history", async (
   await page.keyboard.press("Enter");
   await expect(citations).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: evidence + "desktop-guide.png", fullPage: true });
+  await page.screenshot({ path: evidence + "desktop-guide.png", fullPage: true, caret: "initial" });
   const section = page.locator("#remnant-order");
   const tiers = section.locator("ol").first();
   await expect(tiers.getByRole("listitem").filter({ hasText: /Tier SS/ }).first()).toContainText("Opulent");
@@ -76,7 +76,7 @@ test("trace runes, explore a term, and keep search anchors and history", async (
   await page.goto("/reference/expedition");
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(820);
-  await page.screenshot({ path: evidence + "tablet-guide.png", fullPage: true });
+  await page.screenshot({ path: evidence + "tablet-guide.png", fullPage: true, caret: "initial" });
 });
 
 test("the expedition guide fits a narrow touch viewport", async ({ browser, baseURL }) => {
@@ -95,7 +95,7 @@ test("the expedition guide fits a narrow touch viewport", async ({ browser, base
     await expect(page.getByRole("dialog", { name: "Runeshape" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: ".local/evidence/expedition/mobile-guide.png", fullPage: true });
+    await page.screenshot({ path: ".local/evidence/expedition/mobile-guide.png", fullPage: true, caret: "initial" });
     const section = page.locator("#remnant-order");
     await section.screenshot({ path: ".local/evidence/expedition/mobile-sequence.png", ...sectionScreenshot });
     await section.getByRole("button", { name: "Move Opulent to second" }).tap();

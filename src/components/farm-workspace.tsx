@@ -25,7 +25,7 @@ import { farmArchivePath, findArchivedFarm, getArchiveFilter, type ArchivedFarm,
 import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { getRegexEntry, regexSections, type RegexEntry as RegexEntryType } from "@/src/content/regex";
 import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
-import { GuideSearchResults } from "@/src/components/guide-search-results";
+import { GuideSearchResults, SearchJumps } from "@/src/components/guide-search-results";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { expeditionTopic } from "@/src/content/reference-topics";
 import { RitualSetup } from "./ritual-setup";
@@ -63,21 +63,18 @@ function SearchResults({ results, guides, archived, reference, summary, query, o
 }) {
   return (
     <>
-      <section className="section-header" aria-labelledby="page-title">
+      <section className="section-header catalogue-header" aria-labelledby="page-title">
         <div>
-          <p className="breadcrumb">Reference <span>/</span> <strong>Search</strong></p>
           <h1 id="page-title">Search Results</h1>
           <p>{summary}</p>
         </div>
       </section>
+      <SearchJumps regexes={results.length} current={guides.length} archived={archived.length} />
       <ReferenceSearchResult match={reference} />
-      <GuideSearchResults guides={guides} query={query} />
-      <GuideSearchResults guides={archived} query={query} archived />
-      <div className="entry-list">
+      <div className="entry-list catalogue-list" tabIndex={-1} id="regex-results">
         {results.length ? results.map(({ entry, section }) => (
           <div key={entry.id} className="search-result-wrap">
-            <span className="search-result-context">{section.navigationLabel}</span>
-            <RegexEntry entry={entry} />
+            <RegexEntry entry={entry} origin={section.navigationLabel} />
           </div>
         )) : guides.length || archived.length || reference ? null : (
           <div className="empty-state">
@@ -87,6 +84,8 @@ function SearchResults({ results, guides, archived, reference, summary, query, o
           </div>
         )}
       </div>
+      <GuideSearchResults guides={guides} query={query} />
+      <GuideSearchResults guides={archived} query={query} archived />
     </>
   );
 }
@@ -386,11 +385,20 @@ function RitualStrategySections({ current, onSelect }: { current: RitualVariant;
     </Tabs.List>
     {ritualStrategyTabs.map(({ id, description }) => {
       const sections = ritualSectionsFor(id);
+      const shortcuts = sections.filter(({section}) => section.type === "regex" || section.type === "checklists");
+      const otherSections = sections.filter(item => !shortcuts.includes(item));
       return <Tabs.Panel key={id} value={id} className={ritualStyles.strategyPanel}>
         <p className={ritualStyles.strategyDescription}>{description}</p>
-        <nav className={ritualStyles.sectionNav} aria-label="On this page">
-          {sections.map(({ section, index }) => <a key={index} href={"#farm-section-" + index}
-            onClick={() => onSelect(id)}>{section.title}</a>)}
+        <nav className={ritualStyles.sectionNav} aria-label="On this page" id="ritual-navigation">
+          <a href="#deferral-calculator" onClick={() => onSelect(id)}>Deferral calculator</a>
+          {shortcuts.reverse().map(({ section, index }) =>
+            <a key={index} href={"#farm-section-" + index} onClick={() => onSelect(id)}>
+              {section.type === "regex" ? "Waystone filters" : section.title}
+            </a>)}
+          <Disclosure label="More sections" className={ritualStyles.sectionMenu}>
+            {otherSections.map(({ section, index }) => <a key={index} href={"#farm-section-" + index}
+              onClick={() => onSelect(id)}>{section.title}</a>)}
+          </Disclosure>
         </nav>
         {sections.map(({ section, index }) => <FarmSectionContent key={index} section={section}
           sectionId={"farm-section-" + index} ritualVariant={id} compact />)}
@@ -407,6 +415,20 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
   const cityAnchor = useSyncExternalStore(watchRitualAnchor, readRitualCityAnchor, () => false);
   const ritualVariant = ritualSelection ?? (cityAnchor ? "city" : "tribute");
   const plannerVersion = archived ? (archived.revision.key === "1.0.0" ? archived.revision.label : undefined) : guide.recipeVersion;
+  useEffect(() => {
+    if (!plannerVersion) return;
+    const openSession = () => {
+      if (window.location.hash === "#session") setPlanner("open");
+    };
+    openSession();
+    window.addEventListener("hashchange", openSession);
+    return () => window.removeEventListener("hashchange", openSession);
+  }, [plannerVersion]);
+  useEffect(() => {
+    if (planner === "open" && window.location.hash === "#session") {
+      document.querySelector('[aria-controls="session"]')?.scrollIntoView({block:"start"});
+    }
+  }, [planner]);
   const titleParts = guide.title.split("—");
   const displayTitle = titleParts.length > 1 ? titleParts.slice(1).join("—").trim() : guide.title;
   const featuredRegexGroup = guide.strategyVersion ? undefined : guide.sections
@@ -415,13 +437,13 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
 
   return (
     <>
-      <section className="section-header farm-header" data-has-art={guide.heroArtwork ? "true" : undefined} aria-labelledby="page-title">
+      <section className="section-header farm-header" data-current-ritual={hasRitualStrategies || undefined} data-has-art={guide.heroArtwork ? "true" : undefined} aria-labelledby="page-title">
         <div className="farm-title-block">
           <p className="breadcrumb">{archived ? "Farms" : <Link href="/farms">Current farms</Link>} <span>/</span> <strong>{guide.mechanic}</strong></p>
           <div className="farm-title-lockup">
             <div>
               <h1 id="page-title">{displayTitle}</h1>
-              <p>{guide.description}</p>
+              {!hasRitualStrategies && <p>{guide.description}</p>}
             </div>
           </div>
           <div className="farm-meta" role="group" aria-label="Farm metadata">
@@ -439,10 +461,15 @@ function FarmGuideContent({ guide, archived }: { guide: FarmGuide; archived?: Ar
       </section>
 
       {plannerVersion && <><div className="tool-row farm-toolbar">
-        <Button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>setPlanner(planner==="open"?"hidden":"open")}>
+        <Button className="action primary" aria-expanded={planner==="open"} aria-controls="session" onClick={()=>{
+          if (planner === "open" && window.location.hash === "#session") {
+            window.history.replaceState(null,"",window.location.pathname + window.location.search);
+          }
+          setPlanner(planner==="open"?"hidden":"open");
+        }}>
           <ListChecks size={16} aria-hidden="true"/>{planner==="open"?"Hide planner":"Plan a session"}
         </Button>
-        <span>Check items, save progress and record returns</span>
+        {!hasRitualStrategies && <span>Check items, save progress and record returns</span>}
       </div>
       <section id="session" aria-label="Session planner" hidden={planner!=="open"}>
         {planner!=="initial" && <FarmPlanner guide={guide} version={plannerVersion} initialVariant={hasRitualStrategies ? ritualVariant : undefined} />}
@@ -507,8 +534,8 @@ export function FarmBrowseWorkspace({ activePath, children }: { activePath: stri
   useEffect(()=>{
     const hash = window.location.hash;
     const section = hash.slice(1);
-    const referenceTarget = activePath === expeditionTopic.path && expeditionTopic.sections.some(item => item.id === section);
-    if (query || (!referenceTarget && !/^#farm-section-\d+$/.test(hash))) return;
+    const referenceTarget = activePath === expeditionTopic.path && (section === "opulent-order" || expeditionTopic.sections.some(item => item.id === section));
+    if (query || (!referenceTarget && section !== "deferral-calculator" && !/^#farm-section-\d+$/.test(hash))) return;
     const frame=requestAnimationFrame(()=>document.getElementById(section)?.scrollIntoView({block:"start"}));
     return ()=>cancelAnimationFrame(frame);
   },[activePath,query]);

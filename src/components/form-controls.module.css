@@ -62,6 +62,9 @@
 .selection { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selectIcon { display: inline-flex; flex: none; color: var(--text-secondary); }
 .selectIcon[data-popup-open] { color: var(--gold-bright); transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .selectIcon { transition: transform 150ms ease-out, color 100ms ease-out; }
+}
 .positioner { z-index: 60; }
 .popup {
   width: min(max(var(--anchor-width), 11rem), var(--available-width));

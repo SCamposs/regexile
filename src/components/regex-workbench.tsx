@@ -128,7 +128,7 @@ export default function RegexWorkbench({entryId, archived = false}:{entryId?:str
         <Button className="action" aria-label={"Remove "+entry.title} onClick={()=>change({...preset,entryIds:preset.entryIds.filter(id=>id!==entry.id)})}>Remove</Button>
       </div>
       {entry.description && <p>{entry.description}</p>}
-      {entry.patterns.map(p=><p key={p.value}><code>{p.sourceText}</code></p>)}
+      {entry.patterns.map(p=>p.sourceText && <p key={p.value}>Example line · <code>{p.sourceText}</code></p>)}
       <small>{entry.validatedAgainst ? "English examples checked against " + tabletData.revision : "English Waystone properties · " + patch + " client check pending"}</small>
     </div>)}
     <div className="tool-grid">

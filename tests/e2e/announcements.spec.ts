@@ -5,8 +5,8 @@ import { canonical } from "../../src/domain/regex";
 for (const path of ["/maps", "/farms/ritual"]) {
   test(path + " announces only counts and keyboard copy outcomes in persistent regions", async ({ page }) => {
     await page.goto(path);
-    await page.waitForLoadState("networkidle");
     const search = page.getByRole("searchbox", { name: "Search regexes and farm guides" });
+    await expect(search).toHaveAttribute("aria-keyshortcuts", /\//, {timeout: 15_000});
     await page.keyboard.press("/");
     await expect(search).toBeFocused();
 

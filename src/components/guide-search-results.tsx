@@ -6,10 +6,20 @@ import type { FarmGuide } from "@/src/content/farms";
 import { farmNavigationAssets } from "@/src/content/game-assets";
 import styles from "./guide-search-results.module.css";
 
+export function SearchJumps({ regexes, current, archived }: { regexes: number; current: number; archived: number }) {
+  if (!regexes || !(current + archived)) return null;
+  return <nav className={styles.jumps} aria-label="Jump to results">
+    <a href="#regex-results">Regexes</a>
+    {current > 0 && <a href="#guide-results">Guides</a>}
+    {archived > 0 && <a href="#archived-results">Archived guides</a>}
+  </nav>;
+}
+
 export function GuideSearchResults({ guides, query, archived = false }: { guides: FarmGuide[]; query:string; archived?: boolean }) {
   if (!guides.length) return null;
   return (
-    <section aria-label={archived ? "Matching archived farm guides" : "Matching farm guides"} className={styles.guides}>
+    <section id={archived ? "archived-results" : "guide-results"} tabIndex={-1}
+      aria-label={archived ? "Matching archived farm guides" : "Matching farm guides"} className={styles.guides}>
       <h2>{archived ? "Archived farm guides" : "Farm guides"}</h2>
       {guides.map((guide) => {
         const match=guideAnchor(guide,query);

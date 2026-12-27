@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@base-ui/react/input";
+import { Button } from "@base-ui/react/button";
 
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useState } from "react";
@@ -31,6 +32,15 @@ export function WorkspaceShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia("(width > 70rem)");
+    const closeDrawer = () => { if (desktop.matches) setMobileOpen(false); };
+    closeDrawer();
+    desktop.addEventListener("change", closeDrawer);
+    return () => desktop.removeEventListener("change", closeDrawer);
+  }, [mobileOpen]);
+
+  useEffect(() => {
     function handleSearchShortcut(event: KeyboardEvent) {
       const input = inputRef.current;
       if (!input || mobileOpen || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
@@ -53,8 +63,14 @@ export function WorkspaceShell({
       }
     }
 
+    const search = inputRef.current;
+    if (!search || mobileOpen) return;
     window.addEventListener("keydown", handleSearchShortcut);
-    return () => window.removeEventListener("keydown", handleSearchShortcut);
+    search.setAttribute("aria-keyshortcuts", "/ Control+k Meta+k");
+    return () => {
+      window.removeEventListener("keydown", handleSearchShortcut);
+      search.removeAttribute("aria-keyshortcuts");
+    };
   }, [inputRef, mobileOpen, onQueryChange]);
   function handleNavigation() {
     // The outgoing public route owns its query. Preserve it in browser history.
@@ -74,7 +90,8 @@ export function WorkspaceShell({
             <Dialog.Portal>
               <Dialog.Backdrop className="mobile-nav-backdrop" />
               <Dialog.Viewport className="mobile-nav-viewport">
-                <Dialog.Popup className="mobile-nav-popup">
+                <Dialog.Popup className="mobile-nav-popup"
+                  finalFocus={() => window.matchMedia("(width > 70rem)").matches ? inputRef.current : true}>
                   <Dialog.Title className="sr-only">Regexile navigation</Dialog.Title>
                   <Dialog.Description className="sr-only">Browse regexes, guides, your workspace and the archive.</Dialog.Description>
                   <Dialog.Close className="mobile-nav-close" aria-label="Close navigation"><X size={18} aria-hidden="true" /></Dialog.Close>
@@ -84,10 +101,10 @@ export function WorkspaceShell({
             </Dialog.Portal>
           </Dialog.Root>
 
-          <label className="global-search">
+          <div className="global-search">
             <Search size={17} aria-hidden="true" />
-            <span className="sr-only">Search regexes and farm guides</span>
             <Input
+              aria-label="Search regexes and farm guides"
               ref={inputRef}
               type="search"
               value={query}
@@ -96,8 +113,11 @@ export function WorkspaceShell({
               autoComplete="off"
               spellCheck={false}
             />
-            <kbd>/</kbd>
-          </label>
+            {query ? <Button className="search-reset" aria-label="Clear search text" onClick={() => {
+              onQueryChange("");
+              inputRef.current?.focus();
+            }}><X size={17} aria-hidden /></Button> : <kbd>/</kbd>}
+          </div>
 
           {REPOSITORY_URL ? (
             <div className="header-actions">

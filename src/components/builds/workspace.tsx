@@ -15,7 +15,8 @@ import { farmGuides } from "@/src/content/farms";
 import { archivedFarmSearchGuides } from "@/src/content/farm-history";
 import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/search";
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
-import { GuideSearchResults } from "../guide-search-results";
+import { GuideSearchResults, SearchJumps } from "../guide-search-results";
+import { Disclosure } from "../disclosure";
 import { RegexEntry } from "../regex-entry";
 import { BuildDetails, Exports, ItemDetail, equipped } from "./details";
 import { ImportBuild } from "./import";
@@ -85,7 +86,7 @@ function useBuild(id?:string){
 function SideBySide({left,right}:{left:BuildView;right:BuildView}) {
   const gear=[equipped(left),equipped(right)];
   const slots=[...new Set(gear.flatMap(items=>items.map(i=>i.slot)))].sort();
-  return <div className="table-scroll" role="region" aria-label="Snapshot comparison" tabIndex={0}>
+  return <div className="table-scroll snapshot-comparison" role="region" aria-label="Snapshot comparison" tabIndex={0}>
     <table><thead><tr><th>Selected context</th><th>Compared snapshot</th><th>Viewing</th></tr></thead>
       <tbody>
         <tr><th>Progression</th>{[left,right].map((b,i)=><td key={i}>{b.className??"Unknown"} · {b.ascendancy??"—"} · Level {b.level??"?"}</td>)}</tr>
@@ -113,7 +114,8 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
   const active=w.snapshots.find(s=>s.id===(selected??w.activeId));
   function snapshotLabel(s:Workspace["snapshots"][number]){
     const duplicate=w.snapshots.some(row=>row.id!==s.id && row.name===s.name && row.kind===s.kind);
-    return [s.name,s.kind,s.updatedAt.slice(0,10),duplicate?s.id.slice(0,6):""].filter(Boolean).join(" · ");
+    const date = s.updatedAt.slice(0,10).replaceAll("-", "\u2011");
+    return [s.name,s.kind,date,duplicate?s.id.slice(0,6):""].filter(Boolean).join(" ·\u00a0");
   }
   const [notice,setNotice]=useState("");
   const [loadingCopy,setLoadingCopy]=useState(false);
@@ -167,30 +169,31 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
       {active && <div className="tool-grid tool-form history">
         <SelectField label={"Viewing snapshot" + (active.id===w.activeId?" · Active":"")} value={active.id} disabled={loadingCopy}
           onChange={select} options={w.snapshots.map(s=>({ value: s.id, label: snapshotLabel(s) }))} />
-        <SelectField label="Compare with" value={other} onChange={value=>{setOther(value);setDiff(undefined);setDiffError("");}}
+        {tab !== "compare" && w.snapshots.length > 1 && <SelectField label="Compare with" value={other} onChange={value=>{setOther(value);setDiff(undefined);setDiffError("");}}
           options={[
             { value: "", label: "Choose another snapshot…" },
             ...w.snapshots.filter(s=>s.id!==active.id).map(s=>({ value: s.id, label: snapshotLabel(s) })),
-          ]} />
+          ]} />}
       </div>}
       {active && active.id!==w.activeId && <div className="tool-row view-warning">
         <span>Viewing {active.name} · Active for MCP is {w.snapshots.find(s=>s.id===w.activeId)?.name??"unselected"}.</span>
         {w.canWrite && <Button className="action" onClick={()=>void run("activate",{snapshotId:active.id,revision:w.revision}).catch(()=>{})}>Make active</Button>}
       </div>}
-      {diffError && <p className="tool-error" role="alert">{diffError}</p>}
-      {other && !diff && !diffError && <p role="status">Comparing snapshots…</p>}
+      {tab !== "compare" && diffError && <p className="tool-error" role="alert">{diffError}</p>}
+      {tab !== "compare" && other && !diff && !diffError && <p role="status">Comparing snapshots…</p>}
       {active && !build && !loaded?.error && <p role="status">Loading selected snapshot…</p>}
       {!active && tab==="overview" && <p>Import a PoB2 file or code to create your first snapshot.</p>}
 
       {active && build && <>
         <section hidden={tab!=="overview"} className="tool-form overview">
-          <BuildDetails build={build} snapshot={active}/>
-          {w.canWrite && <div><Button className="action" disabled={loadingCopy} onClick={()=>duplicate(active.id)}>{loadingCopy?"Loading original…":"Duplicate & change sets"}</Button></div>}
+          <h2 className="sr-only">{active.name}</h2>
           {diff && <>
             <h3>Changes from {w.snapshots.find(s=>s.id===other)?.name} to {active.name}</h3>
             {comparison?.data && <SideBySide left={comparison.data} right={build}/>}
             {Object.entries(diff).filter(([,v])=>Array.isArray(v)).map(([k,v])=><div key={k} className="fact-row"><strong>{k}</strong><span>{v.join(", ")||"Unchanged"}</span></div>)}
           </>}
+          <BuildDetails build={build} snapshot={active}/>
+          {w.canWrite && <div><Button className="action" disabled={loadingCopy} onClick={()=>duplicate(active.id)}>{loadingCopy?"Loading original…":"Duplicate & change sets"}</Button></div>}
           <Exports key={active.id+"|"+w.revision} snapshotId={active.id}/>
         </section>
         {tab==="tree" && <PassiveTree build={build} compare={comparison?.data}/>}
@@ -208,23 +211,31 @@ function Desk({workspace:w,run,query}:{workspace:Workspace;run:Run;query:string}
 export function BuildsWorkspace(){
   const [query,setQuery]=useState("");
   const inputRef=useRef<HTMLInputElement>(null);
-  const entries=query.trim()?filterEntries(regexSections,query):[];
+  const matches=query.trim()?filterEntries(regexSections,query):[];
+  const entries=matches.filter(({entry})=>entry.verification!=="historical");
+  const history=matches.filter(({entry})=>entry.verification==="historical");
   const guides=query.trim()?filterFarmGuides(farmGuides,query):[];
   const archived=query.trim()?filterFarmGuides(archivedFarmSearchGuides,query):[];
   const reference = findReferenceTopic(query);
   return <WorkspaceShell sections={regexSections} activePath="/builds" query={query} onQueryChange={setQuery} inputRef={inputRef}>
+    <section className="section-header build-header"><div>
+      <h1>{query.trim() ? "Search Results" : "Builds & plans"}</h1>
+      {query.trim() ? <p role="status">{entries.length} regex {entries.length === 1 ? "match" : "matches"} · {guides.length} current · {archived.length} archived{reference ? " · 1 reference" : ""}{history.length ? " · " + history.length + " historical" : ""}</p>
+        : <p className="build-intro">Keep the original build, compare gear and prepare your next upgrade.</p>}
+    </div></section>
+    <PrivateAccess>{(workspace,run)=><Desk workspace={workspace} run={run} query={query}/>}</PrivateAccess>
     {query.trim() && <>
-      <div role="status">{entries.length} filters · {guides.length} current · {archived.length} archived{reference ? " · 1 reference" : ""}</div>
+      <SearchJumps regexes={matches.length} current={guides.length} archived={archived.length} />
       <ReferenceSearchResult match={reference} />
+      <div className="entry-list catalogue-list" id="regex-results" tabIndex={-1}>
+        {entries.map(({entry,section})=><RegexEntry key={entry.id} entry={entry} origin={section.navigationLabel}/>)}
+        {history.length > 0 && <Disclosure key={query} label={`Historical filters (${history.length})`}>
+          {history.map(({entry,section})=><RegexEntry key={entry.id} entry={entry} origin={section.navigationLabel}/>)}
+        </Disclosure>}
+      </div>
       <GuideSearchResults guides={guides} query={query}/>
       <GuideSearchResults guides={archived} query={query} archived />
-      <div className="entry-list">{entries.map(({entry})=><RegexEntry key={entry.id} entry={entry}/>)}</div>
     </>}
-    <div hidden={!!query.trim()}>
-      <section className="section-header build-header"><div><p className="breadcrumb">Core <span>/</span> <strong>Private</strong></p>
-        <h1>Builds &amp; plans</h1><p>Keep the original build, compare gear and prepare your next upgrade.</p></div></section>
-    </div>
-    <PrivateAccess>{(workspace,run)=><Desk workspace={workspace} run={run} query={query}/>}</PrivateAccess>
     <p className="legal-note">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way.</p>
   </WorkspaceShell>;
 }

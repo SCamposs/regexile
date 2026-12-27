@@ -21,7 +21,7 @@ import { filterEntries, filterFarmGuides, findReferenceTopic } from "@/src/lib/s
 import { ReferenceSearchResult } from "@/src/components/reference-search-result";
 import { expeditionTopic } from "@/src/content/reference-topics";
 import Link from "next/link";
-import { GuideSearchResults } from "@/src/components/guide-search-results";
+import { GuideSearchResults, SearchJumps } from "@/src/components/guide-search-results";
 
 const Workbench=dynamic(()=>import("./regex-workbench"));
 type Filter = "all" | "high-value" | "multi-pattern" | "historical" | "favorites";
@@ -76,6 +76,15 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
     if(url.href!==window.location.href) window.history.pushState(null,"",url);
   }
   const inputRef = useRef<HTMLInputElement>(null);
+  const favoritesFilter = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+
+  function restoreFavoriteFocus(index: number) {
+    requestAnimationFrame(() => {
+      const stars = list.current?.querySelectorAll<HTMLButtonElement>(".favorite-action");
+      (stars?.[index] ?? stars?.[index - 1] ?? favoritesFilter.current)?.focus();
+    });
+  }
 
   const baseResults = useMemo(
     () => query.trim() || filter==="favorites"
@@ -93,6 +102,9 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
     (filter!=="favorites" || favorites.includes(entry.id)));
 
   const searching = Boolean(query.trim());
+  const showOrigin = searching || filter === "favorites";
+  const sectionCategory = selectedSection.group === "maps" ? "Maps" :
+    selectedSection.slug === "general" ? "General Tablet" : selectedSection.navigationLabel + " Tablet";
   const guides = searching ? filterFarmGuides(farmGuides, query) : [];
   const archived = searching ? filterFarmGuides(archivedFarmSearchGuides, query) : [];
   const reference = searching ? findReferenceTopic(query) : undefined;
@@ -112,43 +124,42 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
       onQueryChange={setQuery}
       inputRef={inputRef}
     >
-            <section className="section-header" aria-labelledby="page-title">
+            <section className="section-header catalogue-header" aria-labelledby="page-title">
               <div>
-                <p className="breadcrumb">{searching ? "Reference" : selectedSection.group === "maps" ? "Core" : "Tablets"} <span>/</span> <strong>{searching ? "Search" : selectedSection.navigationLabel}</strong></p>
                 <h1 id="page-title" className={styles.title}>
                   {artwork && <Image src={artwork.src} alt="" width={48} height={48} />}
                   {title}
                 </h1>
                 <p aria-live="polite" aria-atomic="true">{description}</p>
               </div>
-              {availableFilters.length > 1 ? (
-                <div className="entry-filters" role="group" aria-label="Filter entries">
-                  {availableFilters.map((key) => (
-                    <Button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</Button>
-                  ))}
-                </div>
-              ) : null}
-            </section>
-
-            <div className="tool-row catalogue-toolbar">
               <Inspector title="Regex workbench" trigger={<><SlidersHorizontal size={15} aria-hidden="true"/> Build a filter</>}>
                 <Workbench/>
               </Inspector>
+            </section>
+            <div className="tool-row catalogue-toolbar">
+              {availableFilters.length > 1 ? (
+                <div className="entry-filters" role="group" aria-label="Filter entries">
+                  {availableFilters.map((key) => (
+                    <Button type="button" key={key} ref={key === "favorites" ? favoritesFilter : undefined}
+                      aria-pressed={filter === key} onClick={() => setFilter(key)}>{filterLabels[key]}</Button>
+                  ))}
+                </div>
+              ) : null}
               <span>{filter==="historical" ? "Retired patterns · reference only" : "English · In-game checks pending"}</span>
             </div>
             {!searching && filter==="all" && selectedSection.slug==="expedition" &&
               <p><Link className="action" href={expeditionTopic.path}>Read the Expedition &amp; Remnants reference</Link></p>}
+            <SearchJumps regexes={results.length} current={guides.length} archived={archived.length} />
             <ReferenceSearchResult match={reference} />
-            <GuideSearchResults guides={guides} query={query} />
-            <GuideSearchResults guides={archived} query={query} archived />
             {retiredOnly &&
               <Button className="action" onClick={()=>setFilter("historical")}>View retired matches in History</Button>}
-            <div className="entry-list">
+            <div className="entry-list catalogue-list" id="regex-results" ref={list} tabIndex={-1}>
               {results.length ? (
-                results.map(({ entry, section }) => (
+                results.map(({ entry, section }, index) => (
                   <div key={entry.id} id={entry.id} className="search-result-wrap">
-                    {searching ? <span className="search-result-context">{section.navigationLabel}</span> : null}
-                    <RegexEntry entry={entry} />
+                    <RegexEntry entry={entry} showCategory={showOrigin || entry.category !== sectionCategory}
+                      onUnfavorite={filter === "favorites" ? () => restoreFavoriteFocus(index) : undefined}
+                      origin={showOrigin ? section.navigationLabel : undefined} />
                   </div>
                 ))
               ) : guides.length || archived.length || reference || retiredOnly ? null : !searching ? (
@@ -171,6 +182,8 @@ export function SearchWorkspace({ sections, selectedSection, initialQuery }: {
               )}
             </div>
 
+            <GuideSearchResults guides={guides} query={query} />
+            <GuideSearchResults guides={archived} query={query} archived />
             <footer className="legal-note">Regexile is an unofficial Path of Exile 2 community tool and is not affiliated with or endorsed by Grinding Gear Games.</footer>
     </WorkspaceShell>
   );

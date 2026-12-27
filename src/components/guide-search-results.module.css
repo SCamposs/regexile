@@ -1,7 +1,28 @@
 .guides { margin-block: 1rem; }
+.jumps { display:flex; flex-wrap:wrap; column-gap:.9rem; font-size:.72rem; }
+.jumps a { display:flex; align-items:center; min-height:44px; color:var(--gold-bright); text-decoration:underline; text-underline-offset:.22em; }
+.jumps a:hover { color:var(--text-primary); }
 .guides h2 { color: var(--text-secondary); font-size: .75rem; margin-bottom: .25rem; }
 .farmIndex { display: grid; gap: 1rem; justify-items: start; margin-block-start: 1rem; }
 .farmList { display: grid; gap: .5rem; padding: 0; margin: 0; width: 100%; list-style: none; }
+.farmFeature {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-default);
+}
+.farmFeature > div { min-width: 0; max-width: 36rem; }
+.farmFeature .guideLink { font-size: 1.15rem; background: transparent; border-color: transparent; padding: .4rem; margin-inline: -.4rem; }
+.farmArt { width: clamp(6rem, 14vw, 10rem); height: auto; object-fit: contain; }
+.farmFeature p { color: var(--text-secondary); font-size: .8rem; margin-block: .35rem .75rem; }
+.archiveLink { display: inline-flex; gap: .4rem; align-items: center; color: var(--text-secondary); min-height: 44px; font-size: .75rem; }
+.archiveLink:is(:hover,:focus-visible) { color:var(--gold-bright); text-decoration:underline; text-underline-offset:.22em; }
+@media(max-width: 37.5rem) {
+  .farmFeature { gap: .4rem; }
+  .farmArt { display:none; }
+  .farmFeature .guideLink { font-size: 1rem; }
+}
 .guideLink {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr) auto;

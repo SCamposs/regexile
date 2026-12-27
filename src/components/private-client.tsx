@@ -136,8 +136,8 @@ export function PrivateAccess({children,farm}:{farm?:string;children:(workspace:
         <p>In the project folder run <code>npm run workspace:init</code> and restart the web server. Open <code>.local/workspace-key.txt</code> privately to get your key.</p>
       </details>
     </form> : workspace ? <div className="tool-row access-line">
-      <span><LockKeyhole size={14} aria-hidden="true"/> Private · {workspace.canWrite ? "Web + MCP" : "Read only"} · Rev. {workspace.revision}</span>
-      {!farm && <span>{workspace.canCalculate
+      <span><LockKeyhole size={14} aria-hidden="true"/> Private · {workspace.canWrite ? "Web + MCP" : "Read only"} ·&nbsp;Rev.&nbsp;{workspace.revision}</span>
+      {!farm && <span className="engine-status">{workspace.canCalculate
         ? "PoB2 configured · Calculate after comparing items"
         : "Direct comparisons and projections only · PoB2 unavailable on this host"}</span>}
       <Button className="action" disabled={pending} onClick={reload}><RefreshCw size={14} aria-hidden="true"/> Refresh</Button>

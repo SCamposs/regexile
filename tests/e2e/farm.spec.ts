@@ -12,7 +12,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   await expect(current.locator("img")).toHaveAttribute("src", "/game-assets/mechanic-icons/head-of-the-king-mark.svg");
   await current.locator("img").evaluate((image: HTMLImageElement) => image.decode());
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: preview + "farm-catalog.png" });
+  await page.screenshot({ path: preview + "farm-catalog.png", caret: "initial" });
   const background = await current.evaluate(el => getComputedStyle(el).backgroundColor);
   await current.hover();
   await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(background);
@@ -41,7 +41,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   await expect(archive.getByRole("listitem")).toHaveCount(4);
   await expect(archive.getByText(/Archived · PoE2 0.5.5/)).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: preview + "archive-desktop.png" });
+  await page.screenshot({ path: preview + "archive-desktop.png", caret: "initial" });
   for (const slug of ["ritual", "catalyst", "abyss-rares", "fractured-orb"]) {
     await archive.locator(`a[href="/farms/archive/0.5.5/${slug}"]`).click();
     await expect(page.getByRole("navigation", { name: "Archived revision" })).toContainText("Archived · PoE2 0.5.5");
@@ -50,7 +50,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
     await page.getByRole("navigation", { name: "Archived revision" }).getByRole("link", { name: "Archive", exact: true }).click();
   }
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.screenshot({ path: preview + "archive-mobile.png", fullPage: true });
+  await page.screenshot({ path: preview + "archive-mobile.png", fullPage: true, caret: "initial" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Archive", exact: true })).toBeVisible();
@@ -66,7 +66,7 @@ test("the archive preserves guides, historical copies, legacy fragments and favo
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/farms/archive/0.5.5/abyss-rares");
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: preview + "abyss-rares-0.5.5.png" });
+  await page.screenshot({ path: preview + "abyss-rares-0.5.5.png", caret: "initial" });
   const filter = page.locator("article.regex-entry").filter({ has: page.getByRole("heading", { name: "Two Additional Random Modifiers", exact: true }) });
   await filter.getByRole("button", { name: 'Copy: "2 additional random"', exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-test-copy", '"2 additional random"');

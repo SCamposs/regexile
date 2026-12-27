@@ -20,6 +20,7 @@ export function ExpeditionGuide() {
           <a href="#field-guide">Recognize the site</a>
           <a href="#blast-order">Blast coverage</a>
           <a href="#remnant-order">Remnant order</a>
+          <a href="#opulent-order">Opulent example</a>
           <a href="#rewards">Rewards</a>
         </nav>
       </header>
