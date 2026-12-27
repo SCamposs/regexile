@@ -1,7 +1,7 @@
 {
-  "version": "1.7.4",
+  "version": "1.7.5",
   "highlights": [
-    "Corrigimos a espera que podia impedir o botão Atualizar e reavaliar de enviar o pedido ao PoB2. A opção de cancelar continua disponível.",
-    "O Companion agora distingue falhas ao iniciar a ponte, enviar o pedido e receber a resposta, com orientação para cada caso."
+    "Agora é possível comparar equipamentos que concedem habilidades mesmo quando o PoB2 renumera os grupos. A correção vale para o Companion e o MCP.",
+    "Se a troca remover a habilidade escolhida ou mudar seus suportes ativos, a comparação explica o motivo em vez de mostrar resultados de outra habilidade."
   ]
 }

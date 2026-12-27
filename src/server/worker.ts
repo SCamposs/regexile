@@ -40,6 +40,7 @@ const output = z.strictObject({
   })),
   skill: z.string(), itemSetId: z.string(), skillSetId: z.string(), treeId: z.string(), configSetId: z.string(),
   mainSkillId: z.string(), weaponSet: z.int(), selectedWeaponSet: z.int(), metrics: z.record(z.string(), z.number()),
+  originalGroup: z.int().positive().optional(),
   sourceIndex: z.int(), mainActiveSkill: z.int(), effectId: z.string(), gemId: z.string(), variantId: z.string(),
   level: z.int(), classInternalId: z.string(), ascendancyInternalId: z.string(),
   passives: z.array(z.strictObject({ id: z.int(), weapon: z.int(), variant: z.int().optional() })),
@@ -75,11 +76,12 @@ export function engineInfo(): { name: string; version: string; revision: string;
     !process.env.VERCEL && process.env.REGEXILE_ENGINE !== "off" && runtime.every(file => existsSync(file)) && matchesRelease() };
 }
 
-function evaluate(xml: string, tree: PobTree, signal?: AbortSignal, passives?: PassiveRequest) {
+function evaluate(xml: string, tree: PobTree, signal?: AbortSignal, passives?: PassiveRequest, replacements?: string[]) {
   if (signal?.aborted) throw new Error("Calculation cancelled.");
   const {host, script, cwd, release} = runtimePaths();
   const check = `REGEXILE_TREE_CHECK:${tree.nodes.join(",")}\n`;
-  const input = check + (passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}:${passives.travelAttribute}\n${xml}` : xml);
+  const gear = replacements ? `REGEXILE_GEAR:${replacements.join(",")}\n` : "";
+  const input = check + gear + (passives ? `REGEXILE_PASSIVES:${passives.budget}:${passives.objective}:${passives.travelAttribute}\n${xml}` : xml);
   const key = createHash("sha256").update(release.revision).update(host).update(input).digest("hex");
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
@@ -253,10 +255,24 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
     const unmodelled = allowUnmodelledExisting ? new Set<string>() : undefined;
     const original = engineProjection(build);
     const updated = engineProjection(build, changes);
-    const baseline = await evaluate(original.xml, tree, signal, passives);
+    const trackGroups = changes.length > 0 && !passives && engine.revision === desktopRelease.revision;
+    const baseline = await evaluate(original.xml, tree, signal, passives, trackGroups ? [] : undefined);
     validate(baseline, original, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
     if (expectedEffect && expectedEffect!==baseline.effectId) return unavailable("Selected effect changed. Refresh the skill list.");
-    const candidate = passives ? baseline : await evaluate(updated.xml, tree, signal);
+    const replacements = trackGroups ? changes.map(change => updated.slots.get(change.slot)!) : undefined;
+    let candidate = passives ? baseline : await evaluate(updated.xml, tree, signal, undefined, replacements);
+    if (trackGroups) {
+      if (String(baseline.originalGroup) !== active.mainSkillId || candidate.originalGroup !== baseline.originalGroup)
+        return unavailable("PoB2 removed or replaced the selected skill group. Choose a skill available with both loadouts.");
+      if (baseline.gems.length !== candidate.gems.length || baseline.gems.some((gem, i) => {
+        const other = candidate.gems[i];
+        return gem.enabled !== other.enabled || gem.support !== other.support || gem.grantedSlot !== other.grantedSlot ||
+          (gem.enabled && (gem.gemId !== other.gemId || gem.variantId !== other.variantId ||
+            gem.effectId !== other.effectId || gem.applied !== other.applied));
+      })) return unavailable("PoB2 changed the selected group's gems or active supports. Check the skills granted by both items.");
+      // Report the stable imported ID. Never rewrite the cached engine result.
+      candidate = { ...candidate, mainSkillId: baseline.mainSkillId };
+    }
     if (!passives) validate(candidate, updated, build, tree, group, required, unmodelled, swapped, allowUnresolvedPassives);
     if (baseline.unresolvedPassives.join(",") !== candidate.unresolvedPassives.join(","))
       return unavailable("PoB2 could not compare the same passive context.");

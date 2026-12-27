@@ -5,6 +5,8 @@ package.cpath = "../runtime/?.dll"
 local xml = io.read("*a")
 local requestedPassives, payload = xml:match("^REGEXILE_TREE_CHECK:([%d,]*)\n(.*)$")
 if requestedPassives then xml = payload end
+local replacements, comparison = xml:match("^REGEXILE_GEAR:([%d,]*)\n(.*)$")
+if replacements then xml = comparison end
 local budget, objective, travelAttribute, body = xml:match("^REGEXILE_PASSIVES:([1-5]):(%a+):(%a+)\n(.*)$")
 if budget then
   assert(objective == "damage" or objective == "defence", "objective")
@@ -45,6 +47,37 @@ loadstring, load, dofile, package.loadlib = nil, nil, nil, nil
 loadfile = function(name) return assert(loaders[name], "module unavailable") end
 require = function(name) return assert(loaded[name], "module unavailable") end
 
+-- CalcSetup removes obsolete granted skills and reindexes surviving groups.
+-- Track the actual tables before that pass, never names or user-supplied labels.
+local originalGroups = {}
+if replacements then
+  local replaced = {}
+  for id in replacements:gmatch("%d+") do replaced[tonumber(id)] = true end
+  local skills = common.classes.SkillsTab
+  local postLoad = skills.PostLoad
+  skills.PostLoad = function(tab)
+    if postLoad then postLoad(tab) end
+    local items = tab.build.itemsTab
+    for index, socketGroup in ipairs(tab.socketGroupList) do
+      originalGroups[socketGroup] = index
+      -- A replacement has a fresh item ID even if it grants the same skill.
+      -- Preserve sockets only for a unique grant on the exact same slot.
+      local slot = socketGroup.slot and items.slots[socketGroup.slot]
+      local item = slot and replaced[slot.selItemId] and items.items[slot.selItemId]
+      local gem = socketGroup.gemList[1]
+      if item and gem and (socketGroup.source or ""):match("^Item:%d+:") then
+        local match
+        for _, grant in ipairs(item.grantedSkills or {}) do
+          if grant.skillId == gem.skillId then
+            if match then match = nil; break end
+            match = grant
+          end
+        end
+        if match then socketGroup.source = match.source end
+      end
+    end
+  end
+end
 loadBuildFromXML(xml, "Comparison")
 runCallback("OnFrame")
 assert(build.calcsTab and not __mainObject__.promptMsg, "import")
@@ -75,6 +108,7 @@ local result = {
   treeId = tostring(build.treeTab.activeSpec),
   configSetId = tostring(build.configTab.activeConfigSetId),
   mainSkillId = tostring(env.mainSocketGroup),
+  originalGroup = originalGroups[group],
   weaponSet = env.weaponSet,
   selectedWeaponSet = build.itemsTab.activeItemSet.weaponSet,
   level = build.characterLevel,

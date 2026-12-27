@@ -357,6 +357,33 @@ try {
   assert.equal(request({action:"build.analysis",profileId:created.activeId}).skill,"Elemental Weakness");
   const stale=request({action:"build.analysis",profileId:created.activeId,skillKey:doom.skillKey.replace("@3:","@2:")});
   assert.equal(stale.metrics,null);
+  // Two synthetic grants before the curse exercise both a weapon and an armour slot.
+  // Removing the selected grant must fail even when an identical gem takes its index.
+  const grant=(slot,id,base)=>`<Skill enabled="true" set1="true" mainActiveSkill="1" slot="${slot}" source="Item:${id}:${base}">
+    <Gem enabled="true" gemId="Metadata/Items/Gems/SkillGemGalvanicField" skillId="GalvanicFieldBuffPlayer" variantId="GalvanicField" level="1" quality="0"/>
+  </Skill>`;
+  const grantedItem=base=>`Rarity: NORMAL\n${base}\nItem Level: 44\nImplicits: 1\nGrants Skill: Level 10 Galvanic Field`;
+  const withGrants=curse.replace('mainSocketGroup="1"','mainSocketGroup="3"')
+    .replace(/<Item id="1">[\s\S]*?<\/Item>/,`<Item id="1">${grantedItem("Galvanic Wand")}</Item>`)
+    .replace(/<Item id="2">[\s\S]*?<\/Item>/,`<Item id="2">${grantedItem("Shabby Hood")}</Item>`)
+    .replace(`<Skill enabled="true" mainActiveSkill="1">${gems}`,match=>
+      grant("Weapon 1",1,"Galvanic Wand")+grant("Helmet",2,"Shabby Hood")+match);
+  assert.notEqual(withGrants,curse);
+  request({action:"characterImport",profileId:created.activeId,text:deflateSync(withGrants).toString("base64url")});
+  request({action:"characterAccess",enabled:true});
+  const granted=await call("get_build_context");
+  const gearContext={revision:granted.revision,skillKey:doom.skillKey};
+  const weapon={slot:"Weapon 1",item:"Rarity: Normal\nWithered Wand\nItem Level: 44\nImplicits: 1\nGrants Skill: Level 10 Chaos Bolt"};
+  const combined=await call("simulate_equipment_set",{...gearContext,swaps:[weapon,candidate]});
+  assert.equal(combined.skill,"Doom Blast");
+  assert.ok(combined.after.Life>combined.before.Life);
+  const grantedKey=granted.skills.find(skill=>skill.group==="1").skillKey;
+  const removed=await client.callTool({name:"simulate_gear_swap",arguments:{...gearContext,skillKey:grantedKey,...weapon}});
+  assert.equal(removed.isError,true);
+  assert.match(removed.content[0].text,/removed or replaced the selected skill group/);
+  const retained=await call("simulate_gear_swap",{...gearContext,skillKey:grantedKey,slot:"Weapon 1",item:grantedItem("Galvanic Wand")});
+  assert.equal(retained.skill,"Galvanic Field");
+  assert.equal((await call("get_build_context")).revision,granted.revision);
   request({action:"characterAccess",enabled:false});
   assert.equal((await publish()).isError,true);
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
