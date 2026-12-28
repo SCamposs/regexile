@@ -19,6 +19,12 @@ export const ritualV2Sources: FarmSource[] = [
   ["Cities and Citadel fragments", "https://poe2db.tw/us/Citadel"],
 ].map(([name, url]) => ({ name, url, verifiedAt: "2026-12-18" }));
 
+const ritualTreeGoal = "Start with Patient Devotion. The highlights show what to take first. Aim to complete the entire Ritual tree. In both strategies, pair Tainted with Spreading Darkness to target Unique belts such as Headhunter and Mageblood.";
+const beltPriority = {
+  name: "Traveller’s Woe → Tainted + Spreading Darkness",
+  detail: "Choose Tainted at Traveller’s Woe for 100% increased chance to find Tainted Rituals. After defeating The Bodach, take Spreading Darkness. In Tainted Rituals, each Unique Favour has a 50% chance to be a belt, charm or flask. The odds of either specific belt are unknown.",
+};
+
 export const ritualProliferations = [
   { label: "20% increased number of Favours", benefit: "More choices on each board." },
   { label: "25% increased Tribute", benefit: "More budget to defer, buy and reroll." },
@@ -107,13 +113,13 @@ export const ritualGuide: FarmGuide = {
         { name: "Civil Turmoil", detail: "Burning Monolith, area level 75+. City pack size and additional rare packs, with a chance for an Abandoned City. It connects to History of the Precursors." },
       ] },
     ] },
-    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: "Prioritise Patient Devotion before expanding the Rite and Favour branches.", tree: ritualAtlas, groups: [
+    { type: "atlas-priorities", title: "Ritual Atlas priorities", description: ritualTreeGoal, tree: ritualAtlas, groups: [
       { label: "Which passives matter most?", nodes: [
         { name: "Tempting Offers → Patient Devotion", detail: "Take this branch first. It gives you another board and lets you protect expensive Favours before committing Tribute to rerolls." },
+        beltPriority,
         { name: "Ongoing Chants", detail: "Prioritise it after starting the Rite if your build can clear the longer chain. The last map carries the most prior bonuses." },
         { name: "Magnanimous Offerings and Mysterious Rites", detail: "After The Bodach, take these for more boards per Tribute budget and a chance at the Queen’s Omen board." },
-        { name: "Traveller’s Woe · Tainted and Spreading Darkness", detail: "Use this branch when chasing belts, charms or flasks alongside Omens. Spreading Darkness requires The Bodach." },
-        { name: "Royal Lenience", detail: "Spend the extra points only if you need a fallback for a deferral you would otherwise lose." },
+        { name: "Royal Lenience", detail: "Take this later as a fallback for a deferral you would otherwise lose." },
       ] },
     ] },
     { type: "master", title: "Jado and Cryptic Keys", name: "Jado", portrait: gameAssets.jado, required: [
@@ -129,6 +135,8 @@ export const ritualGuide: FarmGuide = {
   ],
   sources: [
     ...ritualV2Sources,
+    { name: "Headhunter · Heavy Belt", url: "https://poe2db.tw/us/Headhunter", verifiedAt: "2026-12-28" },
+    { name: "Mageblood · Utility Belt", url: "https://poe2db.tw/us/Mageblood", verifiedAt: "2026-12-28" },
     { name: "Invigorated Sacrifices", url: "https://poe2k.com/db/passives/atlas-invigorated-sacrifices", verifiedAt: "2026-12-24" },
   ],
 };
@@ -159,10 +167,10 @@ function tributeSection(section: FarmSection): FarmSection {
       { label: "Collect your Effigy Piece", detail: "Finish every altar, collect the piece and check outstanding deferrals before moving on." },
     ] };
     case "atlas-priorities":
-      if (section.tree) return { ...section, tree: tributeAtlas, description: "Start with Patient Devotion, then add Favour and density passives as you unlock the Ritual tree.", groups: [
+      if (section.tree) return { ...section, tree: tributeAtlas, groups: [
         { label: "Why these passives?", nodes: [
           { name: "Tempting Offers and Patient Devotion", detail: "Take the extra board and the 50% deferral cost reduction first. They support the two Rare Tablet suffix pairs on every map." },
-          { name: "Traveller’s Woe · Tainted and Spreading Darkness", detail: "Choose Tainted for more encounters linked to belts, charms and flasks. Spreading Darkness favours the matching Unique item categories after The Bodach." },
+          beltPriority,
           { name: "Invigorated Sacrifices · Contrition", detail: "Take 10% increased Favours on the board if your build is comfortable with 50% increased damage from altar skills. Use Repetition for lighter Tribute recovery or Attrition for a larger Tribute benefit if you can kill tougher revivals quickly." },
           { name: "Ongoing Chants and Magnanimous Offerings", detail: "Extend the Rite to six maps once unlocked and add a chance for free rerolls. Use Mysterious Rites for chances at a Queen’s Ritual." },
         ] },

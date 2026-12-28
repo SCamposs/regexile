@@ -75,8 +75,7 @@ const tribute = { kind: "minor", name: "Increased Tribute", effects: ["Sacrifice
 const starter = routeToTargets(root, edges, [patientDevotion]);
 // Standard and City use the same Ritual subtree. Core Atlas and Tablets are separate.
 const farmTargets = [patientDevotion, 50899, 62860, 62996, 60870, 41045, 57558, 26375, 27588, 33554, 58461, 58867];
-const full = routeToTargets(root, edges, farmTargets);
-const recovery = routeToTargets(root, edges, [royalLenience]).filter(id => !full.includes(id));
+const priorities = routeToTargets(root, edges, farmTargets);
 
 export const ritualAtlas = {
   name: "Ritual Atlas tree",
@@ -88,7 +87,7 @@ export const ritualAtlas = {
   edges,
   initialNode: patientDevotion,
   routes: [
-    { id: "farm", label: "Full farm", nodes: full, optional: recovery, choices: { [travellersWoe]: "Tainted" } },
+    { id: "farm", label: "Farm priorities", nodes: priorities, choices: { [travellersWoe]: "Tainted" } },
     { id: "deferral", label: "Deferral first", nodes: starter },
   ],
 } satisfies MechanicTreeData;
@@ -101,7 +100,7 @@ const tributeFull = routeToTargets(root, edges, [
 export const tributeAtlas = {
   ...ritualAtlas,
   routes: [
-    { id: "farm", label: "Tribute Economy", nodes: tributeFull, choices: {
+    { id: "farm", label: "Farm priorities", nodes: tributeFull, choices: {
       [travellersWoe]: "Tainted", 20223: "Contrition",
     } },
     ritualAtlas.routes[1],

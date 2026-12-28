@@ -10,6 +10,18 @@ const omen = "Rarity: Rare\nRitual Tablet\nRitual Favours in Map have 65% increa
 const alternative = omen.replace("Deferring", "Rerolling");
 const freedom = "Rarity: Unique\nFreedom of Faith\nRitual Tablet\nCan Reroll Favours at Ritual Altars in your Maps twice as many times\nFavours at Ritual Altars in Area costs 10% increased Tribute";
 
+test("Both Ritual variants explain completion and the shared belt priority", async ({ page }) => {
+  await page.goto(url);
+  for (const variant of [/Tribute Economy/, /Reroll Engine/]) {
+    await page.getByRole("tab", { name: variant }).click();
+    const section = page.getByRole("region", { name: "Ritual Atlas priorities", exact: true });
+    await expect(section.getByText(/complete the entire Ritual tree.*Headhunter and Mageblood/)).toBeVisible();
+    await expect(section.getByRole("radio", { name: "Farm priorities" })).toBeChecked();
+    await section.getByRole("button", { name: /Which passives matter most|Why these passives/ }).click();
+    await expect(section.getByText(/50% chance to be a belt, charm or flask/)).toBeVisible();
+  }
+});
+
 test("Ritual Atlas shows connected routes and lets players inspect nodes with mouse, keyboard and touch", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(url);
@@ -19,7 +31,7 @@ test("Ritual Atlas shows connected routes and lets players inspect nodes with mo
   await expect(graph.getByRole("button")).toHaveCount(37);
   await tree.getByRole("radio", { name: "Deferral first" }).click();
   await expect(tree.getByRole("status")).toHaveText("4 highlighted");
-  await tree.getByRole("radio", { name: "Full farm" }).click();
+  await tree.getByRole("radio", { name: "Farm priorities" }).click();
   await expect(tree.getByRole("status")).toHaveText("30 highlighted");
 
   const queen = graph.getByRole("button", { name: "Mysterious Rites" });
@@ -51,7 +63,7 @@ test("Ritual Atlas shows connected routes and lets players inspect nodes with mo
   const patient = graph.getByRole("button", { name: "Patient Devotion" });
   await expect(patient).toHaveAttribute("data-status", "recommended");
   await patient.click();
-  await tree.getByRole("radio", { name: "Full farm" }).click();
+  await tree.getByRole("radio", { name: "Farm priorities" }).click();
   await tree.screenshot({ path: ".local/evidence/ritual-v2/atlas-desktop.png", animations: "disabled" });
 
   const touch = await browser.newPage({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
