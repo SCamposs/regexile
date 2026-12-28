@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -26,12 +26,21 @@ test("collection survives imports, isolates characters and never changes the equ
     return load(activeId);
   };
   const first=await create("First");
+  // A pre-1.10.1 profile may still contain private manual entries.
+  const file=join(root,"Regexile","Companion","characters.json");
+  const profile=async()=>JSON.parse(await readFile(file,"utf8"));
+  const legacy=await profile();
+  const entries=[{id:first.profileId,at:"2026-01-01T00:00:00Z",league:"Standard",currency:"div",kind:"balance",quantity:15}];
+  legacy.profiles[0].ledger=entries;
+  legacy.profiles[0].shareLedger=true;
+  await writeFile(file,JSON.stringify(legacy));
   const before=await readBuildSnapshot(first.profileId);
   const raw="Rarity: Rare\nFixture Hood\nShabby Hood\nItem Level: 44\n+80 to maximum Life";
   const add={...first,action:"collection.add",raw,slot:"Helmet",price:"1.5 div"};
   for(const invalid of [{slot:"Boots"},{raw:raw+"\nUnidentified"},{raw:raw+"\n"+raw},{price:"-1 div"},{trade:"https://example.org"}])
     await assert.rejects(characterCommand({...add,...invalid}));
   await characterCommand(add);
+  assert.deepEqual((await profile()).profiles[0].ledger,entries);
   await assert.rejects(characterCommand({...add,raw:raw.replaceAll("\n","\r\n")}),/já está/);
   const [entry]=await readCollection(first.profileId,first.effectiveRevision);
   assert.equal(entry.price,add.price);

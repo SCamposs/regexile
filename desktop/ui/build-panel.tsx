@@ -1,7 +1,6 @@
 import { allocations } from "../../src/domain/pob/passive-data";
 import { attributeMap, transitionProgress } from "../../src/companion/transition";
 import { GearCompare } from "./gear-compare";
-import {Economy} from "./economy";
 import { BuildHistory } from "./build-history";
 import { recall, remember, type BuildDestination, type SetupTab } from "./session";
 import { useEffect, useId, useState } from "react";
@@ -63,7 +62,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
   const [skillKey, setSkill] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [selectedTab,setSelectedTab]=useState<string>(()=>recall(active.id,"tab",(value):value is string=>
-    typeof value==="string"&&["overview","gear","tree","history","economy"].includes(value))??"overview");
+    typeof value==="string"&&["overview","gear","tree","history"].includes(value))??"overview");
   const [openedTree,setOpenedTree]=useState(selectedTab==="tree");
   const [slotRequest,setSlotRequest]=useState<{slot:string;visit:number;key:string}>();
   const [updating,setUpdating]=useState(false);
@@ -162,7 +161,6 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
           <Tabs.Tab value="gear" className="build-tab">Equipamento</Tabs.Tab>
           <Tabs.Tab value="tree" className="build-tab">Árvore</Tabs.Tab>
           <Tabs.Tab value="history" className="build-tab">Histórico</Tabs.Tab>
-          <Tabs.Tab value="economy" className="build-tab">Economia</Tabs.Tab>
           <Tabs.Indicator className="tab-indicator" />
         </Tabs.List>
         <Tabs.Panel value="overview" className="build-panel build-brief">
@@ -177,9 +175,6 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
         <Tabs.Panel value="gear" className="build-panel" keepMounted>
           {analysis && <GearCompare key={key} analysis={analysis} disabled={busy} slotRequest={slotRequest?.key===key?slotRequest:undefined}
             focus={active.focus} active={selectedTab==="gear"} imagesEnabled={active.imagesEnabled} gearPlanId={gearPlanId} act={act}/>}
-        </Tabs.Panel>
-        <Tabs.Panel value="economy" className="build-panel">
-          {effectiveRevision&&<Economy key={effectiveRevision} profileId={active.id} effectiveRevision={effectiveRevision}/>}
         </Tabs.Panel>
         <Tabs.Panel value="history" className="build-panel">
           <BuildHistory active={active} disabled={busy} analysis={analysis??null}/>

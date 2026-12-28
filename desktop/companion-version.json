@@ -1,8 +1,7 @@
 {
-  "version": "1.10.0",
+  "version": "1.10.1",
   "highlights": [
-    "Alterne entre a árvore atual, o plano da IA, a build de foco e o resultado previsto.",
-    "Veja quais passivas remover ou realocar antes de investir os próximos pontos. Cada mudança tem uma justificativa.",
-    "Compare ganhos e perdas do PoB2 e acompanhe o progresso do plano ao reimportar o personagem."
+    "A navegação da build ficou mais simples com a remoção da aba Economia. Seus registros anteriores continuam salvos localmente.",
+    "Planeje compras na coleção de itens. O MCP mantém as cotações, o histórico de preços e a comparação de upgrades por orçamento."
   ]
 }

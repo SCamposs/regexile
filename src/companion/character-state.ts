@@ -1,4 +1,4 @@
-import {ledgerEntry,recordInput} from "./ledger";
+import {ledgerEntry} from "./ledger";
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rename, rmdir, unlink } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
@@ -59,6 +59,7 @@ const profile = z.strictObject({
   imagesEnabled:z.boolean().optional(),
   retention:z.int().min(0).max(10).optional(),
   history:z.array(revisionEntry).max(10).optional(),
+  // Keep previously saved manual entries readable across profile saves.
   ledger:z.array(ledgerEntry).max(500).optional(),
   shareLedger:z.boolean().optional(),
   collection:z.array(collected).max(24).optional(),
@@ -102,9 +103,6 @@ const historyScope={profileId:uuid,effectiveRevision:uuid};
 const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("build.artPreference"),...historyScope,enabled:z.boolean()}),
   z.strictObject({action:z.literal("characterState")}),
-  z.strictObject({action:z.literal("ledger.add"),...historyScope,entry:recordInput}),
-  z.strictObject({action:z.literal("ledger.share"),...historyScope,enabled:z.boolean()}),
-  z.strictObject({action:z.literal("ledger.remove"),...historyScope,id:uuid}),
   z.strictObject({action:z.literal("collection.add"),...historyScope,slot:z.string().min(1).max(80),raw:z.string().max(8192),...details}),
   z.strictObject({action:z.literal("collection.price"),...historyScope,id:uuid,price:details.price.unwrap()}),
   z.strictObject({action:z.literal("collection.favorite"),...historyScope,id:uuid,favorite:z.boolean()}),
@@ -466,14 +464,6 @@ export async function readArtwork(profileId:string,revision:string) {
   return {enabled,records:await previousPobArt(active.pobCharacter,ids)};
 }
 
-export async function readLedger(profileId:string,revision:string,viaMcp=false){
-  const active=activeProfile(await currentState());
-  if(!active?.reference||active.id!==profileId||correctionState(active).revision!==revision)
-    throw new CharacterError("A revisão mudou. Reabra a economia.");
-  if(viaMcp&&!active.shareLedger)throw new CharacterError("Autorize a leitura dos saldos em Economia.");
-  return {entries:active.ledger??[],shared:!!active.shareLedger};
-}
-
 export async function readCollection(profileId:string,revision:string) {
   const active=activeProfile(await currentState());
   if(!active?.reference || active.id!==profileId || correctionState(active).revision!==revision)
@@ -758,17 +748,6 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             if(active.gearPlan?.id!==input.id) throw new CharacterError("As sugestões mudaram. Confira o equipamento novamente.");
             active.gearPlan=undefined;
             break;
-          case "ledger.share":active.shareLedger=input.enabled;break;
-          case "ledger.remove":active.ledger=active.ledger?.filter(e=>e.id!==input.id);break;
-          case "ledger.add":{
-            const entry=input.entry;
-            try {checkSecrets(entry.league);checkSecrets(entry.farm??"");}
-            catch {throw new CharacterError("Use apenas nomes de liga e farm.");}
-            if(entry.kind==="farm"&&(!entry.minutes||!entry.farm))throw new CharacterError("Informe o farm e a duração.");
-            if((active.ledger?.length??0)>=500)throw new CharacterError("Limite de 500 registros. Remova um lançamento antigo.");
-            active.ledger=[...active.ledger??[],{...entry,id:randomUUID(),at:now}];
-            break;
-          }
           case "collection.add": {
             const raw=input.raw.trim().replace(/\r\n/g,"\n");
             const {id,label}=buildCandidate(raw,now);

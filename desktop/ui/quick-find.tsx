@@ -54,8 +54,8 @@ export function QuickFind({state,open,setOpen,act,busy,toSetup,toBuild}:{
   type Action={kind:string;name:string;run():void;alias?:string};
   const commands:Action[]=[
     {kind:"Build",name:"Visão geral",run:()=>toBuild({tab:"overview"})},
-    ...(["gear","tree","history","economy"] as const).flatMap((tab,i)=>reference?[{
-      kind:"Build",name:["Equipamento","Árvore","Histórico","Economia"][i],run:()=>toBuild({tab})
+    ...(["gear","tree","history"] as const).flatMap((tab,i)=>reference?[{
+      kind:"Build",name:["Equipamento","Árvore","Histórico"][i],run:()=>toBuild({tab})
     }]:[]),
     ...(["general","pob","mcp"] as const).map((tab,i)=>({
       kind:"Ajustes",name:["Geral e atualizações","PoB2","MCP"][i],run:()=>toSetup(tab)

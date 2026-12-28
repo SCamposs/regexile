@@ -1,6 +1,5 @@
 import {costFields,costs,marketFields,plan,planFields,quotes,selectedItems} from "./budget";
-import {coin,leagueName,summarize} from "./ledger";
-import {readLedger} from "./character-state";
+import {leagueName} from "./ledger";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {attributeMap,transitionProgress} from "./transition";
@@ -242,16 +241,6 @@ export function registerAnalysis(server:McpServer,remote:boolean,access:()=>Prom
       steps,...result};
 
   },true));
-  for(const name of ["get_inventory_balance","compare_farm_profitability"]){
-    server.registerTool(name,{
-      description:"Read manually entered economy summaries only with separate permission. Per profile, league and currency. Hourly rates exclude interrupted and unpriced runs.",
-      inputSchema:z.strictObject({revision,league,currency:coin}),annotations:read,
-    },async input=>run(input.revision,undefined,async({snapshot})=>{
-      const data=await readLedger(snapshot.profileId,snapshot.effectiveRevision,true);
-      const {farms,...totals}=summarize(data.entries,leagueName.parse(input.league),input.currency);
-      return name==="get_inventory_balance"?totals:{...totals,farms};
-    }));
-  }
   if(!remote) server.registerTool("get_build_history",{
     description:"List local revision differences and saved upgrade names for the active profile. Provide a history ID and skillKey to recalculate comparable revisions.",
     inputSchema:z.strictObject({...selection,id:z.uuid().optional()}),annotations:read,

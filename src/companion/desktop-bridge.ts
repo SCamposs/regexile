@@ -1,8 +1,7 @@
 import {focusChoice,previewFocus} from "./build-focus";
-import {plan,planSchema,quotes,marketFields} from "./budget";
+import {plan,planSchema} from "./budget";
 import {getMarketLeagues} from "../domain/economy/exchange";
 import {leagueName} from "./ledger";
-import {readLedger} from "./character-state";
 import { equipment, catalog } from "./inspection";
 import { artworkRequest } from "./item-art";
 import { buildHistory } from "./history";
@@ -55,17 +54,9 @@ async function main() {
     try{return {ok:true,...previewFocus(s.text,s.choice)};}
     catch{throw new CharacterError("Confira o código ou arquivo, a etapa e a versão da árvore (1.0).");}
   }
-  if(input?.action==="ledger.list"){
-    const s=z.object({profileId:z.uuid(),effectiveRevision:z.uuid()}).parse(input);
-    return {ok:true,...await readLedger(s.profileId,s.effectiveRevision)};
-  }
   if(input?.action==="market.leagues"){
     const leagues=(await getMarketLeagues()).filter(name=>leagueName.safeParse(name).success);
     return {ok:true,leagues};
-  }
-  if(input?.action==="market.quote"){
-    const s=z.object({...marketFields,count:z.int().min(1).max(3)}).parse(input);
-    return {ok:true,history:await quotes(s.league,s.from,s.to,s.count)};
   }
   if(input?.action==="budget.plan"){
     const s=z.object({profileId:z.uuid(),effectiveRevision:z.uuid(),skillKey:z.string().max(128).optional(),plan:planSchema}).parse(input);

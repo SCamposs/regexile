@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import {Budget} from "./economy";
+import {Budget} from "./budget";
 import { Button } from "@base-ui/react/button";
 import { Check, Plus, Star, Trash2 } from "lucide-react";
 import type { CollectedItem } from "../../src/companion/character-state";
