@@ -1,5 +1,7 @@
 import {focusChoice,previewFocus} from "./build-focus";
 import {plan,planSchema,quotes,marketFields} from "./budget";
+import {getMarketLeagues} from "../domain/economy/exchange";
+import {leagueName} from "./ledger";
 import {readLedger} from "./character-state";
 import { equipment, catalog } from "./inspection";
 import { artworkRequest } from "./item-art";
@@ -56,6 +58,10 @@ async function main() {
   if(input?.action==="ledger.list"){
     const s=z.object({profileId:z.uuid(),effectiveRevision:z.uuid()}).parse(input);
     return {ok:true,...await readLedger(s.profileId,s.effectiveRevision)};
+  }
+  if(input?.action==="market.leagues"){
+    const leagues=(await getMarketLeagues()).filter(name=>leagueName.safeParse(name).success);
+    return {ok:true,leagues};
   }
   if(input?.action==="market.quote"){
     const s=z.object({...marketFields,count:z.int().min(1).max(3)}).parse(input);

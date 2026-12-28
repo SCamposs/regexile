@@ -214,6 +214,7 @@ try {
               details:{name:"Test Hat",base:"Shabby Hood",rarity:"Rare",properties:[],modifiers:[],ranges:[]}}]};
           } else if(action==="ledger.list"){data={entries:ledger,shared:false};
           } else if(action==="ledger.add"){ledger.push({...payload.entry,id:String(ledger.length),at});
+          } else if(action==="market.leagues"){data={leagues:["Early Access","Conquerors of Wraeclast"]};
           } else if(action==="market.quote"){data={history:[{from:"ex",rate:0.05,volumeFrom:200,volumeTo:10,asOf:at}]};
           } else if(action==="budget.plan"){
             data={metric:"Life",reason:"Plano calculado",recommended:["0"],ranked:[{ids:["0"],cost:1,gain:37,costPerGain:1/37,changes:{Life:37},sequence:["0"],partialSlots:[]}],excluded:[]};
@@ -498,22 +499,43 @@ try {
   await page.setViewportSize({width:340,height:580});
   assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   await page.getByRole("tab",{name:"Economia",exact:true}).click();
-  await page.getByLabel("Valor em div").fill("25");
-  await page.getByRole("button",{name:"Registrar",exact:true}).click();
+  await page.getByRole("combobox",{name:"Liga",exact:true}).click();
+  await page.getByRole("option",{name:"Conquerors of Wraeclast"}).click();
+  await page.getByLabel("Saldo atual em div").fill("25");
+  await page.getByRole("button",{name:"Definir saldo",exact:true}).click();
   await page.getByText("25 div",{exact:true}).waitFor();
   await page.getByRole("combobox",{name:"Lançamento"}).click();
   await page.getByRole("option",{name:"Sessão de farm"}).click();
-  for(const [label,value] of [["Farm","Ritual"],["Quantidade de loot","3"],["Minutos ativos","30"],["Preço unitário em div","4"],["Despesas em div","2"]])
+  await page.getByLabel("Valor total do loot em div").fill("12");
+  await page.getByLabel("Despesas em div").fill("2");
+  await page.locator(".money-preview").getByText("35 div").waitFor();
+  await page.getByRole("combobox",{name:"Como avaliar o loot"}).click();
+  await page.getByRole("option",{name:"Quantidade × preço"}).click();
+  for(const [label,value] of [["Nome do farm","Ritual"],["Quantidade de loot","3"],["Minutos ativos","30"],["Preço unitário em div","4"],["Despesas em div","2"]])
     await page.getByLabel(label,{exact:true}).fill(value);
-  await page.getByRole("button",{name:"Registrar",exact:true}).click();
+  await page.getByRole("button",{name:"Registrar sessão",exact:true}).click();
   await page.getByText("20 div/h").waitFor();
   await page.getByRole("button",{name:"Consultar em div"}).click();
   await page.getByText(/Volume 200 ex/).waitFor();
   assert.equal(await page.locator(".scroll-viewport").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
-  await page.locator(".scroll-viewport").evaluate(el=>el.scrollTop=0);
+  await page.locator(".money").evaluate(el=>el.scrollIntoView({block:"start"}));
   await page.screenshot({path:resolve(out,"economy-mobile.png")});
   await page.setViewportSize({width:1280,height:800});
+  await page.setViewportSize({width:1280,height:1450});
   await page.locator(".money").screenshot({path:resolve(out,"economy.png")});
+  await page.getByRole("combobox",{name:"Como avaliar o loot"}).click();
+  await page.getByRole("option",{name:"Valor total"}).click();
+  await page.getByLabel("Valor total do loot em div").fill("12,5");
+  await page.getByLabel("Despesas em div").fill("2,5");
+  await page.getByLabel("Minutos ativos").fill("30");
+  await page.getByRole("button",{name:"Registrar sessão"}).click();
+  await page.locator(".money-summary").getByText("45 div").waitFor();
+  await page.getByText("20 div/h").waitFor();
+  await page.getByRole("combobox",{name:"Liga",exact:true}).click();
+  await page.getByRole("option",{name:"Outra liga…"}).click();
+  await page.getByLabel("Nome da liga").fill("Teste");
+  await page.getByText("Ainda não há registros nesta liga e moeda.").waitFor();
+  await page.setViewportSize({width:1280,height:800});
   await page.getByRole("tab",{name:"Histórico",exact:true}).click();
   await page.getByRole("button",{name:"Comparar com atual"}).click();
   await page.getByText("+139",{exact:true}).waitFor();

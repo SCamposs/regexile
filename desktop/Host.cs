@@ -184,7 +184,7 @@ namespace Regexile {
         case "recommendations.read": return await Call(new {action},10,false);
         case "corrections.status": return await Call(new {action},10,false);
         case "mcp.catalog": return await Call(new {action},25,false);
-        case "ledger.list": case "market.quote": case "focus.preview": case "collection.list": case "build.history": return await Call(Merge(payload,"action",action),110,false);
+        case "ledger.list": case "market.leagues": case "market.quote": case "focus.preview": case "collection.list": case "build.history": return await Call(Merge(payload,"action",action),110,false);
         case "build.equipment": return await Call(Merge(payload,"action",action),35,false);
         case "build.art": case "build.artLookup": return await Call(Merge(payload,"action",action),16,false);
         case "remote.status": return remote.View();

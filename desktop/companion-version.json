@@ -1,8 +1,8 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "highlights": [
-    "Planeje compras na coleção. O PoB2 calcula combinações de até quatro peças e verifica os requisitos a cada troca.",
-    "Confira a variante e a etapa da build de foco antes de aplicar. A IA pode simular uma sequência de equipamentos.",
-    "Registre saldo, metas e rendimento dos farms por liga em Economia. Compartilhe os resumos com o MCP se quiser."
+    "Escolha a liga em Economia e Planejar compras. A lista usa o câmbio do jogo e permite informar outra liga manualmente.",
+    "Confira o saldo, a meta de compra e o efeito de cada lançamento antes de salvar.",
+    "Registre o valor total do loot ou informe quantidade e preço unitário. Veja o resultado líquido e o rendimento por hora de cada farm."
   ]
 }

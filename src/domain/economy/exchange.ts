@@ -114,7 +114,7 @@ export function exchangeReader(request: typeof fetch = fetch, now = Date.now) {
     }
   }
 
-  return async function getQuote(input: QuoteQuery): Promise<Quote> {
+  async function getQuote(input: QuoteQuery): Promise<Quote> {
     const { league, from, to, hour } = querySchema.parse(input);
     const current = Math.floor(now() / 3_600_000) * hourSeconds;
     const start = hour ?? current - hourSeconds;
@@ -155,7 +155,18 @@ export function exchangeReader(request: typeof fetch = fetch, now = Date.now) {
       return { ...base, reason: error instanceof ExchangeError
         ? error.message : "Exchange data unavailable. Check connectivity or enter a manual rate." };
     }
-  };
+  }
+
+  async function leagues() {
+    const start = Math.floor(now() / 3_600_000) * hourSeconds - hourSeconds;
+    const digest = await fetchHour(start);
+    if (digest.next_change_id === start) return [];
+    return [...new Set(digest.markets.map(row => row.league))].sort();
+  }
+
+  return Object.assign(getQuote, { leagues });
 }
 
-export const getQuote = exchangeReader();
+const exchange = exchangeReader();
+export const getQuote: (input: QuoteQuery) => Promise<Quote> = exchange;
+export const getMarketLeagues = exchange.leagues;

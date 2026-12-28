@@ -34,6 +34,7 @@ test("PoE2 historical volume, direction, units, age, league isolation and shared
     read({ ...query, hour: undefined }),
     read({ ...query, from: to, to: from }),
   ]);
+  assert.deepEqual(await read.leagues(), [query.league, "Early Access"]);
   assert.equal(forward.status, "available");
   assert.equal(forward.stale, false);
   assert.equal(forward.rate, 43140 / 1095);
