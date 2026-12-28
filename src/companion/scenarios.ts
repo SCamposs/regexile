@@ -1,3 +1,6 @@
+import type {PassivePlan} from "./passive-plan";
+import {modes} from "./transition";
+import type {PassiveIndex} from "../domain/pob/passive-data";
 import { z } from "zod";
 import { parsePob, type PobBuild, type PobSwap } from "../domain/pob";
 import { child, elements, readPob, serialize, type Xml } from "../domain/pob/xml";
@@ -39,15 +42,28 @@ function ensure(parent:Xml,name:string) {
   return created;
 }
 
-export function passiveScenario(build:PobBuild,nodes:number[],attributes:{nodeId:number;attribute:string}[]) {
+export function passiveScenario(build:PobBuild,nodes:number[],attributes:{nodeId:number;attribute:string}[],edits:PassivePlan["edits"]=[]) {
   const {root}=readPob(build.original);
   const spec=elements(child(root,"Tree"),"Spec")[Number(build.active.treeId)-1];
-  if(!spec || !nodes.length) throw new CharacterError("Nenhum ponto novo para simular.");
-  spec.attrs.nodes=[spec.attrs.nodes,...nodes].filter(Boolean).join(",");
-  if(attributes.length){
+  if(!spec || (!nodes.length&&!edits.length)) throw new CharacterError("Nenhuma alteração para simular.");
+  const removed=new Set(edits.filter(e=>e.action==="remove").map(e=>e.nodeId));
+  const keep=(raw:string|undefined,exclude:Set<number>)=>(raw??"").split(",").filter(id=>id&&!exclude.has(Number(id)));
+  spec.attrs.nodes=[...keep(spec.attrs.nodes,removed),...nodes].join(",");
+  const moved=edits.filter(e=>modes[e.action]!==undefined);
+  const reset=new Set([...removed,...moved.map(e=>e.nodeId)]);
+  for(const set of [1,2,3]){
+    const name="WeaponSet"+set;
+    const add=moved.filter(e=>modes[e.action]===set).map(e=>e.nodeId);
+    const group=add.length?ensure(spec,name):child(spec,name);
+    if(group)group.attrs.nodes=[...keep(group.attrs.nodes,reset),...add].join(",");
+  }
+  const overrides=child(spec,"Overrides");
+  if(overrides)overrides.content=overrides.content.filter(e=>typeof e==="string"||!removed.has(Number(e.attrs.nodeId)));
+  attributes=[...attributes,...edits.filter(e=>e.action!=="remove"&&modes[e.action]===undefined).map(e=>({nodeId:e.nodeId,attribute:e.action}))];
+  if(attributes.length||removed.size){
     const attrs=ensure(ensure(spec,"Overrides"),"AttributeOverride").attrs;
     for(const [key,name] of [["strNodes","Strength"],["intNodes","Intelligence"],["dexNodes","Dexterity"]]){
-      const old=(attrs[key]??"").split(",").filter(id=>id && !nodes.includes(Number(id)));
+      const old=keep(attrs[key],new Set([...removed,...nodes,...attributes.map(a=>a.nodeId)]));
       attrs[key]=[...old,...attributes.filter(a=>a.attribute===name).map(a=>a.nodeId)].join(",");
     }
   }
@@ -81,4 +97,19 @@ export async function evaluateScenario(selection:Selection,signal:AbortSignal,sw
   return {skill:first.baseline.skill,before,after,delta,engine:first.engine.version,
     partialSlots:[...new Set([...(first.unmodelledSlots??[]),...(second.unmodelledSlots??[])])],
     limitations:[...new Set([first.limitations,second.limitations])],saved:false};
+}
+
+export async function measureTransition(selection:Selection,graph:PassiveIndex,
+  plan:Pick<PassivePlan,"priorities"|"attributes"|"edits">,signal:AbortSignal){
+  const nodes=plan.priorities.flatMap(p=>p.path.slice(1));
+  const attributes=plan.attributes??[];
+  if(nodes.some(id=>graph.byId.get(id)?.isAttribute&&!attributes.some(a=>a.nodeId===id)))
+    throw new CharacterError("Informe travelAttribute ou o atributo de cada ponto da rota.");
+  const scenario=scenarioSelection(passiveScenario(selection.build,nodes,attributes,plan.edits),selection);
+  const measured=await evaluateScenario(selection,signal,[],scenario);
+  const {after}=measured;
+  const unmet=["Str","Dex","Int"].filter(k=>!Number.isFinite(after[k])||
+    !Number.isFinite(after["Req"+k])||after[k]<after["Req"+k]);
+  if(after.SpiritUnreserved<0)unmet.push("Spirit");
+  return {nodes,attributes,unmet,...measured};
 }

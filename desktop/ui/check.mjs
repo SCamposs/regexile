@@ -90,6 +90,7 @@ try {
       const importedAt=state.active.reference.capturedAt;
       state={...state,active:{...state.active,focus:{source:"pob",label:"Foco de teste",treeVersion:"1_0",
         nodes:[1140,15507,48401,35987,19470],weaponNodes:[],skills:[],equipment:[]}},passivePlan:{
+        edits:[{nodeId:13828,action:"remove",reason:"Recuperar um ponto.",from:0}],
         strategy:"focus",focusLevel:null,importedAt,createdAt:importedAt,points:4,attributes:[{nodeId:15507,attribute:"Intelligence"}],priorities:[
           {nodeId:35987,path:[1140,15507,48401,35987],points:3,reason:"Mobilidade e defesa na primeira etapa."},
           {nodeId:19470,path:[35987,19470],points:1,reason:"Finalize o grupo após Blur."},
@@ -621,7 +622,7 @@ try {
   await page.setViewportSize({width:1280,height:1000});
   await page.evaluate(()=>window.mockPlanUpdate());
   await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor();
-  const focusSwitch=page.getByRole("switch",{name:"Comparar com o foco"});
+  const focusSwitch=page.getByRole("radio",{name:"Build foco",exact:true});
   assert.equal(await focusSwitch.getAttribute("aria-checked"),"false");
   assert.equal(await page.getByText("1 fora do foco",{exact:true}).count(),0);
   await focusSwitch.click();
@@ -631,6 +632,14 @@ try {
   await page.getByText("Mobilidade e defesa na primeira etapa.").waitFor();
   const plannedTree=page.getByRole("region",{name:"Árvore de passivas"});
   await plannedTree.screenshot({path:resolve(out,"build-tree-plan.png")});
+  await plannedTree.locator('[data-edit="remove"]').click();
+  await plannedTree.locator(".build-tree-inspector").getByText(/Compartilhado · #13828/).waitFor();
+  await plannedTree.screenshot({path:resolve(out,"build-tree-transition.png")});
+  await page.getByRole("radio",{name:"Resultado previsto"}).click();
+  await plannedTree.locator(".build-tree-inspector").getByText(/Não alocado · #13828/).waitFor();
+  await page.getByRole("radio",{name:"Atual",exact:true}).click();
+  await plannedTree.locator(".build-tree-inspector").getByText(/Compartilhado · #13828/).waitFor();
+  await page.getByRole("button",{name:/Blur.*3 pontos/}).click();
   await page.getByRole("button",{name:"Próxima prioridade"}).click();
   await page.getByText("Finalize o grupo após Blur.").waitFor();
   await page.getByRole("button",{name:/Retomar no 1/}).click();
@@ -648,7 +657,7 @@ try {
   assert.deepEqual(planAxe.violations.map(issue=>issue.id),[]);
   await page.setViewportSize({width:390,height:670});
   assert.equal(await viewport.evaluate(view=>view.scrollWidth<=view.clientWidth),true);
-  await focusSwitch.click();
+  await page.getByRole("radio",{name:"Atual",exact:true}).click();
   await page.getByText("1 fora do foco",{exact:true}).waitFor({state:"hidden"});
   await page.getByRole("button",{name:"Retirar plano"}).click();
   await page.getByText("Caminhos verificados. Ganhos não simulados.").waitFor({state:"hidden"});

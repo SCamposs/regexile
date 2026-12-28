@@ -1,6 +1,8 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { Switch } from "@base-ui/react/switch";
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
+import { attributeMap, projectedAllocation, transitionProgress, type Action } from "../../src/companion/transition";
 import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
@@ -61,6 +63,7 @@ type Display = {
   priority?: number;
   focus?: ReturnType<typeof compareFocusTree>;
   target: ReadonlyMap<number, number>;
+  edits: ReadonlyMap<number,Action>;
   planned: boolean;
   completed: ReadonlySet<number>;
   attributes: ReadonlyMap<number,string>;
@@ -75,7 +78,8 @@ const maxSearchResults = 24;
 const emptyRecommendations: readonly TreeRecommendation[] = [];
 const cap = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const connectorKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
-const colors = { plan:"#dbb9ff", simulation:"#8be0cc", target:"#9bbdff", outside:"#e19b94", reassign:"#ebc49a" };
+const actionLabel:Record<Action,string>={remove:"Remover",Strength:"Força",Intelligence:"Inteligência",Dexterity:"Destreza",shared:"Compartilhado",set1:"Conjunto 1",set2:"Conjunto 2",set3:"Conjunto 3"};
+const colors = { remove:"#ff847e", plan:"#dbb9ff", simulation:"#8be0cc", target:"#9bbdff", outside:"#e19b94", reassign:"#ebc49a" };
 
 function bounds(nodes: readonly Passive[]): Box {
   return nodes.reduce((box, node) => ({
@@ -147,15 +151,19 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
   ctx.lineCap = "round";
   const focus = ui.focus;
   const edgeStyle = (a: Passive,b: Passive) => {
+    if (ui.allocated.has(a.id)&&ui.allocated.has(b.id)){
+      const edit=ui.edits.get(a.id)??ui.edits.get(b.id);
+      if(edit)return edit==="remove"?"remove":"reassign";
+    }
     if (active(a.id) && active(b.id)) return focus && (focus.outside.has(a.id) || focus.outside.has(b.id)) ? "outside" : "allocated";
     if (focus && ui.target.has(a.id) && ui.target.has(b.id) &&
         (focus.missing.has(a.id) || focus.missing.has(b.id) || focus.reassigned.has(a.id) || focus.reassigned.has(b.id))) return "target";
     return "base";
   };
-  for (const style of ["base", "allocated", "target", "outside"] as const) {
+  for (const style of ["base", "allocated", "target", "outside","remove","reassign"] as const) {
     ctx.strokeStyle = style==="base" ? "#3b414c" : style==="allocated" ? "#c9a85e" : colors[style];
     ctx.lineWidth = style==="base" ? .75 : 2.1;
-    ctx.setLineDash(style==="outside" ? [2,5] : []);
+    ctx.setLineDash(style==="outside" ? [2,5] : style==="remove"?[6,5]:style==="reassign"?[9,4]:[]);
     ctx.beginPath();
     for (const [a, b] of ui.graph.edges) {
       if ((visible(a) || visible(b)) && edgeStyle(a,b)===style) trace(a, b);
@@ -209,10 +217,28 @@ function draw(canvas: HTMLCanvasElement, ui: Display, view: View, texture: HTMLI
     ctx.stroke();
     ctx.setLineDash([]);
 
+    const edit=ui.edits.get(node.id);
+    if(edit){
+      const remove=edit==="remove";
+      const ink=remove?colors.remove:colors.reassign;
+      ring(r+4);
+      ctx.strokeStyle=ink;
+      ctx.lineWidth=2.25;
+      ctx.setLineDash(remove?[4,3]:[8,3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const badge=Math.max(5,Math.min(9,r*.65));
+      const bx=cx+r*.78,by=cy-r*.78;
+      ctx.beginPath();ctx.arc(bx,by,badge,0,2*Math.PI);ctx.fillStyle=ink;ctx.fill();
+      ctx.strokeStyle="#180f12";ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(bx-badge*.48,by);ctx.lineTo(bx+badge*.48,by);
+      if(!remove){ctx.lineTo(bx,by-badge*.45);ctx.moveTo(bx+badge*.48,by);ctx.lineTo(bx,by+badge*.45);}
+      ctx.stroke();
+    }
     const rank = ui.recommendations.get(node.id);
     const completed = ui.completed.has(node.id);
     if (rank || path.has(node.id) || node.id === ui.selected) {
-      ring(r + (rank || node.id === ui.selected ? 5 : 2.4));
+      ring(r + (edit?9:rank || node.id === ui.selected ? 5 : 2.4));
       ctx.strokeStyle = completed ? "#a898bd" : rank ? pathColor : node.id === ui.selected ? "#fff1c7" : pathColor;
       ctx.lineWidth = rank || node.id === ui.selected ? 2 : 1;
       if (rank && !nearby(rank) && !path.has(node.id)) ctx.globalAlpha=.42;
@@ -400,6 +426,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
     }}>
       <NodeIcon node={hovered.node} />
       <div><strong>{hovered.node.name}</strong>
+        {display.edits.has(hovered.node.id)&&<p>Plano · {actionLabel[display.edits.get(hovered.node.id)!]}</p>}
         {display.attributes.has(hovered.node.id) && <p className="build-tree-attribute">{display.planned?"Plano":"Simulação"} · {display.attributes.get(hovered.node.id)}</p>}
         {hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
     </div>}
@@ -449,7 +476,15 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
   },[]);
   const sidebarId=useId();
   const [limit, setLimit] = useState(maxSearchResults);
-  const [showFocus,setShowFocus] = useState(false);
+  const [screen,setScreen]=useState<string>();
+  const progress=useMemo(()=>plan?transitionProgress(plan,owned,attributeMap(tree)):undefined,[plan,owned,tree]);
+  const predicted=useMemo(()=>plan?projectedAllocation(plan,owned):owned,[plan,owned]);
+  const mode=screen==="focus"&&focus?"focus":screen==="current"?"current":plan&&!plan.stale?screen==="result"?"result":"plan":"current";
+  const showFocus=mode==="focus";
+  const showingRoutes=mode==="plan"||(!plan&&mode==="current");
+  const edits=useMemo(()=>new Map((mode==="plan"?progress?.steps:[])?.filter(e=>!e.done).map(e=>[e.nodeId,e.action])),[mode,progress]);
+  const visibleAllocation=mode==="result"?predicted:owned;
+  const selectedEdit=progress?.steps.find(s=>s.nodeId===selected);
   const [stage,setStage] = useState<number>();
   const focusLevel = stage ?? plan?.focusLevel ?? level;
   const visible = useMemo(()=>new Set(graph.nodes.filter(node=>node.type!=="Class start"&&node.type!=="Ascendancy"&&!node.isFreeAllocate).map(node=>node.id)),[graph]);
@@ -495,18 +530,37 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
   const attributes = useMemo(()=>{
     const values = new Map<number,string>();
     for (const item of plan?.attributes ?? []) values.set(item.nodeId,travelLabels[item.attribute]);
+    for (const edit of plan?.edits??[]) {
+      if(edit.action==="Strength"||edit.action==="Dexterity"||edit.action==="Intelligence")
+        values.set(edit.nodeId,travelLabels[edit.action]);
+    }
     if (!plan && travelAttribute) {
       for (const item of simulated) for (const id of item.attributes ?? []) values.set(id,travelLabels[travelAttribute]);
     }
     return values;
   },[plan,simulated,travelAttribute]);
-  const display = useMemo(() => ({ graph, allocated: owned, weaponSet, recommendations: ranks, path: route?.path ?? [], selected,
-    target, focus:difference, priority:routeIndex>=0 ? routeIndex+1 : undefined, planned:!!plan, completed, attributes }),[graph, owned, weaponSet, ranks, route, selected, target, difference, plan, completed, attributes, routeIndex]);
+  const display = useMemo<Display>(() => ({ graph, allocated:visibleAllocation, weaponSet, edits,
+    recommendations:showingRoutes?ranks:new Map(), path:showingRoutes?route?.path??[]:[],selected,
+    target, focus:difference, priority:routeIndex>=0 ? routeIndex+1 : undefined, planned:!!plan, completed, attributes:showingRoutes||mode==="result"?attributes:new Map() }),[graph,visibleAllocation,edits,showingRoutes,mode, weaponSet, ranks, route, selected, target, difference, plan, completed, attributes, routeIndex]);
   const matches = useMemo(() => query.trim() ? searchPassives(graph, owned, null, weaponSet, "all", query) : [],
     [graph, owned, query, weaponSet]);
   const selectedNodes = route?.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value)) ?? [];
 
+  const motion=useRef(0);
+  useEffect(()=>()=>cancelAnimationFrame(motion.current),[]);
+  function glide(next:View){
+    cancelAnimationFrame(motion.current);
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return move(next);
+    const start=performance.now();
+    const frame=(now:number)=>{
+      const f=1-Math.pow(1-Math.min(1,(now-start)/220),3);
+      setView({x:view.x+(next.x-view.x)*f,y:view.y+(next.y-view.y)*f,scale:view.scale+(next.scale-view.scale)*f});
+      if(f<1)motion.current=requestAnimationFrame(frame);
+    };
+    motion.current=requestAnimationFrame(frame);
+  }
   function move(next: View) {
+    cancelAnimationFrame(motion.current);
     setView({ ...next, x: cap(next.x, world.minX, world.maxX), y: cap(next.y, world.minY, world.maxY) });
   }
   function revealMap(){
@@ -516,43 +570,49 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
   function focusRoute(item: TreeRecommendation) {
     const nodes = item.path.map(id => graph.byId.get(id)).filter((value): value is Passive => Boolean(value));
     if (!nodes.length) return;
+    if(plan)setScreen("plan");
     select(item.nodeId);
     setRoute(item.nodeId);
     const canvas = map.current?.querySelector("canvas");
-    move(fit(bounds(nodes), canvas?.clientWidth ?? 600, canvas?.clientHeight ?? 373, .17));
+    glide(fit(bounds(nodes), canvas?.clientWidth ?? 600, canvas?.clientHeight ?? 373, .17));
     revealMap();
   }
   function choose(id: number) {
     const recommendation = recommendations.find(item => item.nodeId === id);
-    if (recommendation) focusRoute(recommendation);
+    if (recommendation&&showingRoutes) focusRoute(recommendation);
     else { select(id); if (!route?.path.includes(id)) setRoute(undefined); }
   }
   function showNode(target: Passive) {
     choose(target.id);
-    if (!ranks.has(target.id)) move({ x: target.x, y: target.y, scale: Math.max(.12, view.scale) });
+    if (!showingRoutes||!ranks.has(target.id)) glide({ x: target.x, y: target.y, scale: Math.max(.12, view.scale) });
     revealMap();
   }
 
-  const allocation = owned.get(node.id);
+  const allocation = visibleAllocation.get(node.id);
   const allocationLabel = allocation === undefined ? "Não alocado" : node.isFreeAllocate ? "Alocação gratuita" : allocation === 0 ? "Compartilhado" : `Conjunto de armas ${allocation}`;
   const free = tree.nodes.filter(id=>graph.byId.get(id)?.isFreeAllocate).length;
   const missing = tree.nodes.filter(id => !graph.byId.has(id)).length;
 
   return <section className="build-tree" aria-label="Árvore de passivas" data-planned={!!plan}>
     <div className="build-tree-heading">
-      <div><h2>Árvore de passivas</h2><p>{owned.size} {owned.size === 1 ? "alocação" : "alocações"}{free > 0 && ` (incluindo ${free} ${free===1?"gratuita":"gratuitas"})`} · {weaponSet ? `Conjunto ${weaponSet}` : "Conjunto de armas não informado"}</p></div>
-      {focus && (canCompare || stageLevels.length>1) && <div className="build-tree-focus-controls">
+      <div><h2>Árvore de passivas</h2><p>{visibleAllocation.size} {visibleAllocation.size === 1 ? "alocação" : "alocações"}{free > 0 && ` (incluindo ${free} ${free===1?"gratuita":"gratuitas"})`} · {weaponSet ? `Conjunto ${weaponSet}` : "Conjunto de armas não informado"}</p></div>
+      {(plan||focus)&&<div className="build-tree-focus-controls">
+        <RadioGroup aria-label="Visualização da árvore" className="tree-views" value={mode} onValueChange={v=>setScreen(v)}>
+          {[["current","Atual"],["plan","Plano da IA"],["focus","Build foco"],["result","Resultado previsto"]].map(([value,label])=>
+            <Radio.Root key={value} className="tree-view" nativeButton render={<button type="button"/>} value={value}
+              disabled={value==="focus"?!focus:value!=="current"&&(!plan||!!plan.stale)}>{label}</Radio.Root>)}
+        </RadioGroup>
         {showFocus && stageLevels.length>1 && <ChoiceSelect label="Etapa do foco" value={focusLevel!==null?String(focusLevel):null}
           items={stageLevels} onChange={value=>setStage(Number(value))} />}
-        <label><Switch.Root className="mcp-switch" aria-label="Comparar com o foco" checked={showFocus} onCheckedChange={setShowFocus}>
-          <Switch.Thumb className="mcp-switch-thumb" />
-        </Switch.Root><span>Comparar com o foco</span></label>
       </div>}
     </div>
     {missing > 0 && <p className="build-tree-note">{missing} alocações não têm posição no mapa da versão 1.0.</p>}
     <div className="build-tree-legend" aria-label="Legenda da árvore">
           <span data-legend="allocated">Alocado</span>
-          {!!recommendations.length && <span data-legend="priority">{plan ? "Prioridade" : "Simulado"}</span>}
+          {mode==="result"&&<span>Projeção · sem alterar a build</span>}
+          {[...edits.values()].includes("remove")&&<span data-legend="remove">Remover</span>}
+          {[...edits.values()].some(v=>v!=="remove")&&<span data-legend="reassign">Realocar</span>}
+          {showingRoutes&&!!recommendations.length && <span data-legend="priority">{plan ? "Prioridade" : "Simulado"}</span>}
           {difference && <>
             <span data-legend="target">{difference.missing.size} a pegar</span>
             <span data-legend="outside">{difference.outside.size} fora do foco</span>
@@ -565,7 +625,7 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
         <TreeCanvas display={display} view={view} move={move} choose={choose}
           fitTree={(w, h) => move(fit(world, w, h))}
           fitSelection={(w, h) => move(fit(bounds(selectedNodes.length ? selectedNodes : [node]), w, h, .17))} />
-        {route && <div className="build-tree-route-detail">
+        {showingRoutes&&route && <div className="build-tree-route-detail">
           <h3>Caminho selecionado</h3>
           {route.reason && <p>{route.reason}</p>}
           <ol className="build-tree-steps" aria-label="Etapas do caminho">
@@ -588,7 +648,9 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
         <div className="build-tree-inspector" aria-live="polite">
           <NodeIcon node={node} />
           <div><h3>{node.name}</h3><p>{allocationLabel} · #{node.id}</p>
-            {attributes.has(node.id) && <p className="build-tree-attribute">{plan?"Plano":"Simulação"} · {attributes.get(node.id)}</p>}
+            {selectedEdit&&(mode==="plan"||mode==="result")&&<p className="tree-decision" data-action={selectedEdit.action}>
+              {actionLabel[selectedEdit.action]} · {selectedEdit.reason}</p>}
+            {(showingRoutes||mode==="result")&&attributes.has(node.id) && <p className="build-tree-attribute">{plan?"Plano":"Simulação"} · {attributes.get(node.id)}</p>}
             {difference?.missing.has(node.id) && <p>Falta alocar para seguir o foco.</p>}
             {difference?.outside.has(node.id) && <p>Alocado fora do foco selecionado.</p>}
             {difference?.reassigned.has(node.id) && <p>O foco usa outra alocação de conjunto de armas.</p>}
@@ -612,27 +674,65 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
         {query.trim() && <div className="build-tree-search-results" role="group" aria-label="Resultados de passivas">
           {matches.length === 0 && <p role="status">Nenhuma passiva encontrada.</p>}
           {matches.slice(0, limit).map(item => <Button type="button" key={item.id} aria-pressed={item.id === selected} onClick={() => showNode(item)}>
-            <NodeIcon node={item} /><span><strong>{item.name}</strong><small>#{item.id}{owned.has(item.id) ? " · Alocado" : ""}</small></span>
+            <NodeIcon node={item} /><span><strong>{item.name}</strong><small>#{item.id}{visibleAllocation.has(item.id) ? " · Alocado" : ""}</small></span>
           </Button>)}
           {matches.length > limit && <Button className="action" type="button" onClick={() => setLimit(limit + maxSearchResults)}>Mostrar mais</Button>}
         </div>}
         <div className="build-tree-sidebar-head">
-          <h3>{plan ? "Prioridades" : "Próximos pontos"}</h3>
+          <h3>{plan ? mode==="result"?"Impacto previsto":"Plano de transição" : "Próximos pontos"}</h3>
           {requestRecommendations && <Button className="action" type="button" disabled={busy} onClick={requestRecommendations}>Recalcular</Button>}
         </div>
-        {plan && <p className="build-tree-plan-summary">{plan.strategy==="focus" ? `Seguindo o foco${plan.focusLevel ? ` · nível ${plan.focusLevel}` : ""}` : "Plano independente"}
-          <strong>{spent}/{plan.points} pts</strong></p>}
-        {plan && <div className="build-tree-plan-progress" role="progressbar" aria-label="Pontos do plano alocados"
+        {plan?.stale&&<p role="status" className="build-tree-note">A árvore mudou fora do plano. Peça uma nova avaliação antes de prosseguir.</p>}
+        {plan && progress && !plan.stale && <>
+        <p className="build-tree-plan-summary">{plan.strategy==="focus" ? `Seguindo o foco${plan.focusLevel ? ` · nível ${plan.focusLevel}` : ""}` : "Plano independente"}
+          <strong>{progress.complete?"Concluído":plan.points?spent+"/"+plan.points+" pts":progress.steps.filter(s=>s.done).length+"/"+progress.steps.length+" etapas"}</strong></p>
+        {plan.points>0 && <div className="build-tree-plan-progress" role="progressbar" aria-label="Pontos do plano alocados"
           aria-valuenow={spent} aria-valuemin={0} aria-valuemax={plan.points}><span style={{inlineSize:`${spent / plan.points * 100}%`}} /></div>}
-        {plan && <p className="build-tree-note">Caminhos verificados. Ganhos não simulados.</p>}
+        {mode==="result"&&plan.impact?<div className="tree-impact">
+          <strong>{plan.impact.skill} · PoB2</strong>
+          <dl>{Object.entries(statsLabels).map(([key,label])=>{
+            const value=plan.impact?.delta[key];
+            return value?<div key={key}><dt>{label}</dt><dd data-loss={value<0}>{formatter.format(value)}</dd></div>:null;
+          })}</dl>
+          {!Object.keys(statsLabels).some(k=>plan.impact?.delta[k])&&<small>Sem alteração nas métricas exibidas.</small>}
+          {plan.impact.partial&&<small>Resultado parcial. Há modificadores não modelados.</small>}
+          <small>Comparação final com a configuração simulada. Confira os requisitos entre etapas.</small>
+        </div>:!plan.impact&&<p className="build-tree-note">Caminhos verificados. Ganhos não simulados.</p>}
+        {!!progress.steps.length&&mode!=="result"&&<>
+          <div className="tree-balance">
+            <span>Recuperar<b>{progress.refunds}</b></span><span>Investir<b>{progress.required}</b></span>
+            <span>{progress.net<0?"Sobram":"Adicionais"}<b>{Math.abs(progress.net)}</b></span>
+          </div>
+          <small className="build-tree-note">Pontos comuns pendentes, sem descontar pontos livres.</small>
+          {progress.pools.slice(1).filter(p=>p.required||p.refunds).map(p=>
+            <small className="build-tree-note" key={p.set}>Conjunto {p.set} · {p.refunds} a recuperar · {p.required} a investir</small>)}
+          <ol className="build-tree-routes tree-edits" aria-label="Alterações em ordem">
+            {progress.steps.map(({nodeId,reason,action,previous,done},i)=>{
+              const target=graph.byId.get(nodeId);
+              return <li key={nodeId}><Button data-edit={action} data-done={done} aria-pressed={selected===nodeId&&mode==="plan"}
+                disabled={!target} onClick={()=>{
+                  if(!target)return;
+                  setScreen("plan");setRoute(undefined);select(nodeId);
+                  glide({x:target.x,y:target.y,scale:Math.max(.14,view.scale)});revealMap();
+                }}>
+                <span className="build-tree-rank">{done?"✓":action==="remove"?"−":"→"}</span>
+                <span><strong>{i+1}. {action==="remove"?"Remover":"Realocar"} · {target?.name??"#"+nodeId}</strong>
+                  <small>{done?"Concluído":action==="remove"?reason:(previous?travelLabels[previous]+" → ":"")+actionLabel[action]+" · "+reason}</small>
+                </span>
+              </Button></li>;
+            })}
+          </ol>
+          {plan.points>0&&<h4>Depois, aloque</h4>}
+        </>}
+        </>}
         {status && <p role="status" className="build-tree-note">{status}</p>}
-        {recommendations.length>1 && <div className="build-tree-nav" role="group" aria-label="Navegar pelas prioridades">
+        {!plan?.stale&&mode!=="result"&&recommendations.length>1 && <div className="build-tree-nav" role="group" aria-label="Navegar pelas prioridades">
           <Button className="action" aria-label="Prioridade anterior" disabled={routeIndex<=0} onClick={()=>focusRoute(recommendations[routeIndex-1])}><ChevronLeft size={16}/></Button>
           {!plan ? <span>{routeIndex<0 ? "Simulações" : (routeIndex+1)+" de "+recommendations.length}</span> : pending ? <Button className="action" onClick={()=>focusRoute(pending)}>Retomar no {ranks.get(pending.nodeId)}º</Button> :
-            <span>Plano concluído</span>}
+            <span>{progress?.complete?"Plano concluído":"Alocações concluídas"}</span>}
           <Button className="action" aria-label="Próxima prioridade" disabled={routeIndex===recommendations.length-1} onClick={()=>focusRoute(recommendations[routeIndex+1])}><ChevronRight size={16}/></Button>
         </div>}
-        {recommendations.length > 0 && <ol className="build-tree-routes" ref={list}>
+        {!plan?.stale&&mode!=="result"&&recommendations.length > 0 && <ol className="build-tree-routes" ref={list}>
           {recommendations.map((item, index) => {
             const target = graph.byId.get(item.nodeId);
             const gain = item.percent ?? item.dpsPercent;

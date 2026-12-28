@@ -74,6 +74,10 @@ Ative **Ajustes → Sugestões na árvore** para receber um plano do Codex ou do
 
 Para escolher destinos, envie `priorities` com os IDs e motivos. Para reproduzir um arquivo, passe `exactNodeIds` na ordem de aquisição, sem a origem, ascendência ou recompensas gratuitas. Pontos compartilhados já presentes são descontados. A rota é recusada se faltar uma conexão. Use `attributes` para indicar Força, Destreza ou Inteligência em cada nó de atributo e prioridades opcionais para destacar etapas.
 
+Para propor uma transição, use `edits` em ordem de execução antes das prioridades. Cada etapa recebe `nodeId`, `reason` e uma ação em `action` (`remove`, `shared`, `set1`, `set2`, `set3`, `Strength`, `Dexterity` ou `Intelligence`). Para apenas remover ou realocar, use `pointBudget` zero. A prévia separa os saldos comuns e de cada conjunto. A publicação com edições exige simulação do resultado final no PoB2. Verifique os requisitos nas etapas intermediárias. O Companion recusa rotas desconectadas e edições em encaixes ocupados.
+
+Na árvore, **Atual** mostra a importação. **Plano da IA** distingue remoções em vermelho com sinal de menos, realocações em âmbar e prioridades numeradas. **Build foco** compara com o guia sem sugerir remoções automaticamente. **Resultado previsto** projeta a configuração final. Reimporte o personagem e consulte `get_build_context.passiveTransition` para acompanhar etapas e pontos restantes. Recalcule o plano se estiver desatualizado. Nenhuma sugestão altera o jogo ou o arquivo do PoB2.
+
 Em simulações de passivas, `travelAttribute` escolhe o atributo de viagem. Ao comparar equipamento, repita o `skillKey` da análise para manter a habilidade.
 
 Use `analysis.skills[].id` para escolher um grupo e `analysis.effects[].skillKey` para simular uma habilidade específica desse grupo em `analyze_current_build` ou `simulate_gear_swap`. Cada efeito lista seus próprios suportes. Os números e as rotas se referem ao efeito selecionado. Não some DPS de efeitos disparados sem verificar a frequência dos disparos.

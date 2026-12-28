@@ -204,3 +204,27 @@
   .build-tree-grid[data-collapsed=true] .tree-dock { order:0; }
   .build-tree-map canvas { height:clamp(240px,46vh,510px); }
 }
+.tree-views {display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--surface-primary); border:1px solid var(--border-default); border-radius:7px;}
+.tree-view {min-height:34px; border:0; border-radius:4px; padding:6px 12px; color:var(--text-secondary); font-size:.83rem; background:none;}
+.tree-view:hover:not(:disabled) {background:var(--surface-secondary);color:var(--text-primary);}
+.tree-view[data-checked] {color:var(--gold-bright);background:color-mix(in srgb,var(--gold) 12%,transparent);}
+.tree-view:disabled {opacity:.48;}
+.build-tree-legend [data-legend="remove"]::before {content:"−";color:#ff847e;border:1px dashed currentColor;width:13px;height:13px;display:grid;place-content:center;font-weight:700;}
+.tree-balance {display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-block:1px solid var(--border-default);padding:12px 0;}
+.tree-balance span {display:grid;gap:4px;font-size:.76rem;color:var(--text-secondary);}
+.tree-balance b {font-size:1.1rem;color:var(--text-primary);font-variant-numeric:tabular-nums;}
+.tree-balance span:last-child b {color:var(--gold-bright);}
+.tree-edits {max-height:13.5rem;}
+.build-tree[data-planned="true"] .tree-edits .build-tree-rank {color:#ebc49a;background:#332820;border-color:currentColor;}
+ .build-tree[data-planned="true"] .tree-edits [data-edit="remove"] .build-tree-rank,.tree-impact [data-loss="true"],.build-tree .tree-decision[data-action="remove"] {color:#ff9b93;}
+.build-tree[data-planned="true"] .tree-edits [data-done="true"] .build-tree-rank {color:#8be0cc;background:#173333;}
+.tree-impact {display:grid;gap:12px;}
+.tree-impact dl {display:grid;gap:7px;margin:0;}
+.tree-impact dl div {display:flex;justify-content:space-between;gap:6px;}
+.tree-impact dd {margin:0;color:#8be0cc;font-variant-numeric:tabular-nums;}
+.tree-impact small {color:var(--text-secondary);}
+@container character-tree (max-width: 520px) {
+  .build-tree-focus-controls,.tree-views {width:100%;}
+  .tree-views {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .tree-view {padding-inline:4px;min-height:40px;}
+}

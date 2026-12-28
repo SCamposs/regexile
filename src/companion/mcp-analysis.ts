@@ -3,14 +3,15 @@ import {coin,leagueName,summarize} from "./ledger";
 import {readLedger} from "./character-state";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type PassiveIndex } from "../domain/pob/passive-data";
+import {attributeMap,transitionProgress} from "./transition";
+import { allocations, type PassiveIndex } from "../domain/pob/passive-data";
 import { gameName, itemSummary } from "./sheet-items";
 import { CharacterError, readCollection, readBuildSnapshot, type analysisAccess } from "./character-state";
 import { selectSkill } from "./build-analysis";
 import { compareFocusTree, focusTreeAllocations } from "./focus-tree";
 import { inspectableItems, installedRunes, itemDetails } from "./item-details";
 import { passivePlanInput, routePassivePlan } from "./passive-plan";
-import { evaluateScenario, gemInput, gemScenario, metric, passiveScenario, scenarioSelection, swapInput } from "./scenarios";
+import { evaluateScenario, gemInput, gemScenario, metric, measureTransition, scenarioSelection, swapInput } from "./scenarios";
 import { buildHistory } from "./history";
 import { compareGear, prioritySlots } from "./gear-plan";
 import { gearGuidance } from "./gear-focus";
@@ -71,7 +72,11 @@ export function registerAnalysis(server:McpServer,remote:boolean,access:()=>Prom
       return /^(?:true|false|-?\d{1,10}(?:\.\d{1,10})?|EFFECTIVE|BUFFED|UNBUFFED|Pinnacle|Boss|Guardian|Normal|Rare|Unique)$/.test(v??"")?[{name:i.name,value:v}]:[];
     })??[];
     const {focusGear:targets=[],priorities}=await gearGuidance(b,snapshot.profileId,snapshot.effectiveRevision);
-    return {level:b.level,class:gameName(b.className),ascendancy:gameName(b.ascendancy),active:b.active,importedAt:snapshot.importedAt,
+    const tree=b.trees.find(t=>t.id===b.active.treeId);
+    const saved=snapshot.passivePlan;
+    return {passiveTransition:saved?{strategy:saved.strategy,stale:!!saved.stale,
+      ...transitionProgress(saved,allocations(tree),attributeMap(tree)),priorities:saved.priorities}:null,
+      level:b.level,class:gameName(b.className),ascendancy:gameName(b.ascendancy),active:b.active,importedAt:snapshot.importedAt,
       canPublishGear:snapshot.canPublishGear,prioritySlots:prioritySlots(b,targets),gearPriorities:priorities,
       focusSlots:targets.map(({slot,status,gaps,requiredLevel})=>({slot,status,gaps,requiredLevel})),
       gearScope:"Reference match means identity or recognized fields, not equivalent rolls. Gaps use direct item stats only, treating unrecognized contributions as zero. Simulate swaps to measure final impact.",
@@ -156,22 +161,17 @@ export function registerAnalysis(server:McpServer,remote:boolean,access:()=>Prom
   },async(input,ctx)=>run(input.revision,input.skillKey,({selected,build})=>evaluateScenario(selected,ctx.mcpReq.signal,[],
     scenarioSelection(gemScenario(build,input.edits),selected)),true));
   server.registerTool("simulate_passive_plan",{
-    description:"Measure a connected shared passive route before publishing. Same input as preview_passive_plan plus skillKey and default travelAttribute. No allocation, saving or level change.",
+    description:"Measure the final passive tree after ordered edits and shared allocations. Check unmet gear/gem requirements before publishing. Same input as preview_passive_plan plus skillKey and default travelAttribute. No allocation, saving or level change.",
     inputSchema:passivePlanInput.extend({skillKey,travelAttribute:z.enum(["Strength","Dexterity","Intelligence"]).optional()}),annotations:read,
   },async(input,ctx)=>run(input.revision,input.skillKey,async({selected,build})=>{
     const {snapshot,graph,current,level}=await passives();
     const target=input.strategy==="focus"?focusTreeAllocations(snapshot.focus,input.focusLevel??level):undefined;
     if(target&&!target.size) throw new CharacterError("Sem passivas de referência nesta etapa.");
     let plan;
-    try { plan=routePassivePlan(graph,current,input,target); }catch(e){throw new CharacterError(e instanceof Error?e.message:"Rota inválida.");}
-    const nodes=plan.priorities.flatMap(p=>p.path.slice(1));
-    const attributes=nodes.filter(id=>graph.byId.get(id)?.isAttribute).map(nodeId=>{
-      const attribute=plan.attributes?.find(a=>a.nodeId===nodeId)?.attribute??input.travelAttribute;
-      if(!attribute) throw new CharacterError("Informe travelAttribute para os nós de atributo.");
-      return {nodeId,attribute};
-    });
-    const scenario=scenarioSelection(passiveScenario(build,nodes,attributes),selected);
-    return {nodes,attributes,...await evaluateScenario(selected,ctx.mcpReq.signal,[],scenario)};
+    if(snapshot.revision!==input.revision)throw new CharacterError("A referência mudou.");
+    try { plan=routePassivePlan(graph,current,input,target,build.trees.find(t=>t.id===build.active.treeId)); }
+    catch(e){throw new CharacterError(e instanceof Error?e.message:"Rota inválida.");}
+    return {edits:plan.edits,...await measureTransition(selected,graph,plan,ctx.mcpReq.signal)};
   },true));
   const collection=(s:Access)=>readCollection(s.profileId,s.effectiveRevision);
   server.registerTool("list_collected_items",{

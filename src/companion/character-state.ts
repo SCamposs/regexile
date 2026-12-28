@@ -337,12 +337,12 @@ export async function analysisAccess(remoteProfile?: string) {
   if (!granted || !active?.reference || !active.buildInput)
     throw new CharacterError("Ative o MCP no Companion e importe a build antes de analisar.");
   return { canPublishGear:state.gearGrant===active.id, canPublishPlan:state.passivePlanEnabled===true, revision:state.analysisRevision, profileId:active.id, importedAt:active.reference.capturedAt,
-    effectiveRevision:correctionState(active).revision, focus:active.focus };
+    effectiveRevision:correctionState(active).revision, focus:active.focus, passivePlan:active.passivePlan };
 }
 
 export async function savePassivePlan(expected:{profileId:string; importedAt:string; effectiveRevision:string; focus?:z.infer<typeof buildFocus>},
   plan:PassivePlan, remoteProfile?:string) {
-  for (const {reason} of plan.priorities) {
+  for (const {reason} of [...plan.priorities,...plan.edits??[]]) {
     try { checkSecrets(reason); }
     catch { throw new CharacterError("Remova informações privadas da sugestão."); }
   }
@@ -419,7 +419,7 @@ function putImport(active:z.infer<typeof profile>, input:string, now:string, art
       const previousBuild=parsePob(active.buildInput);
       const target=build.trees.find(tree=>tree.id===build.active.treeId);
       if(target?.version==="1_0" && previousBuild.className===build.className && previousBuild.ascendancy===build.ascendancy)
-        passivePlan=retainPassivePlan(active.passivePlan,allocations(target),now);
+        passivePlan=retainPassivePlan(active.passivePlan,allocations(target),now,target);
     }
     const equipment=effectiveEquipment(build);
     const previous=active.corrections;

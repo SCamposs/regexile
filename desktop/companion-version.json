@@ -1,8 +1,8 @@
 {
-  "version": "1.9.1",
+  "version": "1.10.0",
   "highlights": [
-    "Escolha a liga em Economia e Planejar compras. A lista usa o câmbio do jogo e permite informar outra liga manualmente.",
-    "Confira o saldo, a meta de compra e o efeito de cada lançamento antes de salvar.",
-    "Registre o valor total do loot ou informe quantidade e preço unitário. Veja o resultado líquido e o rendimento por hora de cada farm."
+    "Alterne entre a árvore atual, o plano da IA, a build de foco e o resultado previsto.",
+    "Veja quais passivas remover ou realocar antes de investir os próximos pontos. Cada mudança tem uma justificativa.",
+    "Compare ganhos e perdas do PoB2 e acompanhe o progresso do plano ao reimportar o personagem."
   ]
 }

@@ -1,3 +1,4 @@
+import { projectedAllocation, transitionProgress } from "../../src/companion/transition";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { indexPassives } from "../../src/domain/pob/passive-data";
@@ -74,4 +75,45 @@ test("exact plans retain acquisition order, attribute choices and branches witho
   assert.throws(()=>routePassivePlan(witch,new Map([...current,[2,1]]),input),/incompatível/);
   assert.throws(()=>routePassivePlan(witch,current,{...input,attributes:[{nodeId:1,attribute:"Strength"}]}),/atributo/);
   assert.deepEqual(routePassivePlan(witch,current,{priorities:[priority(109)],pointBudget:1}).priorities[0].path,[start,109]);
+});
+
+test("transition refunds leaves first, protects roots, and never routes back through a refund",()=>{
+  const owned=new Map([[1,0],[2,0],[3,0]]);
+  const remove=(nodeId:number)=>({...priority(nodeId),action:"remove" as const});
+  const input={priorities:[priority(4)],pointBudget:2,edits:[remove(3),remove(2)]};
+  assert.throws(()=>routePassivePlan(graph,owned,{...input,edits:[remove(2)]}),/desconecta/);
+  assert.throws(()=>routePassivePlan(graph,owned,{...input,edits:[remove(1)]}),/protegido/);
+  assert.throws(()=>routePassivePlan(graph,owned,input,owned),/foco/);
+  assert.throws(()=>routePassivePlan(graph,owned,{...input,exactNodeIds:[2,3,4]}));
+  const route=routePassivePlan(graph,owned,input);
+  assert.deepEqual(route.priorities[0].path,[1,5,4]);
+  const result=projectedAllocation(route,owned);
+  assert.deepEqual([...result],[[1,0],[5,0],[4,0]]);
+  assert.equal(owned.size,3);
+  const plan={...route,baseline:[4,8,12],strategy:"independent" as const,focusLevel:null,
+    importedAt:"2026-01-01T01:00:00Z",createdAt:"2026-01-01T01:00:01Z",impact:{skill:"Test",partial:false,delta:{Life:-20}}};
+  const partial=new Map([[1,0],[2,0],[5,0]]);
+  const next="2026-01-01T02:00:00Z";
+  const retained=retainPassivePlan(plan,partial,next)!;
+  assert.ok(retained&&!retained.stale&&!retained.impact);
+  const progress=transitionProgress(retained,partial,new Map());
+  assert.equal(progress.refunds,1);
+  assert.equal(progress.recovered,1);
+  assert.deepEqual(progress.routes[0].remaining,[4]);
+  assert.equal(transitionProgress(plan,result,new Map()).complete,true);
+  assert.equal(retainPassivePlan(plan,partial.set(7,0),next)?.stale,true);
+});
+
+test("weapon changes use separate budgets and preserve connectivity for all sets",()=>{
+  const owned=new Map([[1,0],[2,0],[3,2]]);
+  const input={priorities:[],pointBudget:0,edits:[{...priority(2),action:"set1" as const}]};
+  assert.throws(()=>routePassivePlan(graph,owned,input),/desconecta/);
+  assert.throws(()=>routePassivePlan(graph,owned,{...input,edits:[{...priority(3),action:"set3"}]}),/terceiro conjunto/);
+  const plan=routePassivePlan(graph,owned,{...input,edits:[{...priority(3),action:"set1"},...input.edits]});
+  const progress=transitionProgress(plan,owned,new Map());
+  assert.equal(progress.pools[1].required,2);
+  assert.equal(progress.pools[2].refunds,1);
+  assert.equal(progress.refunds,1);
+  assert.equal(progress.required,0);
+  assert.equal(transitionProgress(plan,projectedAllocation(plan,owned),new Map()).complete,true);
 });

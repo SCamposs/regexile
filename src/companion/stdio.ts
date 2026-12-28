@@ -1,3 +1,6 @@
+import {attributeMap,transitionProgress} from "./transition";
+import {measureTransition} from "./scenarios";
+import {selectSkill} from "./build-analysis";
 import { registerAnalysis } from "./mcp-analysis";
 import companion from "../../desktop/companion-version.json";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -52,7 +55,7 @@ function createServer() {
   }
   async function passiveContext() {
     const snapshot=await authorizedAnalysis();
-    const {input}=await readBuildSnapshot(snapshot.profileId,snapshot.importedAt,snapshot.effectiveRevision);
+    const {input,extendedCharms}=await readBuildSnapshot(snapshot.profileId,snapshot.importedAt,snapshot.effectiveRevision);
     const build=parsePob(input);
     const tree=build.trees.find(candidate=>candidate.id===build.active.treeId);
     if(tree?.version!=="1_0") throw new CharacterError("Importe uma árvore 1.0 antes de planejar passivas.");
@@ -65,7 +68,7 @@ function createServer() {
     }
     const current=allocations(tree);
     const graph=indexPassives(cachedMap!,current,build.className,build.ascendancy);
-    return {snapshot,graph,current,level:build.level};
+    return {snapshot,graph,current,tree,input,extendedCharms,level:build.level};
   }
   const server = new McpServer({ name: "regexile-companion", version: companion.version }, {
     instructions: remote
@@ -107,40 +110,50 @@ function createServer() {
     annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
   },async ({query,focusOnly,focusLevel,offset=0})=>{
     try {
-      const {snapshot,graph,current,level}=await passiveContext();
+      const {snapshot,graph,current,level,tree}=await passiveContext();
+      const attrs=attributeMap(tree);
       const target=focusTreeAllocations(snapshot.focus,focusLevel??level);
       const matches=searchPassives(graph,current,null,null,"all",query)
         .filter(node=>node.planEligible && (!focusOnly || (target.get(node.id)===0 && !current.has(node.id))));
       return textResult({revision:snapshot.revision,companionVersion:companion.version,canPublishPlan:snapshot.canPublishPlan,focusLevel:focusLevel??level,total:matches.length,
         nextOffset:matches.length>offset+24?offset+24:null,
         nodes:matches.slice(offset,offset+24).map(({id,name,type,stats,links,isAttribute})=>({id,name,type,stats,isAttribute,
-          links:links?.filter(link=>graph.byId.get(link)?.planEligible || current.has(link)),allocated:current.has(id),inFocus:target.has(id)}))});
+          links:links?.filter(link=>graph.byId.get(link)?.planEligible || current.has(link)),allocated:current.has(id),weaponSet:current.get(id),attribute:attrs.get(id),inFocus:target.has(id),focusSet:target.get(id)}))});
     } catch(error) { return failure(error); }
   });
-  const routeHelp="Supply priorities with reasons for automatic routes, or exactNodeIds in acquisition order (up to 120 shared nodes, no class start, quest rewards or ascendancy). Already shared points are skipped in exact mode. Optional priorities annotate exact milestones. Set attributes for travel nodes. Focus mode restricts the route to the selected stage. Costs are verified, not damage gains.";
+  const routeHelp="Supply priorities with reasons for automatic routes, or exactNodeIds in acquisition order (up to 120 shared nodes, no class start, quest rewards or ascendancy). Already shared points are skipped in exact mode. Optional priorities annotate exact milestones. Set attributes for travel nodes. Focus mode restricts the route to the selected stage. Optional edits execute first in array order, one per allocated node with reason. Actions: remove (leaves first), Strength/Dexterity/Intelligence for travel, shared/set1/set2/set3 for weapon assignments. Only remove explicitly chosen nodes, never infer removal from absence. pointBudget caps gross additions. Supply skillKey and travelAttribute for PoB. Publishing edits verifies final requirements, not intermediate gear or spare points.";
   for (const preview of [true,false]) server.registerTool(preview?"preview_passive_plan":"publish_passive_plan", {
     description:(preview ? "Check paths and costs without saving anything. " :
       "Draw the plan in the Companion only when requested and permitted. Never allocates points in game. ")+routeHelp,
     inputSchema:passivePlanInput,
     annotations:{readOnlyHint:preview,destructiveHint:false,idempotentHint:preview,openWorldHint:false},
-  },async input=>{
+  },async (input,ctx)=>{
     try {
-      const {snapshot,graph,current,level}=await passiveContext();
+      const {snapshot,graph,current,level,tree,input:xml,extendedCharms}=await passiveContext();
       if(snapshot.revision!==input.revision) throw new CharacterError("A referência mudou. Consulte a árvore novamente.");
       const focusLevel=input.strategy==="focus" && snapshot.focus?.source==="planner" ? input.focusLevel??level : null;
       const target=input.strategy==="focus" ? focusTreeAllocations(snapshot.focus,focusLevel) : undefined;
       if(target && !target.size) throw new CharacterError("O foco não tem passivas reconhecidas nesta etapa. Selecione outra etapa ou use o plano independente.");
       let routes;
-      try { routes=routePassivePlan(graph,current,input,target); }
+      try { routes=routePassivePlan(graph,current,input,target,tree); }
       catch(error) { throw new CharacterError(error instanceof Error ? error.message : "Não foi possível conectar as prioridades."); }
-      if (!preview && !routes.points) throw new CharacterError("Todos os pontos desta rota já estão alocados.");
-      const proposal={...routes,strategy:input.strategy,focusLevel};
-      const plan=preview ? proposal : await savePassivePlan(snapshot,{...proposal,
+      if (!preview && !routes.points&&!routes.edits?.length) throw new CharacterError("Todos os pontos desta rota já estão alocados.");
+      const progress=transitionProgress(routes,current,attributeMap(tree));
+      let impact;
+      if(!preview&&(routes.edits?.length||input.skillKey)){
+        if(!snapshot.canPublishPlan)throw new CharacterError("Autorize Sugestões na árvore em Ajustes.");
+        if(extendedCharms.length)throw new CharacterError("O motor não calcula os espaços adicionais de amuletos.");
+        const result=await measureTransition(selectSkill(xml,input.skillKey),graph,routes,ctx.mcpReq.signal);
+        if(result.unmet.length)throw new CharacterError("Requisitos não atendidos no resultado: "+result.unmet.join(", "));
+        impact={skill:result.skill,delta:result.delta,partial:!!result.partialSlots.length};
+      }
+      const proposal={...routes,strategy:input.strategy,focusLevel,impact};
+      const plan=preview ? proposal : await savePassivePlan(snapshot,{...proposal,baseline:[...current].map(([id,mode])=>id*4+mode),
         importedAt:snapshot.importedAt,createdAt:new Date().toISOString()},remoteProfile);
       let cumulativePoints=0;
-      return textResult({...plan,revision:snapshot.revision,canPublishPlan:snapshot.canPublishPlan,alreadyAllocated:input.exactNodeIds?.filter(id=>current.get(id)===0),saved:!preview,priorities:plan.priorities.map(route=>({
+      return textResult({...plan,baseline:undefined,progress,revision:snapshot.revision,canPublishPlan:snapshot.canPublishPlan,alreadyAllocated:input.exactNodeIds?.filter(id=>current.get(id)===0),saved:!preview,priorities:plan.priorities.map(route=>({
         ...route,name:graph.byId.get(route.nodeId)?.name,cumulativePoints:cumulativePoints+=route.points,
-      })),simulation:"not_run"});
+      })),simulation:impact?"calculated":"not_run"});
     } catch(error) { return failure(error); }
   });
   server.registerTool("get_item_details",{

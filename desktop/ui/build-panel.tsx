@@ -1,3 +1,5 @@
+import { allocations } from "../../src/domain/pob/passive-data";
+import { attributeMap, transitionProgress } from "../../src/companion/transition";
 import { GearCompare } from "./gear-compare";
 import {Economy} from "./economy";
 import { BuildHistory } from "./build-history";
@@ -105,7 +107,8 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     finally { setUpdating(false); }
   }
   const plan=passivePlan?.importedAt===referenceTime ? passivePlan : undefined;
-  const next=plan?.priorities.find(priority=>!priority.path.slice(1).every(id=>analysis?.tree?.nodes.includes(id)));
+  const edits=plan&&analysis?.tree?transitionProgress(plan,allocations(analysis.tree),attributeMap(analysis.tree)).steps:[];
+  const next=plan?.stale?undefined:edits.find(e=>!e.done)??plan?.priorities.find(priority=>!priority.path.slice(1).every(id=>analysis?.tree?.nodes.includes(id)));
   const openNode=(node:number)=>onNavigate({tab:"tree",node});
   const refresh=pobConfigured ? <Button className="action primary" disabled={busy || evaluating}
     onClick={()=>void updateBuild()}>
@@ -260,8 +263,8 @@ function Overview({ analysis }: { analysis: BuildAnalysis }) {
 }
 
 const travelAttributes = Object.entries(travelLabels).map(([value,label])=>({value,label}));
-const treeLayers = [{value:"plan",label:"Plano da IA"},{value:"simulation",label:"Simulação do PoB2"}];
-const planPrompt = 'Planeje meus próximos pontos no Regexile Companion. Pergunte se quero seguir a build foco ou priorizar o que funciona melhor agora caso isso não esteja claro. Confirme os IDs com search_passive_nodes e confira a rota com preview_passive_plan. Se eu der uma árvore exata, use exactNodeIds e attributes para preservar os atributos e confira se os pontos coincidem. Use publish_passive_plan para desenhar as prioridades sem alterar minha build. Só cite ganhos simulados quando o PoB2 retornar valores.';
+
+const planPrompt = 'Planeje meus próximos pontos no Regexile Companion. Pergunte se quero seguir a build foco ou priorizar o que funciona melhor agora caso isso não esteja claro. Consulte passiveTransition em get_build_context. Sugira remoções ou realocações justificadas em edits, na ordem segura e sem assumir que toda diferença do foco é um erro. Simule com simulate_passive_plan e confira os requisitos. Confirme os IDs com search_passive_nodes e confira a rota com preview_passive_plan. Se eu der uma árvore exata, use exactNodeIds e attributes para preservar os atributos e confira se os pontos coincidem. Use publish_passive_plan para desenhar as prioridades sem alterar minha build. Só cite ganhos simulados quando o PoB2 retornar valores.';
 
 function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, passivePlanEnabled, act }: { analysis: BuildAnalysis; disabled: boolean;
   focusNode?:{id:number;visit:number}; focus?:Character["focus"]; plan?:PassivePlan; passivePlanEnabled:boolean; act:Act }) {
@@ -297,7 +300,9 @@ function TreeAnalysis({ analysis, disabled, focusNode, focus, plan, passivePlanE
     <div className="section-heading">
       <h2 id="build-passives">Planejamento da árvore</h2>
       <div className="toolbar">
-        {plan ? <ChoiceSelect label="Camada de sugestões" value={shownPlan?"plan":"simulation"} items={treeLayers} onChange={setLayer} /> :
+        {plan ? <Button className="action" onClick={()=>setLayer(shownPlan?"simulation":"plan")}>
+          {shownPlan?"Simular outros caminhos":"Voltar ao plano"}
+        </Button> :
           <CopyButton value={planPrompt} label="Copiar pedido de plano" privateText />}
         {shownPlan ? <Button className="action" disabled={disabled}
           onClick={()=>void act("characterClearPassivePlan",{profileId:analysis.profileId})}>Retirar plano</Button> : <>
