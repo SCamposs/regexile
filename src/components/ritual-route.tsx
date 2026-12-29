@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ArrowRight, Coins, Gift, Hourglass, Repeat2, Route, ShoppingBag } from "lucide-react";
 import { ritualCities, ritualProliferations } from "@/src/content/ritual";
+import type { RitualVariant } from "@/src/domain/farms/ritual";
+import { Disclosure } from "./disclosure";
 import { CheckboxField } from "./form-controls";
 import styles from "./ritual.module.css";
 
@@ -21,15 +23,21 @@ const economy = [
   { label: "Buy later", detail: "Redeem when affordable.", Icon: ShoppingBag },
 ];
 
-export function RitualRoute({ tribute = false }: { tribute?: boolean }) {
+const stages = [
+  ["Map 1", "Boss first", "Build a reserve before bonuses stack."],
+  ["Map 2", "Boss first", "Go faster with +25% Tribute and room to spend."],
+  ["Map 3", "Situational", "Still tight after two maps? Repeat the boss."],
+  ["Maps 4–6", "Fast route", "Cut backtracking unless Tribute runs low."],
+];
+
+export function RitualRoute({ variant }: { variant: RitualVariant }) {
+  const tribute = variant === "tribute";
   const [extended, setExtended] = useState(tribute);
   const maps = extended ? 6 : 5;
-  return (
-    <>
+  const example = <>
       <ol className={styles.chain} aria-label="Tribute economy">
         {economy.map(({ label, detail, Icon }) => <li key={label}><Icon size={18} aria-hidden /><strong>{label}</strong><small>{detail}</small></li>)}
       </ol>
-      {tribute && <p className={styles.modelNote}>Open the Rite with Head of the King at Caer Tarth. With Ongoing Chants, each Head covers a six-map Rite. Track the Rite and remaining Tablet uses separately. Tablet-use preservation can stretch the batch. Replace Freedom of Faith when its uses run out, and start the next Head after the current Rite ends. The ten-map batch can finish before the second Rite ends.</p>}
       <div className={styles.routeHeader}>
         <h3>How bonuses build across the Rite</h3>
         <CheckboxField checked={extended} onChange={setExtended}>Ongoing Chants</CheckboxField>
@@ -50,12 +58,33 @@ export function RitualRoute({ tribute = false }: { tribute?: boolean }) {
         <div>
           <h3><Gift size={18} aria-hidden /> Foretold Bounty</h3>
           <p>The named Favour is added to that map’s first board. A valuable Bounty can justify changing the route. Check the price and reserve Tribute for it.</p>
-          <h3>Boss altar routing</h3>
-          <p>Later altars revive monsters from earlier altars. Lead with a high-value group if it fits the route. In the Rite, earlier map bosses return in the last Ritual of subsequent maps. Clear the map’s altars and collect its Effigy Piece without unnecessary backtracking.</p>
+          {variant === "city" && <h3>Boss altar routing</h3>}
+          <p>Later altars can revive monsters from earlier altars. Lead with a high-value group when safe. Clear every altar and collect the map’s Effigy Piece.</p>
         </div>
       </div>
-    </>
-  );
+  </>;
+  if (variant === "city") return example;
+  return <>
+    <div className={styles.cycle}>
+      <h3>First altar per Head</h3>
+      <p>Complete the Ritual containing the Map Boss first. Killing the boss alone is not enough for it to return at later altars. If there’s no boss altar or a repeat is risky, start with the densest pack, preferably rares.</p>
+      <ol aria-label="Altar order per Head with Ongoing Chants">
+        {stages.map(([map, action, tip]) => <li key={map}><span>{map}</span><strong>{action}</strong><small>{tip}</small></li>)}
+      </ol>
+      <p><strong>Reset at each new Head.</strong> With Ongoing Chants, count six maps per Rite. On a fresh run, maps 7–10 are maps 1–4 of the next Head. Resume an unfinished Rite where you left off. Track Tablet uses separately.</p>
+      <p><strong>Reserve ~1,000 Tribute per reroll left</strong> plus 500–1,000 for purchases and deferrals when possible. {tribute
+        ? "Cheaper rerolls let you switch to faster routes sooner and buy valuable Favours directly."
+        : "Extra boards cost more Tribute. Keep starting with the boss until you can reroll, defer and buy comfortably."}</p>
+    </div>
+    <Disclosure label="When to take the faster route">
+      <div className={styles.cycle}>
+        <p>On map 1, repeating the boss can earn extra Tribute even for strong builds. On map 2, a 25% increased Tribute Proliferation only helps if you see a surplus. From map 3, skip the detour when accumulated bonuses leave enough for every reroll, important deferrals and purchases.</p>
+        <p>With 11 rerolls left, allow about 11,500–12,000 Tribute. This conservative estimate can exceed the actual cost by a wide margin with discounts, free rerolls or other modifiers. Check the altar price.</p>
+        <p>Start each Head without counting on previous bonuses. For ten fresh maps, bring two Heads. Preserved Tablet uses may outlast the Rite. Replace Freedom of Faith when it runs out.</p>
+      </div>
+    </Disclosure>
+    <Disclosure label="Example Rite and Proliferations">{example}</Disclosure>
+  </>;
 }
 
 export function RitualCities() {

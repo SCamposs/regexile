@@ -1,12 +1,16 @@
 # Ritual v2 no PoE2 1.0
 
-A receita ativa `poe2-1.0.0c-ritual-v2.1` está em `/farms/current/ritual`. As revisões congeladas permanecem em `/farms/archive/0.5.5/ritual` e `/farms/archive/1.0.0/ritual`. A URL histórica `/farms/ritual` mantém a versão técnica 1.0.0 e seus fragmentos de seção. As sessões registram o snapshot da receita e a variante. A troca de revisão exige ação explícita no planner.
+A receita ativa `poe2-1.0.0c-ritual-v2.2` está em `/farms/current/ritual`. As revisões congeladas permanecem em `/farms/archive/0.5.5/ritual` e `/farms/archive/1.0.0/ritual`. A URL histórica `/farms/ritual` mantém a versão técnica 1.0.0 e seus fragmentos de seção. As sessões registram o snapshot da receita e a variante. A troca de revisão exige ação explícita no planner.
+
+## Execução (v2.2)
+
+Tribute Economy e Reroll Engine recomendam Tier 15 e 30%+ Pack Size. Confira seis afixos explícitos e três slots ativos manualmente. Corrupção opcional. Reinicie a ordem dos altares a cada Head, contando seis mapas com Ongoing Chants. O orçamento conservador considera 1.000 Tribute por reroll restante e 500–1.000 de margem. As sessões v2.0 e v2.1 mantêm seus critérios até a troca explícita.
 
 ## Tribute Economy (v2.1)
 
 A variante recomendada usa dois Rare Ritual Tablets e Freedom of Faith. Reduced Reroll Cost e Reduced Deferral Cost têm famílias distintas e podem ocupar os dois sufixos do Tribute Engine. O Omen Engine combina chance de Omens e deferral. O alvo de 50% de redução combinada é bruto, antes do efeito dos Tablets, Patient Devotion e do custo aumentado de Freedom of Faith. O cálculo usa a mesma hipótese da v2.0. A checagem final é a taxa do Favour no altar, inclusive com Partial Translations a 0%.
 
-A árvore reutiliza o grafo Ritual da 1.0 e destaca Tainted em Traveller’s Woe e Contrition em Invigorated Sacrifices (ID 20223). O caminho até Contrition passa por 18887 → 31156 → 41045 → 13672 → 57558 → 33010 → 20223. Use Repetition ou Attrition conforme o custo de revives para a build. Jado usa Unexpected Missions (T1) e Partial Translations (T3). Confira os efeitos em [Ritual](https://poe2db.tw/us/Ritual), [Invigorated Sacrifices](https://poe2k.com/db/passives/atlas-invigorated-sacrifices) e [Masters of the Atlas](https://poe2db.tw/us/Masters_of_the_Atlas).
+A árvore reutiliza o grafo Ritual da 1.0 e destaca Tainted em Traveller’s Woe e Contrition em Invigorated Sacrifices (ID 20223). O caminho até Contrition passa por 18887 → 31156 → 41045 → 13672 → 57558 → 33010 → 20223. Use Repetition ou Attrition conforme o custo de revives para a build. Jado prioriza Partial Translations (T3). Unexpected Missions (T1) é opcional com Waystones corrompidas. Confira os efeitos em [Ritual](https://poe2db.tw/us/Ritual), [Invigorated Sacrifices](https://poe2k.com/db/passives/atlas-invigorated-sacrifices) e [Masters of the Atlas](https://poe2db.tw/us/Masters_of_the_Atlas).
 
 Dois ciclos de dez mapas informados pelo autor da estratégia registraram 30% de redução de reroll, 55–59% de redução de deferral e 68–69% de chance aumentada de Omens nos Tablets. Um ciclo usou três Tablets em todos os mapas. Os relatos sustentam a proposta de economia de Tribute. São uma amostra pequena, com uma build de clear rápido e valores de mercado históricos. O guia evita extrapolar lucro por mapa ou por hora.
 

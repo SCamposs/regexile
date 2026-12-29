@@ -1,7 +1,7 @@
 import type { FarmGuide, FarmSection, FarmSource } from "./farms";
 import { ritualAtlas, tributeAtlas } from "@/src/content/ritual-atlas";
 import { gameAssets } from "@/src/content/game-assets";
-import { ritualTributeRevision, type RitualVariant } from "@/src/domain/farms/ritual";
+import { ritualRouteRevision, type RitualVariant } from "@/src/domain/farms/ritual";
 
 export const ritualV2Sources: FarmSource[] = [
   ["GGG release notes (mirrored on PoE2DB)", "https://poe2db.tw/us/Version_1.0.0"],
@@ -47,8 +47,8 @@ export const ritualGuide: FarmGuide = {
   title: "Ritual — Head of the King Omen Farm",
   mechanic: "Ritual",
   gameVersion: "1.0",
-  strategyVersion: "2.1",
-  recipeVersion: ritualTributeRevision,
+  strategyVersion: "2.2",
+  recipeVersion: ritualRouteRevision,
   description: "Farm Omens through the Rite of the Nameless. Start with Tribute Economy for cheaper rerolls and deferrals, or specialise in additional boards or Citadels.",
   difficulty: "Advanced",
   investment: "Low-entry, extra rerolls or Citadel setups",
@@ -150,19 +150,8 @@ export const ritualStrategyTabs = [
 
 function tributeSection(section: FarmSection): FarmSection {
   switch (section.type) {
-    case "checklists": return { ...section, columns: [
-      { title: "Prepare ten Waystones", tone: "required", items: [
-        { id: "ways", label: "Corrupted Tier 15 with six modifiers", detail: "Prepare ten Waystones. Check the final affix count after corruption and confirm three active Tablets in the Map Device. Skip dangerous mods even on a high-density map.", asset: gameAssets.waystoneTier15 },
-        { id: "safe", label: "Pick layouts with a short altar route", detail: "Prioritise fast movement between altars and reliable map completion. Delirium and Irradiation are optional." },
-      ] },
-      { title: "Density target", tone: "recommended", items: [
-        { id: "density", label: "30%+ Pack Size", detail: "Use the filter to shortlist Waystones and inspect the result before opening a map.", searches: [{ entryId: "maps-ritual-pack-size-30", label: "Pack Size 30%+" }] },
-      ] },
-    ] };
-    case "ritual-route": return { ...section, description: "Prepare two Heads for the ten-map Tablet batch. Route through connected maps and pick useful Proliferations early." };
     case "cards": return { ...section, items: [
       { label: "Protect a threatened Favour first", detail: "A red warning means the Favour can disappear. Buy it if you can afford it or renew the deferral before rerolling." },
-      { label: "Budget about 1,000 Tribute per reroll left", detail: "Use this as a conservative planning buffer ahead of non-priority purchases. Read the actual reroll price on the altar." },
       { label: "Buy valuable rewards when affordable", detail: "Use the headroom from cheap deferrals to buy priority Omens or other valuable Favours now. Defer expensive rewards and use the remaining rerolls when the important Favours are secure." },
       { label: "Collect your Effigy Piece", detail: "Finish every altar, collect the piece and check outstanding deferrals before moving on." },
     ] };
@@ -185,15 +174,50 @@ function tributeSection(section: FarmSection): FarmSection {
           { name: "Overlord’s Domain · Summoning Circles", detail: "Optional after the Western Enigma Chamber. Prioritise this on routes with Powerful Map Bosses where the extra encounter fits your clear speed." },
         ] },
       ] };
-    case "master": return { ...section, title: "Jado for Tribute Economy", description: "Build the setup around the 0% Partial Translations roll. Higher rolls improve the headroom.", required: [
-      { id: "missions", name: "T1 · Unexpected Missions", summary: "Corrupted Waystones add a random map modifier, which can add density. On Basic Maps they also open a random area. Check whether the route trade-off suits your run.", asset: gameAssets.jadoUnexpectedMission },
-      { id: "translations", name: "T3 · Partial Translations", summary: "Rolls 0–40% increased effect of explicit Tablet modifiers. This scales the Rare Tablet rolls and the explicit Tribute penalty.", asset: gameAssets.jadoPartialTranslation },
-    ], optional: [
+    case "master": return { ...section, title: "Jado for Tribute Economy", required: section.required.filter(node => node.id === "translations"), optional: [
       { id: "threats", name: "T2 · Unforeseen Threats", summary: "A chance to reveal a nearby Anomaly Map when you complete a map. Take it if you want extra content on your Atlas.", asset: gameAssets.jadoUnforeseenThreats },
       ...section.required.filter(node => node.id === "keen"),
     ] };
+    default: return section;
+  }
+}
+
+const missions = {
+  id: "missions", name: "T1 · Unexpected Missions", asset: gameAssets.jadoUnexpectedMission,
+  summary: "Corrupted Waystones add one random map modifier and open a random area on Basic Maps. Take this for extra density or map loot only if you can handle the risk. Skip it for a predictable route.",
+};
+
+function currentSection(base: FarmSection, variant: RitualVariant): FarmSection {
+  if (variant === "city") return base;
+  const tribute = variant === "tribute";
+  const section = tribute ? tributeSection(base) : base;
+  switch (section.type) {
+    case "ritual-route": return { ...section, description: "Start at Caer Tarth. Link short maps and take useful Proliferations early." };
+    case "checklists": return { ...section, columns: [
+      { title: "Standard maps", tone: "required", items: [
+        { id: "ways", label: "Six explicit modifiers · Required", asset: gameAssets.waystoneTier15,
+          detail: "Count all six manually and confirm three active Tablets in the Map Device. Use Alchemy on a normal Waystone and Exalted Orbs for open affixes." },
+        { id: "density", label: "Tier 15 · 30%+ Pack Size · Recommended",
+          detail: "Pick short altar routes. Skip dangerous modifier combinations even on dense maps.",
+          searches: [{ entryId: "maps-ritual-pack-size-30", label: "Pack Size 30%+" },
+            ...(tribute ? [] : section.columns.flatMap(column => column.items.flatMap(item => item.searches ?? [])))] },
+      ] },
+      { title: "Corruption · Optional", tone: "recommended", items: [
+        { id: "safe", label: "Run uncorrupted while gearing up",
+          detail: "If you are dying, keep the rolls you can clear. Corruption gives no direct bonus to Favours, Omen odds or Ritual reward value." },
+        { id: "upside", label: "With Jado’s Unexpected Missions",
+          detail: "One random map modifier can add density or make the map much harder for little gain. Recheck the final rolls and slots." },
+      ] },
+    ] };
+    case "master": return { ...section,
+      description: "Prioritize Partial Translations. Plan for 0% and check the altar fee. Unexpected Missions is optional for corrupted Waystones.",
+      required: section.required.map(node => node.id === "translations" ? { ...node,
+        summary: "Rolls 0–40% increased effect of explicit Tablet modifiers. This boosts useful rolls and penalties, including Freedom of Faith’s increased Tribute cost." } : node),
+      optional: [tribute ? missions : { ...missions, summary: "Alternative to Trove Seekers. " + missions.summary }, ...(section.optional ?? [])],
+    };
     case "regex": return { ...section, groups: [
       { label: "Waystone target · 30%+ Pack Size", entryIds: ["maps-ritual-pack-size-30"] },
+      ...(tribute ? [] : [{ ...section.groups[0], label: "Alternative density filters" }]),
       ...section.groups.slice(1),
     ] };
     default: return section;
@@ -203,5 +227,5 @@ function tributeSection(section: FarmSection): FarmSection {
 export function ritualSectionsFor(variant: RitualVariant) {
   return ritualGuide.sections.flatMap((section, index) =>
     section.type === "ritual-cities" && variant !== "city" ? [] :
-      [{ index, section: variant === "tribute" ? tributeSection(section) : section }]);
+      [{ index, section: currentSection(section, variant) }]);
 }

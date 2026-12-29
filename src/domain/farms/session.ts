@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { logSchema } from "@/src/domain/economy/log";
 import { farmInputSchema, farmRecipeSchema, type FarmRecipe } from "./recipes";
-import { isRitualSetupRecipe, ritualTributeRevision, ritualVariantFor, type RitualVariant } from "./ritual";
+import { isRitualSetupRecipe, supportsTribute, ritualVariantFor, type RitualVariant } from "./ritual";
 
 const marks = z.array(z.string().min(1).max(96)).max(32);
 
@@ -45,7 +45,7 @@ export type Session = z.infer<typeof sessionSchema>;
 export function createSession(recipe: FarmRecipe, ritualVariant?: RitualVariant): SessionDraft {
   return {
     name: recipe.title, slug: recipe.slug, recipe, context: "",
-    input: { tablets: ["", "", ""], waystone: "", ...(recipe.version === ritualTributeRevision && ritualVariant && { ritualVariant }) },
+    input: { tablets: ["", "", ""], waystone: "", ...(supportsTribute(recipe.version) && ritualVariant && { ritualVariant }) },
     mode: "prepare", prepared: [], completed: [], maps: 0,
   };
 }
@@ -80,7 +80,7 @@ export function updateRecipe(draft: SessionDraft, next: FarmRecipe): SessionDraf
       return old && next[section].some(row => row.id === id && row.label === old.label);
     });
   const input = { ...draft.input };
-  if (isRitualSetupRecipe(draft.recipe.version) && next.version === ritualTributeRevision) {
+  if (isRitualSetupRecipe(draft.recipe.version) && supportsTribute(next.version)) {
     input.ritualVariant = ritualVariantFor(draft.recipe.version, input.ritualVariant);
   }
   return {

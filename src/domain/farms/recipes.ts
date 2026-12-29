@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { technicalFarmRevision, technicalFarms } from "@/src/content/farm-archive";
 import { ritualGuide, ritualV2Sources } from "@/src/content/ritual";
-import { ritualEconomyFilter, ritualRevision, ritualTributeRevision } from "./ritual";
+import { ritualEconomyFilter, ritualRevision, ritualTributeRevision, ritualRouteRevision } from "./ritual";
 
 // One paste per field. Preserve raw whitespace for the user's saved session.
 const itemText = z.string().max(8192).refine(
@@ -132,7 +132,7 @@ const ritualV2Recipe = farmRecipeSchema.parse({
   preparation: ritualGuide.flow.slice(0, 3),
   execution: ritualGuide.flow.slice(3),
 });
-farmRecipes.push(ritualV2Recipe, farmRecipeSchema.parse({
+const tributeRecipe = farmRecipeSchema.parse({
   ...ritualV2Recipe,
   version: ritualTributeRevision,
   sources: ritualGuide.sources,
@@ -144,10 +144,23 @@ farmRecipes.push(ritualV2Recipe, farmRecipeSchema.parse({
     { id: "corrupt", label: "Corrupted Waystone", required: false, scope: "waystone",
       entryIds: [], detail: "Recommended for Tribute Economy. Confirm six modifiers and usable rolls separately." },
   ],
+});
+farmRecipes.push(ritualV2Recipe, tributeRecipe, farmRecipeSchema.parse({
+  ...tributeRecipe, version: ritualRouteRevision,
+  requirements: tributeRecipe.requirements.map(row => {
+    if (row.id === "tier") return { ...row, required: false, label: "Tier 15 or higher", detail: "Recommended. Count six explicit modifiers manually for three active Tablets." };
+    if (row.id === "corrupt") return { ...row, label: "Corrupted Waystone", detail: "Only for Unexpected Missions. Recheck map difficulty." };
+    if (row.id === "tribute-pack-size") return { ...row, detail: "Recommended density target, with or without corruption." };
+    return row;
+  }),
+  preparation: tributeRecipe.preparation.map(step => step.id === "waystone"
+    ? { ...step, label: "Check six explicit modifiers for three Tablets or confirm four active slots in eligible Cities" } : step),
+  execution: tributeRecipe.execution.map(step => step.id === "altars"
+    ? { ...step, label: "Check the map number within this Head, choose the first altar and clear all altars" } : step),
 }));
 export const getFarmRecipe = (slug: string, version = technicalFarmRevision) =>
   farmRecipes.find((recipe) => recipe.slug === slug && recipe.version === version);
-export const getCurrentFarmRecipe = (slug: string) => getFarmRecipe(slug, slug === ritualGuide.slug ? ritualTributeRevision : undefined);
+export const getCurrentFarmRecipe = (slug: string) => getFarmRecipe(slug, slug === ritualGuide.slug ? ritualRouteRevision : undefined);
 
 function records(recipe: FarmRecipe) {
   const rows = new Map<string, { label: string; detail?: string }>();

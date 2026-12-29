@@ -16,7 +16,7 @@ import {
   comparableLogs, createSession, repeatSetup, sessionDraftSchema, updateRecipe, type Session, type SessionDraft,
 } from "@/src/domain/farms/session";
 import { isStaleRate, logSchema, summarizeLogs, type FarmLog } from "@/src/domain/economy/log";
-import { isRitualSetupRecipe, ritualTabletRoles, ritualTributeRevision, ritualVariantFor, ritualVariants, type RitualVariant } from "@/src/domain/farms/ritual";
+import { isRitualSetupRecipe, ritualRouteRevision, ritualTabletRoles, supportsTribute, ritualVariantFor, ritualVariants, type RitualVariant } from "@/src/domain/farms/ritual";
 import { RitualDeferral, RitualVariantSelect } from "./ritual-setup";
 import { CheckboxField, NumericField, SelectField, Textarea } from "./form-controls";
 import styles from "./farm-planner.module.css";
@@ -76,13 +76,14 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
   if (!validated.success) return <p className={styles.warn} role="alert">Check the slots and use at most 8 KiB per item. Your paste is still here.</p>;
   const report = checkFarm(recipe.slug, validated.data, recipe.version);
   const variant = ritualVariantFor(recipe.version, input.ritualVariant);
+  const route = recipe.version === ritualRouteRevision;
   const extras = input.extraRequirements ?? [];
   const status = { met: "Item requirements met", unmet: "Item requirements unmet", unknown: "Item requirements unknown" };
   return (
     <section className={styles.coverage} aria-label="Item checks">
       <div className={styles.actions}>
         <strong role="status" data-status={report.status}>{status[report.status]}</strong>
-        <span>Check the map, Atlas and effects separately.</span>
+        <span>{route && variant !== "city" ? "Manually confirm six explicit modifiers and three active Tablet slots." : "Check the map, Atlas and effects separately."}</span>
       </div>
       {[...new Set(report.conflicts)].map(c => <p key={c} className={styles.warn}>{c}</p>)}
       {[...new Set(report.warnings)].map(w => <p key={w}>{w}</p>)}
@@ -105,7 +106,7 @@ function Coverage({ recipe, input, onChange }: { recipe: FarmRecipe; input: Farm
             <li key={check.id}>
               <div className={styles.row}>
                 <span className={styles.status} data-status={check.status}><Icon size={15} aria-hidden />{labels[check.status]}</span>
-                {requirement.required ? <span>{check.label}</span> : (
+                {requirement.required || (route && variant === "city" && check.id === "tier") ? <span>{check.label}</span> : (
                   <CheckboxField className={styles.tick} checked={check.required}
                     onChange={() => onChange({ ...input, extraRequirements: toggle(extras, check.id) })}>
                     Require {check.label}
@@ -148,7 +149,7 @@ function Preparation({ draft, current, items, edit }: {
   const slots = Array.from({ length: ritual ? ritualVariants[variant].slots : Math.max(3, input.tablets.length) }, (_, i) => input.tablets[i] ?? "");
   return (
     <>
-      {ritual && <RitualVariantSelect value={variant} includeTribute={recipe.version === ritualTributeRevision} onChange={next => edit({ input: {
+      {ritual && <RitualVariantSelect value={variant} includeTribute={supportsTribute(recipe.version)} onChange={next => edit({ input: {
         ...input, ritualVariant: next,
         tablets: next === variant || (next !== "city" && variant !== "city") ? input.tablets :
           [input.tablets[0] ?? "", input.tablets[1] ?? "", input.tablets[3] ?? "", input.tablets[2] ?? ""],

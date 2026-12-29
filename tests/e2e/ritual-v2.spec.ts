@@ -10,6 +10,28 @@ const omen = "Rarity: Rare\nRitual Tablet\nRitual Favours in Map have 65% increa
 const alternative = omen.replace("Deferring", "Rerolling");
 const freedom = "Rarity: Unique\nFreedom of Faith\nRitual Tablet\nCan Reroll Favours at Ritual Altars in your Maps twice as many times\nFavours at Ritual Altars in Area costs 10% increased Tribute";
 
+test("Both standard routes restart Boss first per Head and leave corruption optional", async ({page}) => {
+  await page.goto(url);
+  for (const name of [/Tribute Economy/, /Reroll Engine/]) {
+    await page.getByRole("tab", {name}).click();
+    const ways = page.getByRole("region", {name:"Prepare the Waystones"});
+    await expect(ways.getByText("Corruption · Optional")).toBeVisible();
+    await expect(ways.getByText("Six explicit modifiers · Required")).toBeVisible();
+    await expect(ways.getByText("Tier 15 · 30%+ Pack Size · Recommended", {exact:true})).toBeVisible();
+    await expect(page.getByText(/Prioritize Partial Translations/)).toBeVisible();
+    await expect(page.locator(".farm-master-group").filter({hasText:"Optional"}).getByRole("button",{name:/Unexpected Missions/})).toBeVisible();
+    const cycle = page.getByRole("list", {name:"Altar order per Head with Ongoing Chants"});
+    await expect(cycle.getByRole("listitem")).toHaveText([/Map 1Boss first/, /Map 2Boss first/, /Map 3Situational/, /Maps 4–6Fast route/]);
+    await expect(page.getByText(/maps 7–10 are maps 1–4/)).toBeVisible();
+    const details=page.getByRole("button",{name:"When to take the faster route"});
+    await details.focus();
+    await details.press("Enter");
+    await expect(page.getByText(/11,500–12,000 Tribute/)).toBeVisible();
+    await page.getByRole("button",{name:"Example Rite and Proliferations"}).click();
+    await expect(page.getByRole("list",{name:"Example Rite maps"})).toBeVisible();
+  }
+});
+
 test("Both Ritual variants explain completion and the shared belt priority", async ({ page }) => {
   await page.goto(url);
   for (const variant of [/Tribute Economy/, /Reroll Engine/]) {
@@ -165,10 +187,11 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
   await page.goto(url);
   await page.getByRole("tab", { name: /Reroll Engine/ }).click();
   const waystone = page.getByRole("region", { name: "Prepare the Waystones" });
-  const waystoneRegex = waystone.getByRole("button", { name: /Pack Size and Monster Rarity regex/ });
+  const waystoneRegex = waystone.getByRole("button", { name: /Pack Size.*Recommended regex/ });
   await waystoneRegex.click();
-  const waystonePopup = page.getByRole("dialog", { name: /Pack Size and Monster Rarity/ });
+  const waystonePopup = page.getByRole("dialog", { name: /Pack Size.*Recommended/ });
   for (const [name, id] of [
+    ["Pack Size 30%+", "maps-ritual-pack-size-30"],
     ["Both rolls at 25%+", "maps-ritual-pack-size-monster-rarity-25"],
     ["Either modifier", "maps-ritual-density-shortlist"],
   ]) {
@@ -218,8 +241,8 @@ test("Ritual crafting copies exact searches and keeps popovers usable with keybo
   try {
     await touch.goto(new URL(url, baseURL).href);
     await touch.getByRole("tab", { name: /Reroll Engine/ }).tap();
-    await touch.getByRole("button", { name: /Pack Size and Monster Rarity regex/ }).tap();
-    const waystoneBox = await touch.getByRole("dialog", { name: /Pack Size and Monster Rarity/ }).boundingBox();
+    await touch.getByRole("button", { name: /Pack Size.*Recommended regex/ }).tap();
+    const waystoneBox = await touch.getByRole("dialog", { name: /Pack Size.*Recommended/ }).boundingBox();
     expect(waystoneBox).not.toBeNull();
     expect(waystoneBox!.x).toBeGreaterThanOrEqual(0);
     expect(waystoneBox!.x + waystoneBox!.width).toBeLessThanOrEqual(320);

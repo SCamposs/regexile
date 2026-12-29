@@ -1,5 +1,7 @@
 export const ritualRevision = "poe2-1.0.0c-ritual-v2.0";
 export const ritualTributeRevision = "poe2-1.0.0c-ritual-v2.1";
+export const ritualRouteRevision = "poe2-1.0.0c-ritual-v2.2";
+export const supportsTribute = (version: string) => version === ritualTributeRevision || version === ritualRouteRevision;
 export const ritualVariants = {
   tribute: { label: "Tribute Economy", slots: 3, targetDeferral: 25, defaultDeferral: 29 },
   standard: { label: "Standard Maps", slots: 3, targetDeferral: 28, defaultDeferral: 30 },
@@ -8,11 +10,11 @@ export const ritualVariants = {
 export type RitualVariant = keyof typeof ritualVariants;
 
 export function isRitualSetupRecipe(version: string) {
-  return version === ritualRevision || version === ritualTributeRevision;
+  return version === ritualRevision || supportsTribute(version);
 }
 
 export function ritualVariantFor(version: string, variant?: RitualVariant): RitualVariant {
-  if (version === ritualTributeRevision) return variant ?? "tribute";
+  if (supportsTribute(version)) return variant ?? "tribute";
   return variant === "city" ? "city" : "standard";
 }
 

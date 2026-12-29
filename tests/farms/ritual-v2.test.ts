@@ -4,7 +4,7 @@ import { tributeAtlas } from "@/src/content/ritual-atlas";
 import { getRegexEntry } from "@/src/content/regex";
 import { ritualCraftSearches, tributeSingleSearches } from "@/src/content/ritual-crafting";
 import { checkFarm, getCurrentFarmRecipe, getFarmRecipe, type FarmInput } from "@/src/domain/farms";
-import { estimateRitualDeferral, readFreedomCost, ritualRevision, ritualTributeRevision } from "@/src/domain/farms/ritual";
+import { estimateRitualDeferral, readFreedomCost, ritualRevision, ritualTributeRevision, ritualRouteRevision } from "@/src/domain/farms/ritual";
 import { comparableLogs, createSession, sessionDraftSchema, updateRecipe, type Session } from "@/src/domain/farms/session";
 import type { TreeNode } from "@/src/domain/mechanic-tree";
 import { canonical, matchSearch } from "@/src/domain/regex";
@@ -113,7 +113,7 @@ test("contextual Ritual crafting searches keep exact clipboard syntax and cover 
 test("explicit recipe upgrades preserve old drafts, while variant cohorts stay separate", () => {
   const previous = getFarmRecipe("ritual")!;
   const current = getCurrentFarmRecipe("ritual")!;
-  assert.equal(current.version, ritualTributeRevision);
+  assert.equal(current.version, ritualRouteRevision);
   const draft = { ...createSession(previous), input: standard };
   assert.equal(sessionDraftSchema.parse(draft).recipe.version, previous.version);
   assert.deepEqual(updateRecipe(draft, current).input, standard);
@@ -194,4 +194,22 @@ test("Tribute Economy highlights connected choices for Tainted and Contrition", 
     assert.ok(reached.has(Number(id)));
     assert.ok(treeNodes.find(node => node.id === Number(id))?.options?.some(option => option.name === name));
   }
+});
+
+test("v2.2 accepts uncorrupted Waystones in both routes and preserves earlier session rules", () => {
+  const waystone = "Waystone (Tier 14)\nPack Size: +30%";
+  for (const ritualVariant of ["tribute", "standard"] as const) {
+    const tablets = ritualVariant === "tribute" ? [rare(rerollCost, defer(25)), omen, freedom] : standard.tablets;
+    const input = { ...standard, tablets, waystone, ritualVariant };
+    const report = checkFarm("ritual", input, ritualRouteRevision);
+    assert.equal(report.status, "met");
+    assert.equal(report.checks.find(r => r.id === "tier")?.required, false);
+    assert.equal(report.checks.find(r => r.id === "corrupt")?.required, false);
+    assert.equal(report.checks.find(r => r.id === "tribute-pack-size")?.status, "met");
+    assert.equal(checkFarm("ritual", input, ritualTributeRevision).status, "unmet");
+    assert.equal(checkFarm("ritual", { ...input, slots:2 }, ritualRouteRevision).status, "unmet");
+    const previous = createSession(getFarmRecipe("ritual", ritualTributeRevision)!, ritualVariant);
+    assert.equal(updateRecipe(previous, getCurrentFarmRecipe("ritual")!).input.ritualVariant, ritualVariant);
+  }
+  assert.equal(checkFarm("ritual", { ...city, waystone }, ritualRouteRevision).status, "unmet");
 });

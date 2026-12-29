@@ -111,8 +111,8 @@ export const regexSections: RegexSection[] = [
       }),
       catalogue({
         id: "maps-ritual-pack-size-30",
-        title: "Tribute Economy: 30%+ Pack Size",
-        description: "Finds Waystones with at least 30% Pack Size. Check corruption and affixes before opening the map.",
+        title: "Ritual: 30%+ Pack Size",
+        description: "Finds Waystones with at least 30% Pack Size. Works with or without corruption. Check explicit modifiers and Tablet slots manually.",
         patterns: [{ value: numeric("packSize", 30), sourceText: "Pack Size: +30%" }],
         tags: ["ritual", "tribute economy", "density", "waystone"],
         category: "Maps",

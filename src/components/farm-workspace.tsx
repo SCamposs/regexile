@@ -119,7 +119,7 @@ function FarmSectionContent({ section, sectionId, revision, compact, ritualVaria
     return <section className="farm-section" aria-labelledby={sectionId}>
       <SectionHeading id={sectionId} title={section.title} description={section.description} />
       {section.type === "ritual-setup" ? <RitualSetup variant={ritualVariant ?? "standard"} /> :
-        section.type === "ritual-route" ? <RitualRoute tribute={ritualVariant === "tribute"} /> : <RitualCities />}
+        section.type === "ritual-route" ? <RitualRoute variant={ritualVariant ?? "standard"} /> : <RitualCities />}
     </section>;
   }
 

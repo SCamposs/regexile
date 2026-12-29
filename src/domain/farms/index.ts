@@ -1,7 +1,7 @@
 import { getTechnicalFarmFilter, technicalFarmFilterEvidence, technicalFarmRevision, technicalFarmWaystoneRequirements } from "@/src/content/farm-archive";
 import { canonical, matchSearch } from "@/src/domain/regex";
 import { farmInputSchema, getFarmRecipe, type FarmInput, type FarmRequirement } from "./recipes";
-import { isRitualSetupRecipe, readFreedomCost, ritualVariantFor, ritualTabletRoles, ritualVariants } from "./ritual";
+import { ritualRouteRevision, isRitualSetupRecipe, readFreedomCost, ritualVariantFor, ritualTabletRoles, ritualVariants } from "./ritual";
 import affixes from "./tablet-affixes-1-0-0.json";
 
 export * from "./recipes";
@@ -256,10 +256,16 @@ export function checkFarm(slug: string, raw: FarmInput, version = technicalFarmR
       if (sum < 50) result.warnings.push("Aim for at least 50% combined deferral reduction on the two Rare Tablets.");
     }
     result.checks = recipe.requirements.filter(r => {
+      if (recipe.version === ritualRouteRevision && variant !== "city") {
+        return !["city-engine", "density", variant === "tribute" ? "reroll-engine" : "tribute-engine"].includes(r.id);
+      }
       if (r.id === "city-engine") return variant === "city";
       if (["tribute-engine", "tribute-pack-size", "corrupt"].includes(r.id)) return variant === "tribute";
       return variant !== "tribute" || !["reroll-engine", "density"].includes(r.id);
     }).map(r => {
+      if (recipe.version === ritualRouteRevision && variant === "city" && r.id === "tier") {
+        r = { ...r, required: true, detail: "Confirm all four active Tablets in the Map Device." };
+      }
       const required = r.required || extra.has(r.id);
       if (r.scope === "waystone") return { id: r.id, label: r.label, required, ...waystoneCheck(readableWaystone, r) };
       const index = roleIndices[r.id];
