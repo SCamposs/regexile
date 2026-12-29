@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory(prefix="regexile linux ") as folder:
                                      env={"LOCALAPPDATA":folder},cwd=parent)
     assert json.loads(result)["ok"]
     subprocess.run(["node","scripts/check-companion-tunnel.mjs",current],check=True)
+    subprocess.run(["/usr/bin/python3","-I","scripts/check-linux-import.py",current],check=True)
     subprocess.run(["/usr/bin/python3","-I","scripts/check-linux-ui.py",current],check=True)
 
     # Use a synthetic keyring and long-lived local stand-in to exercise lifecycle.

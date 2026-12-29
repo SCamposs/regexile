@@ -31,7 +31,7 @@ if not DATA.is_absolute():
 DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
 os.umask(0o077)
 BRIDGE = set("""
-characterState characterCreate characterSelect characterDelete characterAccess
+characterState characterPobLink characterCreate characterSelect characterDelete characterAccess
 characterDiscardItem characterClearSession characterSetFocus characterClearFocus
 characterEditsAccess characterRefreshAccess characterPassivePlanAccess characterClearPassivePlan
 characterGearPlanAccess characterClearGearPlan buildApprove buildReject buildUndo
@@ -74,6 +74,7 @@ class Companion:
         self.pool = ThreadPoolExecutor(max_workers=3)
         self.lock = threading.Lock()
         self.children = set()
+        self.importing = None
         self.closed = False
         self.tunnel = Tunnel(ROOT, DATA)
         self.updates = Updates(ROOT, DATA, VERSION,
@@ -210,6 +211,11 @@ class Companion:
         def reply(data):
             self.post(dict(id=serial, ok=True, data=data))
         try:
+            if action == "build.cancel":
+                with self.lock:
+                    if self.importing and self.importing.poll() is None:
+                        self.importing.terminate()
+                return
             if action == "window.close":
                 return self.window.close()
             if action == "window.minimize":
@@ -258,13 +264,23 @@ class Companion:
             self.post(dict(id=serial, ok=False, error="Não foi possível abrir o arquivo ou link."))
 
     def bridge(self, command):
-        env = dict(HOME=str(Path.home()), LOCALAPPDATA=str(DATA), REGEXILE_ENGINE_ROOT=str(ROOT / "engine"))
+        env = dict(HOME=str(Path.home()), XDG_DATA_HOME=str(DATA), REGEXILE_ENGINE_ROOT=str(ROOT / "engine"))
+        managed = command["action"] == "pobManagedRefresh"
+        if managed:
+            for key in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR",
+                        "XDG_CURRENT_DESKTOP", "XAUTHORITY", "XDG_DATA_DIRS", "LANG"):
+                if key in os.environ:
+                    env[key] = os.environ[key]
         with self.lock:
+            if managed and self.importing:
+                raise UserError("Há outra importação em andamento.")
             if self.closed:
                 raise UserError("A janela foi fechada.")
             child = subprocess.Popen([ROOT / "node", ROOT / "bridge.cjs"], cwd=ROOT, env=env,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self.children.add(child)
+            if managed:
+                self.importing = child
         try:
             raw, _ = child.communicate(json.dumps(command, ensure_ascii=False).encode(), timeout=165)
         except subprocess.TimeoutExpired:
@@ -274,6 +290,8 @@ class Companion:
         finally:
             with self.lock:
                 self.children.discard(child)
+                if managed:
+                    self.importing = None
         result = json.loads(raw)
         if not result.get("ok"):
             raise UserError(result.get("message") or "A operação falhou.")
@@ -297,8 +315,10 @@ class Companion:
             self.tunnel.select(state["activeId"])
             state["mcpCommand"] = ('[mcp_servers.regexile-companion]\ncommand = ' + json.dumps(str(ROOT / "node")) +
                                    '\nargs = [' + json.dumps(str(ROOT / "mcp.cjs")) +
-                                   ']\nenv = { LOCALAPPDATA = ' + json.dumps(str(DATA)) + ' }')
+                                   ']\nenv = { XDG_DATA_HOME = ' + json.dumps(str(DATA)) + ' }')
             return state
+        if action == "build.update":
+            return self.bridge(dict(action="pobManagedRefresh", profileId=payload["profileId"]))
         if action == "build.reload":
             return self.bridge(dict(action="reloadLinkedXml", profileId=payload["profileId"]))
         if action in ("build.file", "build.paste"):

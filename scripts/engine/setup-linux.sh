@@ -39,9 +39,36 @@ checkout() {
 }
 checkout luajit https://github.com/LuaJIT/LuaJIT.git b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
 checkout utf8 https://github.com/starwing/luautf8.git 6edea8425e5a0f87256c17c941ce4e8085b13ec3
+checkout lcurl https://github.com/Lua-cURL/Lua-cURLv3.git 9f8b6dba8b5ef1b26309a571ae75cda4034279e5
+checkout lsocket https://github.com/lunarmodules/luasocket.git 9e5a5efe14b8b79c5f16cdf0fd902cacee50e2a3
 make -s -C "$scratch/luajit" -j4 BUILDMODE=static
 gcc -O2 -Wall -I"$scratch/luajit/src" scripts/engine/host-linux.c "$scratch/utf8/lutf8lib.c" \
   "$scratch/luajit/src/libluajit.a" -lm -ldl -o "$engine/regexile-engine"
+# Ship HTTP support in the worker. Reuse the desktop's TLS and zlib libraries.
+curl_archive=curl-8.24.0.tar.xz
+if [[ ! -f "$cache/reference/$curl_archive" ]]; then
+  curl -fLsS --proto '=https' "https://curl.se/download/$curl_archive" -o "$scratch/$curl_archive"
+  mv "$scratch/$curl_archive" "$cache/reference/"
+fi
+echo "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174  $cache/reference/$curl_archive" | sha256sum -c -
+mkdir "$scratch/curl"
+tar -xJf "$cache/reference/$curl_archive" --strip-components=1 -C "$scratch/curl"
+(
+  cd "$scratch/curl"
+  ./configure --disable-shared --enable-static --with-gnutls="${GNUTLS_PREFIX:-/usr}" \
+    --without-libpsl --without-libidn2 --without-brotli --without-zstd --without-nghttp2 \
+    --without-libssh2 --disable-ldap --disable-ldaps --disable-manual --disable-docs
+  make -C lib -j6 libcurl.la
+)
+cp "$scratch/curl/COPYING" "$engine/LICENSE-curl"
+# LuaJIT exports luaL_setfuncs already. Omit only the duplicate Lua 5.1 shim.
+sed -i '/^void luaL_setfuncs /,/^}/d' "$scratch/lcurl/src/l52util.c"
+gcc -O2 -Wno-deprecated-declarations -I"$scratch/curl/include" -I"$scratch/luajit/src" scripts/engine/pob-linux.c \
+  "$scratch/utf8/lutf8lib.c" "$scratch/lcurl/src/"*.c \
+  "$scratch/lsocket/src/"{luasocket,timeout,buffer,io,auxiliar,compat,options,inet,usocket,except,select,tcp,udp}.c \
+  "$scratch/luajit/src/libluajit.a" "$scratch/curl/lib/.libs/libcurl.a" -lm -ldl -lz -lgnutls -lnettle -lhogweed -pthread -o "$engine/pob2"
+cp "$scratch/lcurl/LICENSE" "$engine/LICENSE-Lua-cURL"
+cp "$scratch/lsocket/LICENSE" "$engine/LICENSE-LuaSocket"
 cp "$scratch/luajit/COPYRIGHT" "$engine/LICENSE-LuaJIT"
 cp "$scratch/utf8/LICENSE" "$engine/LICENSE-luautf8"
 if [[ -d "$cache/engine-linux" ]]; then

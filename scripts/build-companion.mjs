@@ -21,7 +21,8 @@ const ui=join(out,"ui");
 const engineSource=resolve(linux ? ".local/engine-linux" : ".local/engine-desktop");
 const engine=join(out,"engine");
 const engineHost = linux ? "regexile-engine" : "host.exe";
-const engineFiles=linux ? [engineHost,"LICENSE.md","runtime.json","src/HeadlessWrapper.lua","LICENSE-luautf8","LICENSE-LuaJIT"] : ["host.exe","LICENSE.md","runtime.json","src/HeadlessWrapper.lua","runtime/lua51.dll","runtime/lua-utf8.dll"];
+const importFiles=["pob2","LICENSE-Lua-cURL","LICENSE-LuaSocket","LICENSE-curl"];
+const engineFiles=linux ? [...importFiles,engineHost,"LICENSE.md","runtime.json","src/HeadlessWrapper.lua","LICENSE-luautf8","LICENSE-LuaJIT"] : ["host.exe","LICENSE.md","runtime.json","src/HeadlessWrapper.lua","runtime/lua51.dll","runtime/lua-utf8.dll"];
 if(engineFiles.some(name=>!existsSync(join(engineSource,name))))
   throw new Error(linux ? "Run bash scripts/engine/setup-linux.sh first." : "Prepare the pinned PoB2 engine with powershell -File scripts/engine/setup.ps1 -Desktop before building the Companion.");
 const runtime=JSON.parse(readFileSync(join(engineSource,"runtime.json"),"utf8"));
@@ -44,7 +45,10 @@ if(parsedTreeLayout.source!=="pob2" || parsedTreeLayout.version!=="1.0.0")
   throw new Error("Unexpected layout from the pinned PoB2 passive tree.");
 writeFileSync(join(ui,"game-assets","poe2-pob-tree-1-0.json"),treeLayout);
 if (linux) {
-  for (const file of ["LICENSE-LuaJIT","LICENSE-luautf8"]) copyFileSync(join(engineSource,file),join(engine,file));
+  for (const file of [...importFiles,"LICENSE-LuaJIT","LICENSE-luautf8"]) copyFileSync(join(engineSource,file),join(engine,file));
+  copyFileSync("desktop/linux/import.lua",join(out,"pob","import.lua"));
+  copyFileSync("desktop/linux/pob.py",join(out,"pob","pob.py"));
+  copyFileSync("desktop/pob/regexile-link.lua",join(out,"pob","regexile-link.lua"));
   copyFileSync("desktop/linux/companion.py",join(out,"regexile-companion"));
   copyFileSync("desktop/linux/tunnel.py",join(out,"tunnel.py"));
   copyFileSync("desktop/linux/updates.py",join(out,"updates.py"));
@@ -86,7 +90,7 @@ const notices=[
   "Regexile Companion — Third-party notices",
   "",
   "Path of Building and its bundled dependencies: engine/LICENSE.md",
-  linux ? "Node.js: NODE-LICENSE.txt. LuaJIT and luautf8: engine/LICENSE-*." : "Microsoft WebView2 SDK: WebView2-LICENSE.txt",
+  linux ? "Node.js: NODE-LICENSE.txt. LuaJIT, luautf8, curl, Lua-cURL and LuaSocket: engine/LICENSE-*." : "Microsoft WebView2 SDK: WebView2-LICENSE.txt",
   "Dignitary Grandeur: ui/fonts/dignitary-grandeur-LICENSE.txt",
   "Passive skill tree data and artwork: Grinding Gear Games. See the packaged provenance notes.",
 ];

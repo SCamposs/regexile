@@ -259,3 +259,28 @@ for(const engine of [".local/engine",".local/engine-desktop"]) test(`the native 
   assert.equal(imported.className,"Ranger");
   assert.match(equippedItems(imported).find(e=>e.slot==="Helmet")?.raw??"",/Synthetic Hood/);
 });
+
+test("Linux uses an isolated child environment and closes the worker pipe on cancellation",
+  {skip:process.platform!=="linux"},async t=>{
+  const {root}=await fixture(t);
+  const helper=join(root,"peer.py");
+  await writeFile(helper,`import os, pathlib, sys
+folder = pathlib.Path(os.environ["XDG_DATA_HOME"])
+assert "LOCALAPPDATA" not in os.environ
+assert len(os.environ["REGEXILE_POB_BACKGROUND"]) == 64
+assert int(os.environ["REGEXILE_POB_PORT"]) > 1024
+(folder / "ready").touch()
+sys.stdin.read()
+(folder / "closed").touch()
+`);
+  const controller=new AbortController();
+  const pending=refreshFromPob("QA_One",5000,{linux:true,helper,signal:controller.signal});
+  const stopped=assert.rejects(pending,/cancelada/);
+  for(let i=0;i<100 && !existsSync(join(root,"ready"));i++) await delay(20);
+  controller.abort();
+  await stopped;
+  assert.ok(existsSync(join(root,"ready")));
+  assert.ok(!existsSync(join(root,"Regexile","Companion","pob-background-request.json")));
+  for(let i=0;i<100 && !existsSync(join(root,"closed"));i++) await delay(20);
+  assert.ok(existsSync(join(root,"closed")));
+});

@@ -4,7 +4,7 @@ import { Button } from "@base-ui/react/button";
 import { ChoiceSelect, Input } from "./controls";
 import { UserRoundPlus, Trash2 } from "lucide-react";
 import { Disclosure } from "../../src/components/disclosure";
-import { type Character, type Profile } from "./protocol";
+import { linuxHost, type Character, type Profile } from "./protocol";
 
 export type Act = (action: string, payload?: object) => Promise<boolean>;
 
@@ -101,7 +101,7 @@ export function PobLink({active,busy,act,notice,configured}:{active:Character;bu
           <Button type="submit" className="action" disabled={busy || !/^[A-Za-z0-9_]{1,48}$/.test(name.trim())}>
             Salvar nome
           </Button>
-          {configured && <Button type="button" className="action" disabled={busy}
+          {configured && !linuxHost && <Button type="button" className="action" disabled={busy}
             onClick={()=>void act("pob.install")}>Reconectar instalação</Button>}
         </div>
       </form>

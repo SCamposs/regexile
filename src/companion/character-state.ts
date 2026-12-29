@@ -1,3 +1,4 @@
+import { dataHome } from "./data-home";
 import {ledgerEntry} from "./ledger";
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rename, rmdir, unlink } from "node:fs/promises";
@@ -146,7 +147,7 @@ const unavailable = () => new CharacterError("O estado local do Companion está 
 const empty = ():State => ({ version:2, accessEnabled:false, activeId:null, profiles:[] });
 
 async function directory(create:boolean) {
-  const local=process.env.LOCALAPPDATA;
+  const local=dataHome();
   if(!local || !isAbsolute(local) || /^[\\/]{2}/.test(local)) throw unavailable();
   const base=join(local,"Regexile"), folder=join(base,"Companion");
   for(const path of [local,base,folder]){
@@ -842,6 +843,10 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
               throw new CharacterError("A build mudou durante a importação. Atualização descartada.");
             if(active.pobCharacter!==input.name) throw new CharacterError("O vínculo com o personagem do PoB2 mudou.");
             putImport(active,input.text,now,input.art);
+            if(active.linkedXml) {
+              active.linkedXml=undefined;
+              state.refreshGrant=undefined;
+            }
             break;
           case "characterItem": {
             const candidate=buildCandidate(input.raw,now);

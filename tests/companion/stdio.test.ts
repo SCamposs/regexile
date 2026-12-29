@@ -53,7 +53,7 @@ for (const mode of ["legacy", "auto"] as const) {
     await characterCommand({action:"characterRefreshAccess",enabled:true});
     const needsSetup = await client.callTool({name:"refresh_current_build",arguments:{}});
     assert.equal(needsSetup.isError,true);
-    assert.match(JSON.stringify(needsSetup.content),process.platform==="linux" ? /Vincule um XML/ : /Conecte uma instalação/);
+    assert.match(JSON.stringify(needsSetup.content),process.platform==="linux" ? /Importe da conta ou vincule um XML/ : /Conecte uma instalação/);
     if (process.platform==="linux") {
       const linkedXml=join(root,"personagem.xml");
       const text=await readFile("tests/pob/ice-shot.xml","utf8");

@@ -21,6 +21,7 @@ const linkAsset=join(__dirname,"pob","regexile-link.lua");
 // Closing it aborts this one worker, even if the host exits unexpectedly.
 const cancellable=process.argv[2]==="--cancellable";
 const cancellation=new AbortController();
+if(process.platform==="linux") process.on("SIGTERM",()=>cancellation.abort());
 async function request() {
   if(cancellable) return new Promise<string>((resolve,reject)=>{
     let text="";
@@ -75,7 +76,7 @@ async function main() {
   if(input?.action==="recommendations.read") return {ok:true,...await currentRecommendation()};
   if(input?.action==="corrections.status") return localBuildChanges();
   if(input?.action==="characterState")
-    return {...await characterCommand(input),pobConfigured:!!await backgroundExecutable()};
+    return {...await characterCommand(input),pobConfigured:process.platform==="linux" || !!await backgroundExecutable()};
   if(input?.action==="pobInstall") {
     const {exe}=z.strictObject({action:z.literal("pobInstall"),exe:z.string().min(1).max(2048)}).parse(input);
     await installBackgroundPob(exe,linkAsset);

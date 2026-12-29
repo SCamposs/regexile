@@ -114,3 +114,20 @@ test("focus accepts planner and PoB, survives refresh, and preserves the charact
   await characterCommand({action:"characterClearFocus",profileId});
   assert.equal((await readCharacterForMcp()).character?.focus,undefined);
 });
+
+test("only a successful account import replaces the XML link and revokes its grant",async t=>{
+  await env(t);
+  const {activeId:profileId}=await characterCommand({action:"characterCreate",label:"QA_One"});
+  const text=await readFile("tests/pob/ice-shot.xml","utf8");
+  await characterCommand({action:"characterImport",profileId,text,linkedXml:join(tmpdir(),"one.xml")});
+  await characterCommand({action:"characterPobLink",profileId,name:"QA_One"});
+  await characterCommand({action:"characterRefreshAccess",enabled:true});
+  const command={action:"characterPobImport",profileId,name:"QA_One"};
+  await assert.rejects(characterCommand({...command,text:"broken"}));
+  const old=await characterCommand({action:"characterState"});
+  assert.equal(old.active?.fileLinked,true);
+  assert.equal(old.refreshEnabled,true);
+  const next=await characterCommand({...command,text});
+  assert.equal(next.active?.fileLinked,undefined);
+  assert.equal(next.refreshEnabled,false);
+});

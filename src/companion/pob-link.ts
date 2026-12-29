@@ -1,3 +1,4 @@
+import { dataHome } from "./data-home";
 import { randomBytes } from "node:crypto";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -44,13 +45,16 @@ const rendezvous = z.strictObject({version:z.literal(1),port:z.number().int().mi
   key,expires:z.number().int()});
 const messages = {
   "unsupported-name":"Confira o nome exato do personagem no jogo.",
-  "sign-in":"Entre com sua conta no PoB2 e tente novamente.",
+  "sign-in":"O PoB2 não concluiu o login. Tente novamente e autorize a aba mais recente.",
+  "login-expired":"A autorização expirou. Tente novamente em até 60 segundos.",
+  "login-state":"A autorização corresponde a outra tentativa. Use apenas a aba mais recente.",
+  "login-server":"O servidor não confirmou a sessão do PoB2. Tente novamente mais tarde.",
   "lookup-failed":"O PoB2 não conseguiu buscar o personagem. Confira o nome, a conta e a conexão.",
   "wrong-character":"O PoB2 retornou outro personagem. A referência anterior foi preservada.",
   "export-failed":"O PoB2 não conseguiu montar a build. Confira a versão da ponte.",
 } as const;
 const incoming = z.union([
-  z.strictObject({error:z.enum(["unsupported-name","sign-in","lookup-failed","wrong-character","export-failed"])}),
+  z.strictObject({error:z.enum(["unsupported-name","sign-in","login-expired","login-state","login-server","lookup-failed","wrong-character","export-failed"])}),
   z.strictObject({name:pobName,league:z.string().min(1).max(100),code:z.string().min(1)
     .max(POB_INPUT_BYTES).regex(/^[A-Za-z0-9_-]+={0,2}$/),art:z.unknown().optional()}),
 ]);
@@ -58,7 +62,7 @@ const incoming = z.union([
 export class PobLinkError extends Error {}
 
 export async function pobDirectory() {
-  const local=process.env.LOCALAPPDATA;
+  const local=dataHome();
   if (!local || !isAbsolute(local) || /^[\\/]{2}/.test(local)) throw new PobLinkError("Perfil Windows indisponível.");
   const app=join(local,"Regexile");
   const folder=join(app,"Companion");
@@ -88,7 +92,7 @@ async function parseReply(request:IncomingMessage, includeArt:boolean) {
 }
 
 type Snapshot = { name:string; league:string; code:string; art?:PobArt };
-type Background = { helper:string; executable:string; interactive?:boolean; signal?:AbortSignal; includeArt?:boolean };
+type Background = ({linux:true} | {linux?:false; executable:string}) & { helper:string; interactive?:boolean; signal?:AbortSignal; includeArt?:boolean };
 
 async function openAuthorization(helper:string,address:string) {
   const url=new URL(address);
@@ -101,8 +105,8 @@ async function openAuthorization(helper:string,address:string) {
     !/^http:\/\/localhost:4908[234]\/?$/.test(redirect.href))
     throw new PobLinkError("O endereço de login retornado pelo PoB2 não foi reconhecido.");
   await new Promise<void>((resolve,reject)=>{
-    execFile(helper,["--open-authorization",url.href],{windowsHide:true,timeout:10_000},error=>{
-      if(error) reject(new PobLinkError("O Windows não conseguiu abrir o endereço da GGG. Confira o navegador padrão."));
+    execFile(process.platform==="linux"?"/usr/bin/gio":helper,process.platform==="linux"?["open",url.href]:["--open-authorization",url.href],{windowsHide:true,timeout:10_000},error=>{
+      if(error) reject(new PobLinkError("Não foi possível abrir o endereço da GGG. Confira o navegador padrão."));
       else resolve();
     });
   });
@@ -179,24 +183,35 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
     if(!address || typeof address==="string") throw new Error("Missing loopback address");
     host="127.0.0.1:"+address.port;
     const record=rendezvous.parse({version:1,port:address.port,key:secret,expires:Math.ceil((Date.now()+timeoutMs)/1000)});
-    // An abruptly closed process can leave an expired ticket. Inspect only
-    // small regular files from the same installation before replacing one.
-    const previous=await lstat(ticket).catch((e:NodeJS.ErrnoException)=>{if(e.code!=="ENOENT") throw e;});
-    if(previous?.isFile() && previous.nlink===1 && previous.size<=512) {
-      const parsed=rendezvous.safeParse(JSON.parse(await readFile(ticket,"utf8")));
-      if(parsed.success && parsed.data.expires < Date.now()/1000) await unlink(ticket);
+    if (!background?.linux) {
+      // An abruptly closed process can leave an expired ticket. Inspect only
+      // small regular files from the same installation before replacing one.
+      const previous=await lstat(ticket).catch((e:NodeJS.ErrnoException)=>{if(e.code!=="ENOENT") throw e;});
+      if(previous?.isFile() && previous.nlink===1 && previous.size<=512) {
+        const parsed=rendezvous.safeParse(JSON.parse(await readFile(ticket,"utf8")));
+        if(parsed.success && parsed.data.expires < Date.now()/1000) await unlink(ticket);
+      }
+      await writeFile(ticket,JSON.stringify(record),{flag:"wx",mode:0o600}).catch((error:NodeJS.ErrnoException)=>{
+        if(error.code==="EEXIST") throw new PobLinkError("Já existe uma atualização do PoB2 em andamento.");
+        throw error;
+      });
+      published=true;
     }
-    await writeFile(ticket,JSON.stringify(record),{flag:"wx",mode:0o600}).catch((error:NodeJS.ErrnoException)=>{
-      if(error.code==="EEXIST") throw new PobLinkError("Já existe uma atualização do PoB2 em andamento.");
-      throw error;
-    });
-    published=true;
     if (background && !background.signal?.aborted) {
-      worker=spawn(background.helper,[background.executable,String(process.pid)],{
+      worker=background.linux ? spawn("/usr/bin/python3",["-I",background.helper],{
+        stdio:["pipe","ignore","ignore"],env:{NODE_ENV:"production",HOME:process.env.HOME,XDG_DATA_HOME:dataHome(),XDG_RUNTIME_DIR:process.env.XDG_RUNTIME_DIR,PATH:"/usr/bin:/bin",
+          REGEXILE_POB_BACKGROUND:secret,REGEXILE_POB_PORT:String(address.port)},
+      }) : spawn(background.helper,[background.executable,String(process.pid)],{
         windowsHide:true,stdio:"ignore",env:{...process.env,REGEXILE_POB_BACKGROUND:secret},
       });
       worker.once("error",()=>fail(new PobLinkError("O PoB2 não pôde iniciar em segundo plano.")));
       worker.once("exit",code=>{
+        if(background.linux) {
+          fail(new PobLinkError(code===3 ? "Há outra importação do PoB2 em andamento." :
+            code===6 ? "Confira as permissões da pasta do PoB2." :
+            "O PoB2 encerrou antes de responder. Verifique a instalação do Companion."));
+          return;
+        }
         if (code===null) return;
         fail(new PobLinkError(code===3 ? "Feche a janela do PoB2 para usar a atualização em segundo plano." : code===7 ?
           "O Windows impediu criar a área de trabalho privada do PoB2." : code===5 ?
@@ -206,14 +221,16 @@ export async function refreshFromPob(name:string, timeoutMs=30_000, background?:
       });
     }
     timer=setTimeout(()=>fail(new PobLinkError(claimed ?
-      "O PoB2 demorou para concluir. A referência anterior foi preservada." : background ?
+      "O PoB2 demorou para concluir. A referência anterior foi preservada." : background?.linux ?
+      "O PoB2 não respondeu. Tente novamente pelo Companion." : background ?
       "A instalação do PoB2 não respondeu. Selecione o executável novamente em Ajustes → PoB2." :
       "Abra o PoB2 com a ponte instalada e tente novamente.")),timeoutMs);
     return await answer;
   } finally {
     background?.signal?.removeEventListener("abort",cancel);
     if(timer) clearTimeout(timer);
-    worker?.kill();
+    if(background?.linux) worker?.stdin?.end();
+    else worker?.kill();
     server.close();
     server.closeAllConnections();
     if(published) {

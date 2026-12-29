@@ -99,7 +99,7 @@ local function localRequest(launch, url, header, body, callback)
 		easy:setopt_url(url)
 		easy:setopt(curl.OPT_PROXY, "")
 		easy:setopt(curl.OPT_FOLLOWLOCATION, 0)
-		easy:setopt(curl.OPT_TIMEOUT, 4)
+		if curl.OPT_TIMEOUT then easy:setopt(curl.OPT_TIMEOUT, 4) end
 		easy:setopt(curl.OPT_HTTPHEADER, {header, "Content-Type: application/json"})
 		if body then
 			easy:setopt(curl.OPT_POST, true)
@@ -134,15 +134,15 @@ local oauthBrowserRelay = [[
 		easy:setopt_url(endpoint)
 		easy:setopt(curl.OPT_PROXY, "")
 		easy:setopt(curl.OPT_FOLLOWLOCATION, 0)
-		easy:setopt(curl.OPT_TIMEOUT, 4)
+		if curl.OPT_TIMEOUT then easy:setopt(curl.OPT_TIMEOUT, 4) end
 		easy:setopt(curl.OPT_HTTPHEADER, {header, "Content-Type: text/plain"})
 		easy:setopt(curl.OPT_POST, true)
 		easy:setopt(curl.OPT_POSTFIELDS, address)
 		easy:setopt_writefunction(function(chunk) return #chunk end)
-		local ok = easy:perform()
+		local _, err = easy:perform()
 		local accepted = easy:getinfo(curl.INFO_RESPONSE_CODE) == 204
 		easy:close()
-		assert(ok and accepted)
+		assert(not err and accepted)
 	end
 ]]
 
@@ -155,17 +155,29 @@ local function authenticate(api, endpoint, header, callback)
 		return nativeLaunch(oauthBrowserRelay .. script, vars, functions, authorization, endpoint, header)
 	end
 	local ok = pcall(api.FetchAuthToken, api, function(_, err)
-		callback(not err and api.authToken ~= nil)
+		local reason = "sign-in"
+		if type(err) == "string" then
+			if err:find("Timeout reached", 1, true) then reason = "login-expired"
+			elseif err:find("OAuth state mismatch", 1, true) then reason = "login-state"
+			elseif err:find("Response code:", 1, true) then reason = "login-server" end
+		end
+		callback(not err and api.authToken ~= nil, reason)
 	end)
 	LaunchSubScript = nativeLaunch
 	if not ok or not scheduled then callback(false) end
 end
 
 function M.attach(launch)
-	local directory = os.getenv("LOCALAPPDATA")
-	if not directory or directory == "" then return end
 	local background = os.getenv("REGEXILE_POB_BACKGROUND")
-	local path = directory .. "\\Regexile\\Companion\\" .. (background and "pob-background-request.json" or "pob-request.json")
+	local port = tonumber(os.getenv("REGEXILE_POB_PORT"))
+	local path, incoming
+	if background and port then
+		incoming = { key = background, port = port, expires = os.time() + 120 }
+	else
+		local directory = os.getenv("LOCALAPPDATA")
+		if not directory or directory == "" then return end
+		path = directory .. "\\Regexile\\Companion\\" .. (background and "pob-background-request.json" or "pob-request.json")
+	end
 	if background then launch.CheckForUpdate = function() end end
 	local original = launch.OnFrame
 	local last, seen, busy = 0, nil, false
@@ -175,7 +187,7 @@ function M.attach(launch)
 		local now = GetTime()
 		if now - last < 500 then return end
 		last = now
-		local info = discover(path)
+		local info = incoming or discover(path)
 		if not info or info.key == seen or (background and background ~= info.key) then return end
 		seen, busy = info.key, true
 		local url = "http://127.0.0.1:" .. info.port
@@ -205,8 +217,8 @@ function M.attach(launch)
 					if changed then main.api:UpdateMain() end
 					if background and reason == main.api.ERROR_NO_AUTH and not triedLogin then
 						triedLogin = true
-						authenticate(main.api, url .. "/authorize", header, function(ok)
-							if not ok then reply({error="sign-in"}); return end
+						authenticate(main.api, url .. "/authorize", header, function(ok, reason)
+							if not ok then reply({error=reason or "sign-in"}); return end
 							main.api:UpdateMain()
 							refresh()
 						end)

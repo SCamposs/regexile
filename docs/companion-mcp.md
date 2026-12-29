@@ -66,6 +66,8 @@ No ChatGPT, peça para consultar os detalhes ou comparar um item. O acesso via t
 
 Em **Ajustes → Atualização pelo MCP**, autorize o personagem selecionado. Tanto o cliente local autorizado quanto o túnel desse perfil podem usar `refresh_current_build`. Peça “Atualize minha build e avalie os próximos nós”. A ferramenta espera o PoB2 importar em segundo plano e salva a nova referência antes da análise. Trocar de perfil revoga a autorização.
 
+No [Linux](companion-linux.md), um XML vinculado tem prioridade e a ferramenta só relê esse arquivo. Para mudar para a conta, use **Importar da conta** e autorize a atualização novamente.
+
 Se o PoB2 solicitar login, use **Build → Importar e avaliar** ou **Atualizar e reavaliar** para abrir a autorização da GGG no navegador padrão. Conclua o login e repita o pedido. O MCP só usa a sessão existente do PoB2. Uma falha preserva a última build importada.
 
 ## Prioridades de passivas

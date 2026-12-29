@@ -129,7 +129,7 @@ class Tunnel:
             control_plane=dict(base_url="https://api.openai.com", tunnel_id=tid, api_key="env:CONTROL_PLANE_API_KEY"),
             health=dict(listen_addr="127.0.0.1:0", url_file=str(self.health)),
             log=dict(level="warn", format="json"), mcp=dict(commands=[dict(channel="main", command=command)]))))
-        env = dict(LOCALAPPDATA=str(self.data), HOME=os.environ["HOME"],
+        env = dict(XDG_DATA_HOME=str(self.data), HOME=os.environ["HOME"],
                    CONTROL_PLANE_API_KEY=self.secret("lookup", tid))
         self.child = subprocess.Popen([self.runtime, "run", "--profile-file", profile,
                                        "--control-plane.poll-channel", "main",

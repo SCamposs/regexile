@@ -1,3 +1,4 @@
+import { dataHome } from "./data-home";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
@@ -36,7 +37,7 @@ export function validIcon(data:Buffer) {
 }
 
 async function cacheDirectory() {
-  const local=process.env.LOCALAPPDATA;
+  const local=dataHome();
   if(!local || !isAbsolute(local) || /^[\\/]{2}/.test(local)) throw new Error("Local only");
   let path=local;
   for(const name of ["","Regexile","Companion","item-art-v1"]){

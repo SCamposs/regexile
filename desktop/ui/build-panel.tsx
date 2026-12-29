@@ -109,15 +109,16 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
   const edits=plan&&analysis?.tree?transitionProgress(plan,allocations(analysis.tree),attributeMap(analysis.tree)).steps:[];
   const next=plan?.stale?undefined:edits.find(e=>!e.done)??plan?.priorities.find(priority=>!priority.path.slice(1).every(id=>analysis?.tree?.nodes.includes(id)));
   const openNode=(node:number)=>onNavigate({tab:"tree",node});
-  const refresh=linuxHost ? <>
+  const files=linuxHost && <>
     <Button className="action" disabled={busy || evaluating} onClick={()=>void act("build.paste",{profileId:active.id})}>Colar código</Button>
-    <Button className="action primary" disabled={busy || evaluating} onClick={()=>void act("build.file",{profileId:active.id})}>Abrir XML</Button>
+    <Button className="action" disabled={busy || evaluating} onClick={()=>void act("build.file",{profileId:active.id})}>Abrir XML</Button>
     {active.fileLinked && <Button className="action" disabled={busy || evaluating}
       onClick={()=>void act("build.reload",{profileId:active.id})}>Recarregar arquivo</Button>}
-  </> : pobConfigured ? <Button className="action primary" disabled={busy || evaluating}
+  </>;
+  const refresh=linuxHost || pobConfigured ? <Button className="action primary" disabled={busy || evaluating}
     onClick={()=>void updateBuild()}>
     <RefreshCw size={15} aria-hidden className={updating || evaluating ? "build-spinner" : undefined}/>
-    {updating?"Atualizando…":referenceTime?"Atualizar e reavaliar":"Importar e avaliar"}
+    {updating?"Atualizando…":active.fileLinked?"Importar da conta":referenceTime?"Atualizar e reavaliar":"Importar e avaliar"}
   </Button> : <Button className="action primary" disabled={busy} onClick={()=>void act("pob.install")}>Conectar PoB2</Button>;
   const step=next ? <Button className="next-step" onClick={()=>openNode(next.nodeId)}>
     <span><strong>Próxima prioridade · #{next.nodeId}</strong>{next.reason}</span><ChevronRight size={16}/></Button> : null;
@@ -133,7 +134,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
           <ChoiceSelect label="Habilidade simulada" disabled={busy} value={analysis.skillKey ?? null}
             items={analysis.skills.map(skill => ({ value: skill.id, label: skill.label }))} onChange={setSkill} />
         </div>}
-        {updating ? <Button className="action" onClick={()=>sendWindowAction("build.cancel")}>Cancelar atualização</Button> : refresh}
+        {updating ? <Button className="action" onClick={()=>sendWindowAction("build.cancel")}>Cancelar atualização</Button> : <>{refresh}{files}</>}
       </div>
     </header>
     {updating && <p role="status" className="build-feedback">{referenceTime?"Exibindo a última importação. ":""}Buscando o personagem no PoB2. Se o navegador abrir, conclua o login na GGG.</p>}
@@ -145,8 +146,8 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     {notice && <p role="status">{notice}</p>}
     {!referenceTime && <div className="build-card">
       <h2>Primeira importação</h2>
-      <p>{linuxHost?"Salve a build no PoB2 ou copie o código em Import/Export.":pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
-      <div><Button className="action" onClick={()=>onSetup("pob")}>{linuxHost?"Como importar":"Configurar nome e PoB2"}</Button></div>
+      <p>{linuxHost?"Confira o nome do personagem. O PoB2 abre o login da GGG no navegador quando necessário.":pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
+      <div><Button className="action" onClick={()=>onSetup("pob")}>Configurar nome e PoB2</Button></div>
     </div>}
     <div className="build-full">
       <Accordion.Root className="context-line">

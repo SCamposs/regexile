@@ -32,10 +32,10 @@ with tempfile.TemporaryDirectory() as folder:
         elif stage == -1 and "Restaurar" in last and app.window.is_maximized():
             stage = 0
             click("Restaurar")
-        elif stage == 0 and "Abrir XML" in last and not app.window.is_maximized():
+        elif stage == 0 and "Importar e avaliar" in last and "Abrir XML" in last and not app.window.is_maximized():
             stage = 1
             click("Abrir XML")
-        elif stage == 1 and "617" in last and "Recarregar arquivo" in last:
+        elif stage == 1 and "Importar da conta" in last and "617" in last and "Recarregar arquivo" in last:
             stage = 2
             click("Árvore")
         elif stage == 2 and "map-ready" in last:

@@ -158,7 +158,7 @@ try {
     assert.equal(probe.status, 0, probe.error?.message ?? (probe.stderr || probe.stdout));
     console.log(probe.stdout.trim());
   }
-  const platformFiles = linux ? ["node","NODE-LICENSE.txt","engine/regexile-engine","tunnel/tunnel-client-runtime"] :
+  const platformFiles = linux ? ["pob/pob.py","pob/import.lua","engine/pob2","engine/LICENSE-Lua-cURL","engine/LICENSE-LuaSocket","engine/LICENSE-curl","pob/regexile-link.lua","node","NODE-LICENSE.txt","engine/regexile-engine","tunnel/tunnel-client-runtime"] :
     ["WebView2Loader.dll","WebView2-LICENSE.txt"];
   for (const artifact of [executable,...platformFiles,"ui/index.html","ui/app.js","ui/app.css",
     "THIRD-PARTY-NOTICES.txt","GAME-ASSET-SOURCES.md","engine/LICENSE.md",

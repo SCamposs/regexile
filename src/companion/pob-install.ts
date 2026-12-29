@@ -7,6 +7,7 @@ const marker = "-- BEGIN REGEXILE POB2 LINK";
 const launcherLimit = 256 * 1024;
 // Only migrate exact shipped modules. A local customization needs user review.
 const previousLinks = new Set([
+  "e82eb9023c9b8efbb26bfb5e68722030eff6da7225961eee29a7ec2919538ac2",
   "603c774f90417a65699fbdd06b2067f92040404621eff3aee74cdc8c44879dcf",
   "afc89c2da5d066edae73c9a7f9cf2cfd5f2020da488aea572fb41e3c1cf10aa5", // 1.0–1.6
 ]);
@@ -188,9 +189,14 @@ export async function verifyBackgroundPob(exe:string,asset:string,upgradeKnown=f
 }
 
 export async function refreshManagedPob(name:string, {interactive, signal, includeArt=true}: {interactive:boolean; signal?:AbortSignal; includeArt?:boolean}) {
+  const directory=join(__dirname,"pob");
+  if(process.platform==="linux") {
+    return refreshFromPob(name,interactive ? 105_000 : 40_000,{
+      linux:true,helper:join(directory,"pob.py"),interactive,signal,includeArt,
+    });
+  }
   const executable=await backgroundExecutable();
   if(!executable) throw new PobLinkError("Conecte uma instalação do PoB2 para importar.");
-  const directory=join(__dirname,"pob");
   await verifyBackgroundPob(executable,join(directory,"regexile-link.lua"),true);
   return refreshFromPob(name,interactive ? 105_000 : 40_000,{
     helper:join(directory,"background.exe"),executable,interactive,signal,includeArt,
