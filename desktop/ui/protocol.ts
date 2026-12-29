@@ -17,6 +17,7 @@ export type RemoteMcpState = {
   observedTools?: string[];
 };
 export type Character = Profile & {
+  fileLinked?: boolean;
   imagesEnabled?: boolean;
   pobCharacter?: string;
   reference: { sheet: string; capturedAt: string; equipment: { slot: string; description: string }[] } | null;
@@ -106,10 +107,17 @@ type Port = {
 declare global {
   interface Window {
     chrome?: { webview?: Port };
+    webkit?: { messageHandlers?: { regexile?: Pick<Port,"postMessage"> } };
   }
 }
 
-const port = window.chrome?.webview;
+const linuxPort = window.webkit?.messageHandlers?.regexile;
+export const localFiles = !!linuxPort;
+const port: Port | undefined = linuxPort ? {
+  postMessage: message => linuxPort.postMessage(message),
+  addEventListener: (_, listener) => window.addEventListener("regexile-reply", event =>
+    listener(new MessageEvent("message", {data:(event as CustomEvent).detail}))),
+} : window.chrome?.webview;
 const pending = new Map<string, { resolve(result: unknown): void; reject(error: Error): void; timer: number }>();
 const listeners = new Set<(event: HostEvent) => void>();
 let serial = 0;
@@ -134,7 +142,7 @@ export function subscribe(listener: (event: HostEvent) => void) {
 }
 
 export function request<T>(action: string, payload?: object): Promise<T> {
-  if (!port) return Promise.reject(new Error("Abra o Regexile Companion para usar os recursos do Windows."));
+  if (!port) return Promise.reject(new Error("Abra o Regexile Companion para usar os recursos locais."));
   const id = String(++serial);
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => {

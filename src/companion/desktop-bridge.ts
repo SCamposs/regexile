@@ -11,6 +11,8 @@ import { z } from "zod";
 import { pobName, PobLinkError, refreshFromPob } from "./pob-link";
 import { backgroundExecutable, installBackgroundPob, refreshManagedPob } from "./pob-install";
 import { desktopBuildCommand } from "./build-analysis";
+import { linkedBuild } from "./character-state";
+import { readLinkedXml } from "./linked-xml";
 
 const limit = 12 * 1024 * 1024;
 const linkAsset=join(__dirname,"pob","regexile-link.lua");
@@ -47,6 +49,11 @@ async function request() {
 async function main() {
   const input=JSON.parse(await request()) as {action?:string};
   if(cancellable && input.action!=="pobManagedRefresh") throw new Error("Invalid import action");
+  if (input.action==="reloadLinkedXml" && process.platform==="linux") {
+    const {profileId}=z.strictObject({action:z.literal("reloadLinkedXml"),profileId:z.uuid()}).parse(input);
+    const {path,revision}=await linkedBuild(profileId);
+    return characterCommand({action:"characterImport",profileId,linkedXml:path,expected:revision,text:await readLinkedXml(path)});
+  }
   if(input?.action==="build.equipment") return equipment(input);
   if(input?.action==="build.art" || input?.action==="build.artLookup") return artworkRequest(input);
   if(input?.action==="focus.preview"){

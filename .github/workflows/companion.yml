@@ -1,0 +1,42 @@
+name: Companion desktop
+on:
+  push:
+    branches: [companion/linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm test
+      - name: Prepare Windows toolchain
+        run: |
+          if (!(Get-Command gcc -ErrorAction SilentlyContinue)) { choco install mingw -y }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
+          "REGEXILE_MAKENSIS=${env:ProgramFiles(x86)}\NSIS\makensis.exe" >> $env:GITHUB_ENV
+      - run: ./scripts/engine/setup.ps1 -Desktop
+      - run: npm run companion:build -- --with-remote-mcp
+      - run: node scripts/build-companion-installer.mjs build/companion-managed
+      - run: node scripts/check-companion-updates.mjs build/companion-managed
+      - run: node scripts/check-companion-remote-windows.mjs
+      - run: node scripts/check-companion-tunnel.mjs build/companion-managed
+      - run: npm run test:engine
+        env:
+          REGEXILE_ENGINE_ROOT: build/companion-managed/engine
+      - run: npm run companion:check
+      - run: npx playwright install chromium
+      - run: node desktop/ui/check.mjs

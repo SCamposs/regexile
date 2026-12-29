@@ -53,7 +53,26 @@ for (const mode of ["legacy", "auto"] as const) {
     await characterCommand({action:"characterRefreshAccess",enabled:true});
     const needsSetup = await client.callTool({name:"refresh_current_build",arguments:{}});
     assert.equal(needsSetup.isError,true);
-    assert.match(JSON.stringify(needsSetup.content),/Conecte uma instalação/);
+    assert.match(JSON.stringify(needsSetup.content),process.platform==="linux" ? /Vincule um XML/ : /Conecte uma instalação/);
+    if (process.platform==="linux") {
+      const linkedXml=join(root,"personagem.xml");
+      const text=await readFile("tests/pob/ice-shot.xml","utf8");
+      await writeFile(linkedXml,text);
+      await characterCommand({action:"characterImport",profileId,text,linkedXml});
+      const refresh=()=>client.callTool({name:"refresh_current_build",arguments:{}});
+      assert.equal((await refresh()).isError,true,"linking a new file revokes the previous grant");
+      await characterCommand({action:"characterRefreshAccess",enabled:true});
+      await writeFile(linkedXml,await readFile("tests/pob/ice-upgrade.xml"));
+      const previous=(await read()).character?.reference?.equipment;
+      const updated=await refresh();
+      assert.ok(!updated.isError,JSON.stringify(updated.content));
+      assert.notDeepEqual((await read()).character?.reference?.equipment,previous);
+      assert.ok(!JSON.stringify(await read()).includes(root));
+      await writeFile(linkedXml,"incomplete");
+      const before=await read();
+      assert.equal((await refresh()).isError,true);
+      assert.deepEqual(await read(),before);
+    }
     const initial=await read();
     assert.equal(initial?.access,"granted");
     const text=JSON.stringify({name:"Guide",ascendancy:"Ranger1",inventory_slots:[],passives:[{id:"projectiles15"}],skills:[]});

@@ -6,9 +6,11 @@ import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-const bundle = resolve(process.argv[2] ?? "build/companion-remote-preview");
-const runtime = join(bundle, "tunnel", "tunnel-client-runtime.exe");
-const relay = join(bundle, "tunnel", "remote-stdio.exe");
+const linux = process.platform === "linux";
+const bundle = resolve(process.argv[2] ?? (linux ? "build/companion-linux" : "build/companion-remote-preview"));
+const suffix = linux ? "" : ".exe";
+const runtime = join(bundle, "tunnel", "tunnel-client-runtime" + suffix);
+const relay = join(bundle, "tunnel", "remote-stdio" + suffix);
 const key = "sk-regexile-synthetic-loopback-credential";
 const id = "c2b94db0-1385-428e-a4ba-c40a6b25372d";
 const build = resolve("build");
@@ -108,7 +110,7 @@ try {
   assert.equal(health.components["control-plane"].status, "degraded");
   assert.equal(health.components["control-plane"].details.http_status, 401);
   assert.ok(!JSON.stringify(health).includes(key) && !output.includes(key), "The synthetic key is absent from health and logs");
-  console.log("Official Windows runtime loopback, successful polling, HTTP 401 and protected stdio relay validated.");
+  console.log(process.platform, "runtime loopback, successful polling, HTTP 401 and protected stdio relay validated.");
 } finally {
   if (child && child.exitCode === null) {
     const exited = once(child, "exit");

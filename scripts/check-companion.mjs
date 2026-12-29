@@ -9,14 +9,17 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const folder = resolve(process.argv[2]??"build/companion-managed");
+const linux = process.platform === "linux";
+const folder = resolve(process.argv[2] ?? (linux ? "build/companion-linux" : "build/companion-managed"));
+const executable = linux ? "regexile-companion" : "Regexile Companion.exe";
+const nodeRuntime = linux ? join(folder,"node") : process.execPath;
 const scratch = mkdtempSync(join(tmpdir(), "regexile-companion-v2-"));
 const local = { LOCALAPPDATA: scratch };
 const env = {...process.env,...local,NODE_OPTIONS:"",REGEXILE_ENGINE_ROOT:join(folder,"engine")};
 const hidden = { cwd: process.cwd(), env, windowsHide:true, timeout:105000, encoding:"utf8", maxBuffer:2*1024*1024 };
 
 function bridgeReply(message) {
-  const result = spawnSync(process.execPath,[join(folder,"bridge.cjs")], {...hidden,input:JSON.stringify(message)});
+  const result = spawnSync(nodeRuntime,[join(folder,"bridge.cjs")], {...hidden,input:JSON.stringify(message)});
   assert.equal(result.status,0,result.error?.message ?? result.stderr);
   return JSON.parse(result.stdout);
 }
@@ -97,7 +100,7 @@ async function checkManagedRefresh(profileId, code, improved) {
     const peerClient=new Client({name:"regexile-test-refresh",version:"1.0.0"});
     refreshClients.push(peerClient);
     await peerClient.connect(new StdioClientTransport({
-      command:process.execPath,args:[join(folder,"mcp.cjs"),...(remote?["--remote",profileId]:[])],
+      command:nodeRuntime,args:[join(folder,"mcp.cjs"),...(remote?["--remote",profileId]:[])],
       env:{...local,NODE_OPTIONS:`--require "${preload.replaceAll("\\","/")}"`},
     }));
     writeFileSync(peer,JSON.stringify({code:remote?improved:code}));
@@ -118,7 +121,7 @@ async function checkManagedRefresh(profileId, code, improved) {
 }
 
 async function simulatedRefresh(profileId,code) {
-  const child=spawn(process.execPath,[join(folder,"bridge.cjs")],{env,windowsHide:true,stdio:["pipe","pipe","ignore"]});
+  const child=spawn(nodeRuntime,[join(folder,"bridge.cjs")],{env,windowsHide:true,stdio:["pipe","pipe","ignore"]});
   let stdout="";
   child.stdout.setEncoding("utf8").on("data",chunk=>{stdout+=chunk;});
   const ended=new Promise((resolve,reject)=>{
@@ -155,15 +158,17 @@ try {
     assert.equal(probe.status, 0, probe.error?.message ?? (probe.stderr || probe.stdout));
     console.log(probe.stdout.trim());
   }
-  for (const artifact of ["Regexile Companion.exe","WebView2Loader.dll","ui/index.html","ui/app.js","ui/app.css",
-    "THIRD-PARTY-NOTICES.txt","GAME-ASSET-SOURCES.md","engine/LICENSE.md","WebView2-LICENSE.txt",
+  const platformFiles = linux ? ["node","NODE-LICENSE.txt","engine/regexile-engine","tunnel/tunnel-client-runtime"] :
+    ["WebView2Loader.dll","WebView2-LICENSE.txt"];
+  for (const artifact of [executable,...platformFiles,"ui/index.html","ui/app.js","ui/app.css",
+    "THIRD-PARTY-NOTICES.txt","GAME-ASSET-SOURCES.md","engine/LICENSE.md",
     "ui/fonts/dignitary-grandeur-LICENSE.txt"])
     assert.ok(existsSync(join(folder,artifact)), "Missing packaged file: "+artifact);
   const notices=readFileSync(join(folder,"THIRD-PARTY-NOTICES.txt"),"utf8");
   for(const name of ["react","saxes","@base-ui/react","@modelcontextprotocol/server"])
     assert.ok(notices.includes(`### ${name}@`), "Missing bundled license: "+name);
   const localPaths=[process.cwd(),process.cwd().replaceAll("\\","/")];
-  for(const binary of ["Regexile Companion.exe","mcp.cjs","bridge.cjs","ui/app.js"]) {
+  for(const binary of [executable,"mcp.cjs","bridge.cjs","ui/app.js"]) {
     const data=readFileSync(join(folder,binary));
     for(const path of localPaths) for(const encoding of ["utf8","utf16le"])
       assert.ok(!data.includes(Buffer.from(path,encoding)),"Build contains the local checkout path: "+binary);
@@ -177,7 +182,7 @@ try {
   assert.equal(created.accessEnabled,false);
   assert.ok(created.activeId);
   await client.connect(new StdioClientTransport({
-    command:process.execPath,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
+    command:nodeRuntime,args:[join(folder,"mcp.cjs")],cwd:process.cwd(),env:local,
   }));
   assert.deepEqual(await checkDiscovery(client),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan","get_item_details","get_build_changes","preview_build_changes","propose_build_changes",
@@ -316,7 +321,7 @@ try {
   const remotePlanClient=new Client({name:"regexile-remote-plan",version:"1.0.0"});
   refreshClients.push(remotePlanClient);
   await remotePlanClient.connect(new StdioClientTransport({
-    command:process.execPath,args:[join(folder,"mcp.cjs"),"--remote",created.activeId],cwd:process.cwd(),env:local,
+    command:nodeRuntime,args:[join(folder,"mcp.cjs"),"--remote",created.activeId],cwd:process.cwd(),env:local,
   }));
   assert.deepEqual(await checkDiscovery(remotePlanClient),[
     "get_current_character","refresh_current_build","search_passive_nodes","preview_passive_plan","publish_passive_plan",
@@ -353,7 +358,7 @@ try {
   request({action:"characterClearFocus",profileId:created.activeId});
   assert.equal(request({action:"characterState"}).passivePlan,null);
   assert.equal((await publish()).isError,true);
-  await checkManagedRefresh(created.activeId,code,improved);
+  if (!linux) await checkManagedRefresh(created.activeId,code,improved);
 
   // A curse grants two damaging skills. Zenith supports only those skills.
   const gems=[
@@ -416,7 +421,7 @@ try {
   assert.deepEqual(await read(),{game:"PoE2",access:"disabled",character:null});
   assert.equal(request({action:"characterDelete",id:created.activeId}).active,null);
   assert.deepEqual(request({action:"characterState"}).profiles,[]);
-  console.log("Windows package, build focus, PoB2 refresh and passive simulation, packaged geometry, MCP and profile deletion.");
+  console.log(process.platform, "package, build focus, PoB2 refresh and passive simulation, packaged geometry, MCP and profile deletion.");
 } finally {
   await Promise.all(refreshClients.map(peer=>peer.close()));
   await client.close();

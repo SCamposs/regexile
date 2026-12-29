@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+unset CONTROL_PLANE_API_KEY
+[ "$#" = 3 ] || exit 1
+exec "$1" "$2" --remote "$3"

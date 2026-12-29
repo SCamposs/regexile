@@ -13,7 +13,7 @@ function runtimePaths() {
   const supplied = process.env.REGEXILE_ENGINE_ROOT;
   const root = resolve(supplied || ".local/engine");
   return {
-    host: resolve(root, "host.exe"),
+    host: resolve(root, process.platform === "linux" ? "regexile-engine" : "host.exe"),
     script: supplied ? resolve(root, "calculate.lua") : resolve("scripts/engine/calculate.lua"),
     cwd: resolve(root, "src"),
     marker: supplied ? resolve(root, "runtime.json") : null,
@@ -63,8 +63,12 @@ let busy = false;
 
 export function engineInfo(): { name: string; version: string; revision: string; available: boolean } {
   const { host, script, cwd, marker, release } = runtimePaths();
-  const runtime = [host, script, resolve(cwd, "HeadlessWrapper.lua"),
-    resolve(cwd, "../runtime/lua51.dll"), resolve(cwd, "../runtime/lua-utf8.dll")];
+  const runtime = [host, script, resolve(cwd, "HeadlessWrapper.lua")];
+  if (process.platform === "win32") {
+    runtime.push(resolve(cwd, "../runtime/lua51.dll"), resolve(cwd, "../runtime/lua-utf8.dll"));
+  }
+  const supported = process.platform === "win32" ||
+    (process.platform === "linux" && process.arch === "x64" && release === desktopRelease);
   function matchesRelease() {
     if (!marker) return true;
     try {
@@ -72,7 +76,7 @@ export function engineInfo(): { name: string; version: string; revision: string;
       return actual?.version === release.version && actual?.revision === release.revision;
     } catch { return false; }
   }
-  return { name: "Path of Building 2", ...release, available: process.platform === "win32" &&
+  return { name: "Path of Building 2", ...release, available: supported &&
     !process.env.VERCEL && process.env.REGEXILE_ENGINE !== "off" && runtime.every(file => existsSync(file)) && matchesRelease() };
 }
 
@@ -228,7 +232,7 @@ async function calculate(build: PobBuild, changes: PobSwap[], signal?: AbortSign
   const engine = engineInfo();
   const unavailable = (reason: string) => ({ status: "unavailable" as const, engine, reason });
   if (signal?.aborted) return unavailable("Calculation cancelled.");
-  if (!engine.available) return unavailable("PoB2 is offline. Run the Windows engine setup locally. Structural comparison is still available.");
+  if (!engine.available) return unavailable("PoB2 is offline. Run the engine setup locally. Structural comparison is still available.");
   if (busy) return unavailable("Another PoB2 calculation is running. Try again shortly.");
   const { active } = build;
   const tree = build.trees.find(t => t.id === active.treeId);

@@ -5,7 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Tabs } from "@base-ui/react/tabs";
 import { CircleAlert, Copy, Minus, Pin, Square, X } from "lucide-react";
-import { request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
+import { localFiles, request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
 import { ProfilePicker, type Act } from "./sections";
 import { Setup } from "./settings";
 import { QuickFind } from "./quick-find";
@@ -29,8 +29,8 @@ const initialState: CharacterState = { profiles: [], activeId: null, active: nul
 function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;available?:string|null;onUpdate():void;opening:React.ReactNode}) {
   return <header className="titlebar">
     <div className="title-drag" onMouseDown={event => {
-      if (event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
-    }} onDoubleClick={() => sendWindowAction("window.maximize")}>
+      if (!localFiles && event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
+    }} onDoubleClick={() => !localFiles && sendWindowAction("window.maximize")}>
       <picture>
         <source media="(max-width: 400px)" srcSet={`./${symbol.file}`} width="27" height="27" />
         <img src={`./${lockup.file}`} width={116} height={Math.round(116 * lockup.height / lockup.width)}
@@ -43,7 +43,7 @@ function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;a
       title={`Atualizar para ${available}`} onClick={onUpdate}>
       <span className="window-update-dot" aria-hidden /><span>Atualização disponível</span>
     </Button>}
-    <div className="window-actions" role="group" aria-label="Controles da janela">
+    {!localFiles && <div className="window-actions" role="group" aria-label="Controles da janela">
       <Button className="window-button pin" aria-label="Fixar janela" aria-pressed={state.pinned}
         title="Fixar janela" onClick={() => sendWindowAction("window.pin", { pinned: !state.pinned })}>
         <Pin size={15} aria-hidden />
@@ -58,7 +58,7 @@ function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;a
       <Button className="window-button close" aria-label="Fechar" title="Fechar" onClick={() => sendWindowAction("window.close")}>
         <X size={16} aria-hidden />
       </Button>
-    </div>
+    </div>}
   </header>;
 }
 

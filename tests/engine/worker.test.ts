@@ -7,7 +7,7 @@ import { simulate, engineInfo } from "../../src/server/worker";
 
 const xml = readFileSync("tests/pob/ice-shot.xml", "utf8");
 const original = parsePob(xml);
-const native = { skip: !engineInfo().available && "Windows PoB2 runtime required" };
+const native = { skip: !engineInfo().available && "Native PoB2 runtime required" };
 const replacement = (base: string, modifiers = "+100 to maximum Life") => [{
   slot: "Helmet",
   raw: ["Item Class: Helmets", "Rarity: Rare", "Synthetic Headgear", base, "--------", modifiers].join("\n"),

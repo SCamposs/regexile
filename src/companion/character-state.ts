@@ -67,6 +67,7 @@ const profile = z.strictObject({
   id:uuid, label:profileNameSchema,
   reference:reference.nullable(), candidates:z.array(item).max(maxCandidates), session:z.array(signal).max(2),
   pobCharacter:pobName.optional(),
+  linkedXml:z.string().max(4096).optional(),
   buildInput:z.string().min(1).max(POB_INPUT_BYTES).optional(),
   recommendations:recommendationRecord.optional(),
   gearPlan:gearPlanRecord.optional(),
@@ -127,7 +128,8 @@ const inputSchema = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("buildUndo"),profileId:uuid,id:uuid,revision:uuid}),
   z.strictObject({action:z.literal("buildRestore"),profileId:uuid,revision:uuid}),
   z.strictObject({action:z.literal("buildReconcile"),profileId:uuid,revision:uuid,target:z.string().min(1).max(100),keep:z.boolean()}),
-  z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES)}),
+  z.strictObject({action:z.literal("characterImport"),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),
+    linkedXml:z.string().max(4096).refine(isAbsolute).optional(),expected:uuid.optional()}),
   z.strictObject({action:z.literal("characterSetFocus"),choice:focusChoice.optional(),profileId:uuid,text:z.string().min(1).max(POB_INPUT_BYTES),label:z.string().max(160).optional()}),
   z.strictObject({action:z.literal("characterClearFocus"),profileId:uuid}),
   z.strictObject({action:z.literal("characterPobLink"),profileId:uuid,name:pobName}),
@@ -286,6 +288,7 @@ function ui(state:State, extra:{notice?:string}={}) {
     passivePlan:active?.passivePlan?.importedAt===active?.reference?.capturedAt ? active?.passivePlan??null : null,
     profiles:state.profiles.map(({id,label})=>({id,label})),
     active:active ? {...frontendShape.parse({ ...effectiveView(active), id:active.id, pobCharacter:active.pobCharacter }),
+      ...(active.linkedXml ? {fileLinked:true} : {}),
       imagesEnabled:active.imagesEnabled!==false,effectiveRevision:correctionState(active).revision} : null,
     ...extra,
   };
@@ -297,9 +300,16 @@ function refreshContext(state:State, remoteProfile?:string) {
   const grant=state.refreshGrant;
   if (!active || !grant || !(remoteProfile ? remoteProfile===active.id : state.accessEnabled))
     throw new CharacterError("No Companion, autorize Atualização pelo MCP para o personagem selecionado.");
-  const name=pobName.safeParse(active.pobCharacter??active.label);
-  if (!name.success) throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
-  return {profileId:active.id,name:name.data,grant,effective:correctionState(active).revision,reference:active.reference?.capturedAt};
+  const name=active.pobCharacter??active.label;
+  if (!active.linkedXml && !pobName.safeParse(name).success)
+    throw new CharacterError("Informe o nome exato do personagem na seção PoB2.");
+  return {profileId:active.id,name,linkedXml:active.linkedXml,grant,effective:correctionState(active).revision,reference:active.reference?.capturedAt};
+}
+
+export async function linkedBuild(profileId:string) {
+  const active=activeProfile(await currentState());
+  if (!active?.linkedXml || active.id!==profileId) throw new CharacterError("Abra o XML deste perfil primeiro.");
+  return {path:active.linkedXml, revision:correctionState(active).revision};
 }
 
 export async function mcpRefreshContext(remoteProfile?:string) {
@@ -810,7 +820,13 @@ export async function characterCommand(request:unknown):Promise<CharacterReply> 
             active.passivePlan=undefined;
             break;
           case "characterClearPassivePlan": active.passivePlan=undefined; break;
-          case "characterImport": putImport(active,input.text,now); break;
+          case "characterImport":
+            if (input.expected && input.expected!==correctionState(active).revision)
+              throw new CharacterError("A build mudou durante a importação. Tente novamente.");
+            if (active.linkedXml!==input.linkedXml) state.refreshGrant=undefined;
+            putImport(active,input.text,now);
+            active.linkedXml=input.linkedXml;
+            break;
           case "characterPobLink":
             if(identityKey(active.pobCharacter??active.label)!==identityKey(input.name)) {
               state.gearGrant=undefined;
