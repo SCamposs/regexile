@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "test:engine": "node --import tsx --test tests/engine/smoke.ts",
     "companion:build": "node scripts/build-companion.mjs",
+    "companion:package:linux": "node scripts/package-linux.mjs",
     "companion:mcp": "node --import tsx src/companion/stdio.ts",
     "companion:check": "node scripts/check-companion.mjs",
     "audit:tablets": "node --import tsx scripts/audit-tablets.ts",

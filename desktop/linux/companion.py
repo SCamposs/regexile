@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Linux desktop host. Only trusted packaged assets can send commands."""
 import json
+import mimetypes
 import os
 from pathlib import Path
 import signal
@@ -16,10 +17,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
 
+sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from tunnel import Tunnel, UserError
-PAGE = (ROOT / "ui/index.html").as_uri()
+from updates import Updates, exchange
+ORIGIN = "regexile://companion/"
+PAGE = ORIGIN + "index.html"
 VERSION = json.loads((ROOT / "companion-version.json").read_text())["version"]
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 if not DATA.is_absolute():
@@ -60,6 +64,10 @@ def read_build(path):
 class Companion:
     def __init__(self):
         self.window = Gtk.Window(title="Regexile Companion")
+        # Keep GTK's native resize edges and use the React titlebar for the controls.
+        self.window.set_titlebar(Gtk.Box(no_show_all=True, visible=False))
+        self.press = None
+        self.window.connect("window-state-event", self.window_state)
         self.window.set_default_size(1100, 740)
         self.window.set_size_request(390, 460)
         self.window.connect("destroy", self.close)
@@ -68,19 +76,77 @@ class Companion:
         self.children = set()
         self.closed = False
         self.tunnel = Tunnel(ROOT, DATA)
+        self.updates = Updates(ROOT, DATA, VERSION,
+                               lambda data: GLib.idle_add(self.post, dict(event="updates", data=data)),
+                               lambda new: GLib.idle_add(self.restart, new))
+        GLib.timeout_add_seconds(3600, self.periodic)
         self.pending_health = None
         GLib.timeout_add_seconds(5, self.poll_health)
         self.manager = WebKit2.UserContentManager()
         self.manager.connect("script-message-received::regexile", self.receive)
         self.manager.register_script_message_handler("regexile")
         self.view = WebKit2.WebView.new_with_user_content_manager(self.manager)
-        settings = self.view.get_settings()
-        settings.set_allow_file_access_from_file_urls(True)
+        context = self.view.get_context()
+        context.register_uri_scheme("regexile", self.asset)
+        security = context.get_security_manager()
+        security.register_uri_scheme_as_secure("regexile")
+        security.register_uri_scheme_as_cors_enabled("regexile")
+        self.view.connect("button-press-event", self.button_press)
+        self.view.connect("button-release-event", self.button_release)
         self.view.connect("decide-policy", self.policy)
         self.view.connect("permission-request", self.deny)
         self.view.connect("context-menu", lambda *_: True)
         self.window.add(self.view)
         self.view.load_uri(PAGE)
+
+    def periodic(self):
+        if not self.closed and self.updates.state["periodic"]:
+            self.pool.submit(self.updates.action, "updates.check", {})
+        return not self.closed
+
+    def restart(self, new):
+        if self.closed:
+            return False
+        try:
+            with self.lock:
+                if self.children:
+                    raise UserError("Aguarde os cálculos terminarem e tente novamente.")
+                self.tunnel.close()
+                exchange(ROOT, new)
+                try:
+                    os.execv(ROOT / "regexile-companion", [str(ROOT / "regexile-companion")])
+                except OSError:
+                    exchange(ROOT, new)
+                    raise
+        except (OSError, UserError) as exc:
+            if self.tunnel.closed:
+                self.tunnel = Tunnel(ROOT, DATA)
+            message = str(exc) if isinstance(exc, UserError) else "Verifique as permissões da pasta de instalação."
+            self.updates.notify(phase="available", error=message)
+        return False
+
+    def asset(self, request):
+        uri = request.get_uri()
+        path = (ROOT / "ui" / uri.removeprefix(ORIGIN)).resolve()
+        if not uri.startswith(ORIGIN) or not path.is_relative_to(ROOT / "ui") or not path.is_file():
+            request.finish_error(GLib.Error("Asset unavailable"))
+            return
+        stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(path.read_bytes()))
+        request.finish(stream, path.stat().st_size, mimetypes.guess_type(path)[0] or "application/octet-stream")
+
+    def window_state(self, window, event):
+        maximized = bool(event.new_window_state & Gdk.WindowState.MAXIMIZED)
+        self.post(dict(event="window", data=dict(maximized=maximized, pinned=False)))
+        return False
+
+    def button_press(self, view, event):
+        if event.button == 1:
+            self.press = (1, int(event.x_root), int(event.y_root), event.time)
+        return False
+
+    def button_release(self, view, event):
+        self.press = None
+        return False
 
     def poll_health(self):
         if self.closed:
@@ -97,7 +163,7 @@ class Companion:
             if decision.get_navigation_action().get_request().get_uri() == PAGE:
                 return False
         elif kind == WebKit2.PolicyDecisionType.RESPONSE:
-            if decision.get_response().get_uri().startswith((ROOT / "ui").as_uri() + "/"):
+            if decision.get_response().get_uri().startswith(ORIGIN):
                 return False
         decision.ignore()
         return True
@@ -144,6 +210,17 @@ class Companion:
         def reply(data):
             self.post(dict(id=serial, ok=True, data=data))
         try:
+            if action == "window.close":
+                return self.window.close()
+            if action == "window.minimize":
+                return self.window.iconify()
+            if action == "window.maximize":
+                return self.window.unmaximize() if self.window.is_maximized() else self.window.maximize()
+            if action == "window.drag":
+                if self.press:
+                    self.window.begin_move_drag(*self.press)
+                    self.press = None
+                return
             if action == "focus.open":
                 path = self.choose(True)
                 return reply(dict(text=read_build(path) if path else ""))
@@ -241,8 +318,10 @@ class Companion:
             return result
         if action.startswith("remote."):
             return self.tunnel.action(action, payload, payload.get("secret"))
-        if action == "updates.status":
-            return dict(version=VERSION, phase="idle", periodic=False)
+        if action.startswith("updates."):
+            if action == "updates.status" and self.updates.state["phase"] == "idle":
+                self.pool.submit(self.updates.action, "updates.check", {})
+            return self.updates.action(action, payload)
         raise UserError("Recurso indisponível nesta instalação.")
 
 

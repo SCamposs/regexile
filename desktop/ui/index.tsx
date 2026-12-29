@@ -5,7 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Tabs } from "@base-ui/react/tabs";
 import { CircleAlert, Copy, Minus, Pin, Square, X } from "lucide-react";
-import { localFiles, request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
+import { linuxHost, request, sendWindowAction, subscribe, type CharacterState, type WindowState } from "./protocol";
 import { ProfilePicker, type Act } from "./sections";
 import { Setup } from "./settings";
 import { QuickFind } from "./quick-find";
@@ -27,10 +27,19 @@ window.addEventListener("wheel", event => {
 const initialState: CharacterState = { profiles: [], activeId: null, active: null, accessEnabled: false };
 
 function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;available?:string|null;onUpdate():void;opening:React.ReactNode}) {
+  const press = useRef<{x:number;y:number} | null>(null);
   return <header className="titlebar">
     <div className="title-drag" onMouseDown={event => {
-      if (!localFiles && event.button === 0 && event.detail < 2) sendWindowAction("window.drag");
-    }} onDoubleClick={() => !localFiles && sendWindowAction("window.maximize")}>
+      if (event.button !== 0 || event.detail > 1) return;
+      if (linuxHost) press.current={x:event.clientX,y:event.clientY};
+      else sendWindowAction("window.drag");
+    }} onMouseMove={event => {
+      // Leave stationary clicks with WebKit so a double click can still maximize.
+      const start=press.current;
+      if (!start || !(event.buttons & 1) || Math.hypot(event.clientX-start.x,event.clientY-start.y)<4) return;
+      press.current=null;
+      sendWindowAction("window.drag");
+    }} onMouseUp={()=>{press.current=null;}} onDoubleClick={() => sendWindowAction("window.maximize")}>
       <picture>
         <source media="(max-width: 400px)" srcSet={`./${symbol.file}`} width="27" height="27" />
         <img src={`./${lockup.file}`} width={116} height={Math.round(116 * lockup.height / lockup.width)}
@@ -43,11 +52,11 @@ function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;a
       title={`Atualizar para ${available}`} onClick={onUpdate}>
       <span className="window-update-dot" aria-hidden /><span>Atualização disponível</span>
     </Button>}
-    {!localFiles && <div className="window-actions" role="group" aria-label="Controles da janela">
-      <Button className="window-button pin" aria-label="Fixar janela" aria-pressed={state.pinned}
+    <div className="window-actions" role="group" aria-label="Controles da janela">
+      {!linuxHost && <Button className="window-button pin" aria-label="Fixar janela" aria-pressed={state.pinned}
         title="Fixar janela" onClick={() => sendWindowAction("window.pin", { pinned: !state.pinned })}>
         <Pin size={15} aria-hidden />
-      </Button>
+      </Button>}
       <Button className="window-button" aria-label="Minimizar" title="Minimizar" onClick={() => sendWindowAction("window.minimize")}>
         <Minus size={15} aria-hidden />
       </Button>
@@ -58,7 +67,7 @@ function Titlebar({ state, available, onUpdate, opening }: {state: WindowState;a
       <Button className="window-button close" aria-label="Fechar" title="Fechar" onClick={() => sendWindowAction("window.close")}>
         <X size={16} aria-hidden />
       </Button>
-    </div>}
+    </div>
   </header>;
 }
 

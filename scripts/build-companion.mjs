@@ -47,6 +47,7 @@ if (linux) {
   for (const file of ["LICENSE-LuaJIT","LICENSE-luautf8"]) copyFileSync(join(engineSource,file),join(engine,file));
   copyFileSync("desktop/linux/companion.py",join(out,"regexile-companion"));
   copyFileSync("desktop/linux/tunnel.py",join(out,"tunnel.py"));
+  copyFileSync("desktop/linux/updates.py",join(out,"updates.py"));
   chmodSync(join(out,"regexile-companion"),0o755);
   prepareLinuxRuntime(out);
 } else {

@@ -112,7 +112,7 @@ declare global {
 }
 
 const linuxPort = window.webkit?.messageHandlers?.regexile;
-export const localFiles = !!linuxPort;
+export const linuxHost = !!linuxPort;
 const port: Port | undefined = linuxPort ? {
   postMessage: message => linuxPort.postMessage(message),
   addEventListener: (_, listener) => window.addEventListener("regexile-reply", event =>

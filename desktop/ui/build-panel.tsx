@@ -17,7 +17,7 @@ import { slotLabel } from "./equipped-gear";
 import { BuildTree, travelLabels } from "./build-tree";
 import { ChoiceSelect, CopyButton } from "./controls";
 import { timeLabel } from "./fields";
-import { localFiles, request, sendWindowAction, type BuildAnalysis, type BuildTreeAnalysis, type Character } from "./protocol";
+import { linuxHost, request, sendWindowAction, type BuildAnalysis, type BuildTreeAnalysis, type Character } from "./protocol";
 import { type Act } from "./sections";
 
 const metrics: Record<string, string> = {
@@ -109,7 +109,7 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
   const edits=plan&&analysis?.tree?transitionProgress(plan,allocations(analysis.tree),attributeMap(analysis.tree)).steps:[];
   const next=plan?.stale?undefined:edits.find(e=>!e.done)??plan?.priorities.find(priority=>!priority.path.slice(1).every(id=>analysis?.tree?.nodes.includes(id)));
   const openNode=(node:number)=>onNavigate({tab:"tree",node});
-  const refresh=localFiles ? <>
+  const refresh=linuxHost ? <>
     <Button className="action" disabled={busy || evaluating} onClick={()=>void act("build.paste",{profileId:active.id})}>Colar código</Button>
     <Button className="action primary" disabled={busy || evaluating} onClick={()=>void act("build.file",{profileId:active.id})}>Abrir XML</Button>
     {active.fileLinked && <Button className="action" disabled={busy || evaluating}
@@ -145,8 +145,8 @@ function CharacterBuild({ active, act, busy, notice, pobConfigured, analysisEnab
     {notice && <p role="status">{notice}</p>}
     {!referenceTime && <div className="build-card">
       <h2>Primeira importação</h2>
-      <p>{localFiles?"Salve a build no PoB2 ou copie o código em Import/Export.":pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
-      <div><Button className="action" onClick={()=>onSetup("pob")}>{localFiles?"Como importar":"Configurar nome e PoB2"}</Button></div>
+      <p>{linuxHost?"Salve a build no PoB2 ou copie o código em Import/Export.":pobConfigured?"Confira o personagem antes de importar":"Conecte a instalação do PoB2 para importar"} · {active.pobCharacter??active.label}</p>
+      <div><Button className="action" onClick={()=>onSetup("pob")}>{linuxHost?"Como importar":"Configurar nome e PoB2"}</Button></div>
     </div>}
     <div className="build-full">
       <Accordion.Root className="context-line">

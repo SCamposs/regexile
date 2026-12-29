@@ -4,7 +4,7 @@ import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 import { CopyButton } from "./controls";
 import { Disclosure } from "../../src/components/disclosure";
-import { localFiles, request, type CharacterState, type RemoteMcpState } from "./protocol";
+import { linuxHost, request, type CharacterState, type RemoteMcpState } from "./protocol";
 import { PobLink, type Act } from "./sections";
 import { RemoteMcp } from "./remote-mcp";
 import { UpdateSettings, type useCompanionUpdates } from "./updates";
@@ -91,7 +91,7 @@ export function Setup({state,act,busy,updates,initialTab="general"}:{
       <section>
         <h2>Path of Building 2</h2>
         {state.active ? <>
-          {localFiles ? <p>Importe seu personagem no PoB2 e salve a build em XML. Em Build, abra o arquivo e use Recarregar arquivo após salvar novas alterações.</p> : <>
+          {linuxHost ? <p>Importe seu personagem no PoB2 e salve a build em XML. Em Build, abra o arquivo e use Recarregar arquivo após salvar novas alterações.</p> : <>
             <p>{state.pobConfigured?"Instalação configurada":"Instalação pendente"} · {state.active.pobCharacter??state.active.label}</p>
             <PobLink key={state.active.id} active={state.active} configured={state.pobConfigured===true}
               notice={state.pobNotice} act={act} busy={busy} />
@@ -125,8 +125,8 @@ export function Setup({state,act,busy,updates,initialTab="general"}:{
       </section>
       <section aria-labelledby="mcp-permissions">
         <h2 id="mcp-permissions">Permissões do Codex e do ChatGPT</h2>
-        {(!localFiles || state.active?.fileLinked) && <Permission id="mcp-refresh-title" title="Atualização pelo MCP" checked={state.refreshEnabled} disabled={disabled}
-          description={localFiles?"Permite reler o XML vinculado depois de salvá-lo no PoB2.":"Permite reimportar este personagem pelo PoB2."}
+        {(!linuxHost || state.active?.fileLinked) && <Permission id="mcp-refresh-title" title="Atualização pelo MCP" checked={state.refreshEnabled} disabled={disabled}
+          description={linuxHost?"Permite reler o XML vinculado depois de salvá-lo no PoB2.":"Permite reimportar este personagem pelo PoB2."}
           onChange={enabled=>void act("characterRefreshAccess",{enabled})} />}
         <Permission id="mcp-plan-title" title="Sugestões na árvore" checked={state.passivePlanEnabled} disabled={disabled}
           description="Permite salvar um plano no Companion sem alocar pontos no jogo. Desativado, só permite consultar e simular."
