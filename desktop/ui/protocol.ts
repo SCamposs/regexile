@@ -92,6 +92,7 @@ type Response =
   | { id: string; ok: false; error: string };
 
 export type HostEvent =
+  | { event: "tree.pan"; data: {dx:number; dy:number} }
   | { event: "pinch"; data: {phase:"begin"; x:number; y:number} | {phase:"scale"; scale:number} }
   | { event: "state"; data: CharacterState }
   | { event: "remote"; data: RemoteMcpState }

@@ -13,7 +13,7 @@ import type { BuildFocus } from "../../src/companion/build-focus";
 import type { PassivePlan } from "../../src/companion/passive-plan";
 import { compareFocusTree, focusTreeAllocations } from "../../src/companion/focus-tree";
 import { ChoiceSelect } from "./controls";
-import { linuxHost, subscribe } from "./protocol";
+import { linuxHost, sendWindowAction, subscribe } from "./protocol";
 import { recall, remember } from "./session";
 import "./build-tree.css";
 
@@ -295,7 +295,7 @@ function NodeIcon({ node }: { node: Passive }) {
 }
 
 function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
-  display: Display; view: View; move: (value: View) => void; choose: (id: number) => void;
+  display: Display; view: View; move: (value: View | ((current:View)=>View)) => void; choose: (id: number) => void;
   fitTree: (width: number, height: number) => void; fitSelection: (width: number, height: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -328,6 +328,22 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [display, view, texture, failed]);
 
+  useEffect(() => {
+    if (!linuxHost || failed) return;
+    const surface = canvas.current;
+    if (!surface) return;
+    const enter = () => sendWindowAction("tree.hover", {inside:true});
+    const leave = () => sendWindowAction("tree.hover", {inside:false});
+    surface.addEventListener("pointerenter", enter);
+    surface.addEventListener("pointerleave", leave);
+    if (surface.matches(":hover")) enter();
+    return () => {
+      surface.removeEventListener("pointerenter", enter);
+      surface.removeEventListener("pointerleave", leave);
+      leave();
+    };
+  }, [failed]);
+
   const pinch = useRef<{start:View; x:number; y:number} | null>(null);
   function zoom(factor: number, x = 0, y = 0, start = view) {
     const scale = cap(start.scale * factor, minScale, maxScale);
@@ -350,6 +366,14 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
     // GTK supplies cumulative scale from the gesture start. Keep that original
     // view and anchor even if several updates arrive in a single render frame.
     const unsubscribe = linuxHost && subscribe(event => {
+      if (event.event === "tree.pan") {
+        const {dx,dy} = event.data;
+        setHovered(undefined);
+        move(current => ({
+          ...current, x:current.x+dx/current.scale, y:current.y+dy/current.scale,
+        }));
+        return;
+      }
       if (event.event !== "pinch") return;
       const data = event.data;
       if (data.phase === "begin") {
@@ -395,7 +419,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
       <Button type="button" aria-label="Centralizar seleção" title="Centralizar seleção" onClick={() => show(fitSelection)}><LocateFixed size={16} /></Button>
     </div>
     <canvas ref={canvas} tabIndex={0} role="group" aria-label="Mapa da árvore de passivas" aria-describedby={help}
-      data-zoom={view.scale} data-selected={display.selected}
+      data-zoom={view.scale} data-center-x={view.x} data-center-y={view.y} data-selected={display.selected}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return;
         setHovered(undefined);
@@ -451,7 +475,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
         {display.attributes.has(hovered.node.id) && <p className="build-tree-attribute">{display.planned?"Plano":"Simulação"} · {display.attributes.get(hovered.node.id)}</p>}
         {hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
     </div>}
-    <p className="build-tree-hint" id={help}>Arraste ou use as setas · {linuxHost ? "Pinça, Ctrl + roda ou + e −" : "Ctrl + roda ou + e −"} para zoom · Home centraliza · End mostra tudo</p>
+    <p className="build-tree-hint" id={help}>{linuxHost ? "Deslize dois dedos, arraste ou use as setas · Pinça, Ctrl + roda ou + e − para zoom" : "Arraste ou use as setas · Ctrl + roda ou + e − para zoom"} · Home centraliza · End mostra tudo</p>
   </div>;
 }
 
@@ -580,9 +604,12 @@ function Explorer({ profileId,tree, graph, recommendations: simulated = emptyRec
     };
     motion.current=requestAnimationFrame(frame);
   }
-  function move(next: View) {
+  function move(update: View | ((current:View)=>View)) {
     cancelAnimationFrame(motion.current);
-    setView({ ...next, x: cap(next.x, world.minX, world.maxX), y: cap(next.y, world.minY, world.maxY) });
+    setView(current => {
+      const next = typeof update === "function" ? update(current) : update;
+      return { ...next, x: cap(next.x, world.minX, world.maxX), y: cap(next.y, world.minY, world.maxY) };
+    });
   }
   function revealMap(){
     const canvas=map.current?.querySelector("canvas");

@@ -92,6 +92,10 @@ class Companion:
         security = context.get_security_manager()
         security.register_uri_scheme_as_secure("regexile")
         security.register_uri_scheme_as_cors_enabled("regexile")
+        self.over_tree = False
+        self.pan_x = self.pan_y = 0.0
+        self.pan_frame = None
+        self.view.connect("scroll-event", self.scroll_tree)
         self.view.connect("button-press-event", self.button_press)
         self.view.connect("button-release-event", self.button_release)
         self.view.connect("decide-policy", self.policy)
@@ -143,6 +147,31 @@ class Companion:
     def window_state(self, window, event):
         maximized = bool(event.new_window_state & Gdk.WindowState.MAXIMIZED)
         self.post(dict(event="window", data=dict(maximized=maximized, pinned=False)))
+        return False
+
+    def scroll_tree(self, view, event):
+        # Only GDK knows the physical source. Smooth mouse wheels and touchpads
+        # both arrive in WebKit as pixel wheel events.
+        if not self.over_tree or event.direction != Gdk.ScrollDirection.SMOOTH:
+            return False
+        if event.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK):
+            return False
+        device = event.get_source_device()
+        if not device or device.get_source() != Gdk.InputSource.TOUCHPAD:
+            return False
+        if event.delta_x or event.delta_y:
+            # Match WebKit's precise scrolling step in logical pixels.
+            self.pan_x += event.delta_x * 40
+            self.pan_y += event.delta_y * 40
+            if self.pan_frame is None:
+                self.pan_frame = view.add_tick_callback(self.flush_pan)
+        return True
+
+    def flush_pan(self, view, clock):
+        self.pan_frame = None
+        if self.over_tree:
+            self.post(dict(event="tree.pan", data=dict(dx=self.pan_x, dy=self.pan_y)))
+        self.pan_x = self.pan_y = 0.0
         return False
 
     def begin_pinch(self, gesture, sequence):
@@ -227,6 +256,9 @@ class Companion:
         def reply(data):
             self.post(dict(id=serial, ok=True, data=data))
         try:
+            if action == "tree.hover":
+                self.over_tree = payload.get("inside") is True
+                return
             if action == "build.cancel":
                 with self.lock:
                     if self.importing and self.importing.poll() is None:

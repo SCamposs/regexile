@@ -6,6 +6,8 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 
 package = Path(sys.argv[1] if len(sys.argv)>1 else "build/companion-linux").resolve()
 with tempfile.TemporaryDirectory() as folder:
@@ -30,8 +32,30 @@ with tempfile.TemporaryDirectory() as folder:
             event.set_device(app.window.get_display().get_default_seat().get_pointer())
             host["Gtk"].main_do_event(event)
 
+    def glide(dx, dy, source="TOUCHPAD", state=0):
+        gdk = host["Gdk"]
+        device = SimpleNamespace(get_source=lambda: getattr(gdk.InputSource, source))
+        event = gdk.Event.new(gdk.EventType.SCROLL)
+        event.scroll.window = app.view.get_window()
+        event.scroll.x, event.scroll.y = anchor
+        event.scroll.direction = gdk.ScrollDirection.SMOOTH
+        event.scroll.delta_x, event.scroll.delta_y = dx, dy
+        event.scroll.state = gdk.ModifierType(state)
+        event.set_device(app.window.get_display().get_default_seat().get_pointer())
+        # A virtual display has no physical touchpad. Substitute only the device.
+        with patch.object(gdk.EventScroll, "get_source_device", return_value=device):
+            if source == "TOUCHPAD" and not state and app.over_tree:
+                host["Gtk"].main_do_event(event)
+                return app.pan_frame is not None
+            return app.scroll_tree(app.view, event.scroll)
+
+    def hover(inside):
+        event = "pointerenter" if inside else "pointerleave"
+        script = f"document.querySelector('canvas[data-zoom]').dispatchEvent(new PointerEvent('{event}'))"
+        app.view.evaluate_javascript(script, -1, None, None, None, None, None)
+
     def inspect(view, result):
-        global stage, last, initial, anchor, scroll
+        global stage, last, initial, anchor, scroll, center
         last = view.evaluate_javascript_finish(result).to_string()
         state = json.loads(last)
         assert state["scale"] == 1 and view.get_zoom_level() == 1, "App zoom changed"
@@ -71,7 +95,23 @@ with tempfile.TemporaryDirectory() as folder:
             pinch(*anchor, 1/1.35)
         elif stage == 6 and math.isclose(state["zoom"], initial):
             scroll = state["scroll"]
+            center = state["center"]
             stage = 7
+            hover(True)
+        elif stage == 7 and app.over_tree:
+            assert not glide(1, 0, "MOUSE")
+            assert not glide(0, 1, state=host["Gdk"].ModifierType.CONTROL_MASK)
+            assert glide(.2, -.5) and glide(.4, .1)
+            stage = 8
+        elif stage == 8 and state["center"] != center:
+            assert math.isclose(state["center"][0], center[0] + 24/initial)
+            assert math.isclose(state["center"][1], center[1] - 16/initial)
+            assert state["scroll"] == scroll and math.isclose(state["zoom"], initial)
+            stage = 9
+            hover(False)
+        elif stage == 9 and not app.over_tree:
+            assert not glide(0, 1)
+            stage = 10
             gdk = host["Gdk"]
             event = gdk.Event.new(gdk.EventType.SCROLL)
             event.scroll.window = app.view.get_window()
@@ -79,9 +119,9 @@ with tempfile.TemporaryDirectory() as folder:
             event.scroll.direction = gdk.ScrollDirection.UP if scroll > 0 else gdk.ScrollDirection.DOWN
             event.set_device(app.window.get_display().get_default_seat().get_pointer())
             host["Gtk"].main_do_event(event)
-        elif stage == 7 and state["scroll"] != scroll:
+        elif stage == 10 and state["scroll"] != scroll:
             assert math.isclose(state["zoom"], initial), "Plain scrolling zoomed the map"
-            stage = 8
+            stage = 11
             click("Fechar")
 
     def click(label):
@@ -101,6 +141,8 @@ with tempfile.TemporaryDirectory() as folder:
         script = """JSON.stringify({
            scale: window.visualViewport.scale,
            scroll: document.querySelector(".scroll-viewport")?.scrollTop,
+           center: (()=>{const d=document.querySelector('canvas[data-zoom]')?.dataset;
+             return d && [Number(d.centerX), Number(d.centerY)]})(),
            zoom: Number(document.querySelector('canvas[data-zoom]')?.dataset.zoom),
            anchor: (()=>{const b=document.querySelector('canvas[data-zoom]')?.getBoundingClientRect();
              return b && [b.left+b.width/2,b.top+b.height/2]})(),
@@ -115,5 +157,5 @@ with tempfile.TemporaryDirectory() as folder:
     host["GLib"].timeout_add(500, poll)
     host["GLib"].timeout_add_seconds(60, timeout)
     host["Gtk"].main()
-    assert stage == 8, (stage,last[:900])
-    print("WebKitGTK: profile, file import, native calculation and tree-only touchpad zoom validated.")
+    assert stage == 11, (stage,last[:900])
+    print("WebKitGTK: profile, file import, native calculation, tree-only zoom, diagonal pan and normal scrolling validated.")
