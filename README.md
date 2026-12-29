@@ -2,9 +2,9 @@
 
 A Path of Exile 2 companion for English item searches, farming sessions and PoB2 upgrades. The current target is 1.0. Read the [current regression review](docs/phase2.md) and [capability matrix](docs/validation.md) before treating a match or projection as a game result.
 
-## Windows Companion
+## Desktop Companion
 
-Open the [Companion guide](docs/companion.md) for the Windows overlay, manual panel capture and the read-only local Codex MCP connector. Build with `npm run companion:build` on Windows x64. The app uses the local Node installation and WebView2. It does not require starting Next.js.
+See the [Windows guide](docs/companion.md) for managed PoB2 imports with WebView2 and the [Linux x64 guide](docs/companion-linux.md) for linked XML files, build codes and the portable GTK application. Both hosts share the React interface, the PoB2 calculations and the MCP tools. The desktop application runs independently of Next.js.
 
 The web workspace also offers **GPT sheet · PT-BR** in the snapshot and saved plan exports. Review and copy or download it directly. The web app has no access to the desktop session, global shortcut or ChatGPT login.
 
