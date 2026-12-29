@@ -1,4 +1,6 @@
 """Exercise the packaged GTK host and the real WebKit renderer with an isolated profile."""
+import json
+import math
 import os
 from pathlib import Path
 import runpy
@@ -17,9 +19,22 @@ with tempfile.TemporaryDirectory() as folder:
     last = ""
     app.window.show_all()
 
+    def pinch(x, y, scale):
+        gdk = host["Gdk"]
+        for phase, factor in [(0,1), (1,(1+scale)/2), (1,scale), (2,scale)]:
+            event = gdk.Event.new(gdk.EventType.TOUCHPAD_PINCH)
+            detail = event.touchpad_pinch
+            detail.window = app.view.get_window()
+            detail.phase, detail.n_fingers = phase, 2
+            detail.x, detail.y, detail.scale = x, y, factor
+            event.set_device(app.window.get_display().get_default_seat().get_pointer())
+            host["Gtk"].main_do_event(event)
+
     def inspect(view, result):
-        global stage, last
+        global stage, last, initial, anchor, scroll
         last = view.evaluate_javascript_finish(result).to_string()
+        state = json.loads(last)
+        assert state["scale"] == 1 and view.get_zoom_level() == 1, "App zoom changed"
         if stage == -4 and "Maximizar" in last:
             stage = -3
             double_click()
@@ -40,6 +55,33 @@ with tempfile.TemporaryDirectory() as folder:
             click("Árvore")
         elif stage == 2 and "map-ready" in last:
             stage = 3
+            view.evaluate_javascript("document.querySelector('canvas[data-zoom]').scrollIntoView({block:'center'})",
+                                     -1, None, None, None, None, None)
+        elif stage == 3:
+            initial = state["zoom"]
+            anchor = state["anchor"]
+            stage = 4
+            pinch(30, 20, 1.4)
+        elif stage == 4:
+            assert state["zoom"] == initial, "Pinch outside the map changed the tree"
+            stage = 5
+            pinch(*anchor, 1.35)
+        elif stage == 5 and math.isclose(state["zoom"], initial*1.35):
+            stage = 6
+            pinch(*anchor, 1/1.35)
+        elif stage == 6 and math.isclose(state["zoom"], initial):
+            scroll = state["scroll"]
+            stage = 7
+            gdk = host["Gdk"]
+            event = gdk.Event.new(gdk.EventType.SCROLL)
+            event.scroll.window = app.view.get_window()
+            event.scroll.x, event.scroll.y = anchor
+            event.scroll.direction = gdk.ScrollDirection.UP if scroll > 0 else gdk.ScrollDirection.DOWN
+            event.set_device(app.window.get_display().get_default_seat().get_pointer())
+            host["Gtk"].main_do_event(event)
+        elif stage == 7 and state["scroll"] != scroll:
+            assert math.isclose(state["zoom"], initial), "Plain scrolling zoomed the map"
+            stage = 8
             click("Fechar")
 
     def click(label):
@@ -57,6 +99,11 @@ with tempfile.TemporaryDirectory() as folder:
 
     def poll():
         script = """JSON.stringify({
+           scale: window.visualViewport.scale,
+           scroll: document.querySelector(".scroll-viewport")?.scrollTop,
+           zoom: Number(document.querySelector('canvas[data-zoom]')?.dataset.zoom),
+           anchor: (()=>{const b=document.querySelector('canvas[data-zoom]')?.getBoundingClientRect();
+             return b && [b.left+b.width/2,b.top+b.height/2]})(),
            controls: [...document.querySelectorAll('.window-button')].map(b=>b.title),
            tabs: [...document.querySelectorAll('[role=tab][aria-selected=true]')].map(t=>t.textContent),
            map: document.querySelector('canvas[data-zoom]') ? 'map-ready' : document.querySelector('.build-tree')?.innerText,
@@ -68,5 +115,5 @@ with tempfile.TemporaryDirectory() as folder:
     host["GLib"].timeout_add(500, poll)
     host["GLib"].timeout_add_seconds(60, timeout)
     host["Gtk"].main()
-    assert stage == 3, (stage,last[:900])
-    print("WebKitGTK: profile, file import, native calculation and passive tree validated.")
+    assert stage == 8, (stage,last[:900])
+    print("WebKitGTK: profile, file import, native calculation and tree-only touchpad zoom validated.")

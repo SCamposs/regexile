@@ -13,6 +13,7 @@ import type { BuildFocus } from "../../src/companion/build-focus";
 import type { PassivePlan } from "../../src/companion/passive-plan";
 import { compareFocusTree, focusTreeAllocations } from "../../src/companion/focus-tree";
 import { ChoiceSelect } from "./controls";
+import { linuxHost, subscribe } from "./protocol";
 import { recall, remember } from "./session";
 import "./build-tree.css";
 
@@ -327,10 +328,11 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [display, view, texture, failed]);
 
-  function zoom(factor: number, x = 0, y = 0) {
-    const scale = cap(view.scale * factor, minScale, maxScale);
-    const diff = 1 / view.scale - 1 / scale;
-    move({ scale, x: view.x + x * diff, y: view.y + y * diff });
+  const pinch = useRef<{start:View; x:number; y:number} | null>(null);
+  function zoom(factor: number, x = 0, y = 0, start = view) {
+    const scale = cap(start.scale * factor, minScale, maxScale);
+    const diff = 1 / start.scale - 1 / scale;
+    move({ scale, x: start.x + x * diff, y: start.y + y * diff });
   }
   useEffect(() => {
     const surface = canvas.current;
@@ -345,8 +347,27 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
       zoom(Math.exp(cap(-event.deltaY * factor / 350, -.6, .6)), event.clientX - box.left - box.width / 2,
         event.clientY - box.top - box.height / 2);
     };
+    // GTK supplies cumulative scale from the gesture start. Keep that original
+    // view and anchor even if several updates arrive in a single render frame.
+    const unsubscribe = linuxHost && subscribe(event => {
+      if (event.event !== "pinch") return;
+      const data = event.data;
+      if (data.phase === "begin") {
+        pinch.current = null;
+        if (document.elementFromPoint(data.x, data.y) !== surface) return;
+        const box = surface.getBoundingClientRect();
+        pinch.current = {start:view, x:data.x-box.left-box.width/2, y:data.y-box.top-box.height/2};
+        setHovered(undefined);
+      } else if (pinch.current) {
+        const {start,x,y} = pinch.current;
+        zoom(data.scale, x, y, start);
+      }
+    });
     container.addEventListener("wheel", wheel, { passive: false });
-    return () => container.removeEventListener("wheel", wheel);
+    return () => {
+      container.removeEventListener("wheel", wheel);
+      if (unsubscribe) unsubscribe();
+    };
   });
 
   function show(action: (width: number, height: number) => void) {
@@ -430,7 +451,7 @@ function TreeCanvas({ display, view, move, choose, fitTree, fitSelection }: {
         {display.attributes.has(hovered.node.id) && <p className="build-tree-attribute">{display.planned?"Plano":"Simulação"} · {display.attributes.get(hovered.node.id)}</p>}
         {hovered.node.stats.slice(0, 3).map((stat, i) => <p key={i}>{stat}</p>)}</div>
     </div>}
-    <p className="build-tree-hint" id={help}>Arraste ou use as setas · Ctrl + roda ou + e − para zoom · Home centraliza · End mostra tudo</p>
+    <p className="build-tree-hint" id={help}>Arraste ou use as setas · {linuxHost ? "Pinça, Ctrl + roda ou + e −" : "Ctrl + roda ou + e −"} para zoom · Home centraliza · End mostra tudo</p>
   </div>;
 }
 

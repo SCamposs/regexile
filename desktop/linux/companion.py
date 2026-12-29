@@ -97,6 +97,11 @@ class Companion:
         self.view.connect("decide-policy", self.policy)
         self.view.connect("permission-request", self.deny)
         self.view.connect("context-menu", lambda *_: True)
+        # Claim the gesture on the parent before WebKit can scale the entire page.
+        self.pinch = Gtk.GestureZoom.new(self.window)
+        self.pinch.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        self.pinch.connect("begin", self.begin_pinch)
+        self.pinch.connect("scale-changed", self.scale_pinch)
         self.window.add(self.view)
         self.view.load_uri(PAGE)
 
@@ -139,6 +144,17 @@ class Companion:
         maximized = bool(event.new_window_state & Gdk.WindowState.MAXIMIZED)
         self.post(dict(event="window", data=dict(maximized=maximized, pinned=False)))
         return False
+
+    def begin_pinch(self, gesture, sequence):
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        valid, x, y = gesture.get_bounding_box_center()
+        point = self.window.translate_coordinates(self.view, int(x), int(y)) if valid else None
+        x, y = point or (-1, -1)
+        self.post(dict(event="pinch", data=dict(phase="begin", x=x, y=y)))
+
+    def scale_pinch(self, gesture, scale):
+        if 0 < scale < 100:
+            self.post(dict(event="pinch", data=dict(phase="scale", scale=scale)))
 
     def button_press(self, view, event):
         if event.button == 1:
